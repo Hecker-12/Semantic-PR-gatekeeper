@@ -1,0 +1,29 @@
+version: "1.0"
+language: "python"
+
+layers:
+  api:
+    paths: ["routes/**"]
+  services:
+    paths: ["services/**"]
+  repositories:
+    paths: ["repositories/**"]
+  utils:
+    paths: ["utils/**"]
+
+rules:
+  - id: "no-api-to-db"
+    description: "API routes must not directly import repositories or DB models."
+    from_layer: "api"
+    forbid_import: ["repositories"]
+    severity: "blocking"
+
+  - id: "no-circular-imports"
+    description: "Prevent circular dependencies across all modules."
+    check: "circular_dependency"
+    severity: "blocking"
+
+  - id: "no-duplicate-helpers"
+    description: "Flag new functions that duplicate existing utilities."
+    similarity_threshold: 0.85
+    severity: "warning"

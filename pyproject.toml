@@ -1,0 +1,29 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "semantic-pr-gatekeeper"
+version = "0.1.0"
+description = "Neuro-symbolic PR risk and architecture gatekeeper."
+requires-python = ">=3.11"
+dependencies = [
+    "tree-sitter>=0.27.0",
+    "tree-sitter-python>=0.25.0",
+    "networkx",
+    "pydantic>=2.0",
+    "pyyaml",
+    "typer",
+    "rich",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest",
+]
+
+[project.scripts]
+gatekeeper = "gatekeeper.cli.main:app"
+
+[tool.setuptools.packages.find]
+where = ["src"]
