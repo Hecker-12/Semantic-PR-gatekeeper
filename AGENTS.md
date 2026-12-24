@@ -13,3 +13,4 @@
 - Before finishing any task, run `pytest` and fix all failures.
 - Never weaken or delete existing assertions to make tests pass.
 - Do not modify files outside the approved implementation plan without asking.
+- Update docs/PROGRESS.md at the end of every task. Record only what was actually run or verified.
