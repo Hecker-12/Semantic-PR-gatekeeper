@@ -796,3 +796,84 @@ def test_probe_g_keyword_arg_dynamic_import_target() -> None:
             function_local=False,
         ),
     )
+
+
+def test_lone_cr_normalized_before_hashing_and_parsing() -> None:
+    cr_source = b"# note\rimport os\r"
+    lf_source = b"# note\nimport os\n"
+
+    parsed = parse_source(cr_source, DEFAULT_PATH)
+    parsed_lf = parse_source(lf_source, DEFAULT_PATH)
+
+    assert not parsed.has_syntax_errors
+    assert parsed.content_hash == parsed_lf.content_hash
+    assert parsed.imports == (
+        ImportStatement(
+            kind="import",
+            module="",
+            level=0,
+            names=(ImportedName(name="os", alias=None),),
+            is_wildcard=False,
+            start_line=2,
+            end_line=2,
+            type_checking_only=False,
+            function_local=False,
+        ),
+    )
+
+
+def test_non_utf8_encoding_cookie_flagged() -> None:
+    parsed = parse_source(b"# coding: utf-7\n#+AAo-import os\n", DEFAULT_PATH)
+
+    assert parsed.has_syntax_errors is True
+    assert 1 in parsed.error_lines
+
+
+def test_nfkc_normalization_for_identifiers() -> None:
+    source = (
+        "# \uff49\uff4d\uff50\uff4f\uff52\uff54 test\n"
+        "import \uff4fs\n"
+        "from \uff49\uff4d\uff50\uff4f\uff52\uff54\uff4c\uff49\uff42 import \uff49\uff4d\uff50\uff4f\uff52\uff54_\uff4d\uff4f\uff44\uff55\uff4c\uff45 as \uff49\uff4d\n"
+        "def \uff46\uff4e():\n"
+        "    return \uff49\uff4d('pkg')\n"
+    ).encode("utf-8")
+
+    parsed = parse_source(source, DEFAULT_PATH)
+
+    assert not parsed.has_syntax_errors
+    assert parsed.imports[0].names == (ImportedName(name="os", alias=None),)
+    assert parsed.imports[1].module == "importlib"
+    assert parsed.imports[1].names == (ImportedName(name="import_module", alias="im"),)
+    assert parsed.definitions[0].name == "fn"
+    assert parsed.definitions[0].qualname == "fn"
+    assert parsed.dynamic_imports == (
+        DynamicImport(
+            callee="im",
+            target="pkg",
+            line=5,
+            type_checking_only=False,
+            function_local=True,
+        ),
+    )
+
+
+def test_parse_file_preserves_in_repo_symlink_path(tmp_path: Path) -> None:
+    repo = tmp_path / "repo"
+    routes = repo / "routes"
+    services = repo / "services"
+    routes.mkdir(parents=True)
+    services.mkdir(parents=True)
+
+    target = services / "y.py"
+    target.write_text("import json\n", encoding="utf-8")
+    link = routes / "x.py"
+
+    try:
+        link.symlink_to(Path("..") / "services" / "y.py")
+    except (OSError, NotImplementedError):
+        pytest.skip("Symlink creation is not permitted on this Windows environment")
+
+    parsed = parse_file(link, repo)
+    assert parsed.path == "routes/x.py"
+    assert parsed.module == "routes.x"
+    assert parsed.imports[0].names == (ImportedName(name="json", alias=None),)

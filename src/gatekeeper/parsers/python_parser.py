@@ -3,7 +3,12 @@
 from __future__ import annotations
 
 import ast
+import codecs
 import hashlib
+import io
+import os
+import tokenize
+import unicodedata
 import warnings
 from pathlib import Path, PurePath
 
@@ -64,7 +69,8 @@ def parse_file(path: Path, root: Path) -> ParsedFile:
     """Read and parse a Python file relative to a repository root."""
     resolved_root = root.resolve()
     resolved_path = path.resolve()
-    rel_path = resolved_path.relative_to(resolved_root)
+    resolved_path.relative_to(resolved_root)
+    rel_path = Path(os.path.abspath(path)).relative_to(os.path.abspath(root))
     return parse_source(resolved_path.read_bytes(), rel_path)
 
 
@@ -128,12 +134,20 @@ def parse_source(source: bytes, rel_path: PurePath) -> ParsedFile:
         if (defn := _parse_definition(node, normalized)) is not None
     )
 
+    disallowed_encoding = _has_disallowed_encoding(normalized)
     ast_failed, ast_error_line = _check_ast_syntax(normalized)
     error_line_set = {node.start_point.row + 1 for node in error_nodes}
+    if disallowed_encoding:
+        error_line_set.add(1)
     if ast_error_line is not None:
         error_line_set.add(ast_error_line)
     error_lines = tuple(sorted(error_line_set))
-    has_syntax_errors = tree.root_node.has_error or bool(error_lines) or ast_failed
+    has_syntax_errors = (
+        tree.root_node.has_error
+        or bool(error_lines)
+        or ast_failed
+        or disallowed_encoding
+    )
 
     module = module_name_from_path(rel_path)
     is_package = rel_path.name == "__init__.py"
@@ -152,10 +166,10 @@ def parse_source(source: bytes, rel_path: PurePath) -> ParsedFile:
 
 
 def _normalize_source(source: bytes) -> bytes:
-    """Strip a leading UTF-8 BOM and normalize CRLF line endings to LF."""
+    """Strip a leading UTF-8 BOM and normalize CRLF and lone CR line endings to LF."""
     if source.startswith(_UTF8_BOM):
         source = source[len(_UTF8_BOM) :]
-    return source.replace(b"\r\n", b"\n")
+    return source.replace(b"\r\n", b"\n").replace(b"\r", b"\n")
 
 
 def _node_text(node: Node, source: bytes) -> str:
@@ -163,22 +177,27 @@ def _node_text(node: Node, source: bytes) -> str:
     return source[node.start_byte : node.end_byte].decode("utf-8", errors="replace")
 
 
+def _ident_text(node: Node, source: bytes) -> str:
+    """Decode an identifier node and normalize it with NFKC per PEP 3131."""
+    return unicodedata.normalize("NFKC", _node_text(node, source))
+
+
 def _is_type_checking_guard(condition: Node | None, source: bytes) -> bool:
     """Return True if an `if` condition checks TYPE_CHECKING or typing.TYPE_CHECKING."""
     if condition is None:
         return False
     if condition.type == "identifier":
-        return _node_text(condition, source) == "TYPE_CHECKING"
+        return _ident_text(condition, source) == "TYPE_CHECKING"
     if condition.type == "attribute":
         obj = condition.child_by_field_name("object")
         attr = condition.child_by_field_name("attribute")
         return (
             obj is not None
             and obj.type == "identifier"
-            and _node_text(obj, source) == "typing"
+            and _ident_text(obj, source) == "typing"
             and attr is not None
             and attr.type == "identifier"
-            and _node_text(attr, source) == "TYPE_CHECKING"
+            and _ident_text(attr, source) == "TYPE_CHECKING"
         )
     return False
 
@@ -212,6 +231,16 @@ def _is_function_local(node: Node) -> bool:
     return False
 
 
+def _has_disallowed_encoding(normalized: bytes) -> bool:
+    """Return True if encoding detection fails or reports a codec other than UTF-8 or ASCII."""
+    try:
+        encoding, _ = tokenize.detect_encoding(io.BytesIO(normalized).readline)
+        canonical = codecs.lookup(encoding).name
+    except Exception:
+        return True
+    return canonical not in ("utf-8", "ascii")
+
+
 def _check_ast_syntax(normalized: bytes) -> tuple[bool, int | None]:
     """Run ast.parse as a secondary syntax check while suppressing SyntaxWarning."""
     try:
@@ -227,15 +256,15 @@ def _check_ast_syntax(normalized: bytes) -> tuple[bool, int | None]:
 
 
 def _dotted_name_text(node: Node, source: bytes) -> str:
-    """Join identifier children with '.' for dotted names."""
+    """Join NFKC-normalized identifier children with '.' for dotted names."""
     if node.type == "dotted_name":
         parts = [
-            _node_text(child, source)
+            _ident_text(child, source)
             for child in node.children
             if child.type == "identifier" and not child.is_missing
         ]
         return ".".join(parts)
-    return _node_text(node, source)
+    return _ident_text(node, source)
 
 
 def _parse_imported_items(node: Node, source: bytes) -> tuple[ImportedName, ...]:
@@ -251,7 +280,7 @@ def _parse_imported_items(node: Node, source: bytes) -> tuple[ImportedName, ...]
             if not name_text:
                 continue
             alias_text = (
-                _node_text(alias_node, source)
+                _ident_text(alias_node, source)
                 if alias_node is not None and not alias_node.is_missing
                 else None
             )
@@ -406,10 +435,11 @@ def _parse_dynamic_import(
     if func_node is None or func_node.is_missing:
         return None
 
-    matched = False
+    callee: str | None = None
     if func_node.type == "identifier":
-        ident = _node_text(func_node, source)
-        matched = ident == "__import__" or ident in import_module_aliases
+        ident = _ident_text(func_node, source)
+        if ident == "__import__" or ident in import_module_aliases:
+            callee = ident
     elif func_node.type == "attribute":
         obj = func_node.child_by_field_name("object")
         attr = func_node.child_by_field_name("attribute")
@@ -419,16 +449,16 @@ def _parse_dynamic_import(
             and attr is not None
             and attr.type == "identifier"
         ):
-            matched = (
-                _node_text(obj, source) in importlib_aliases
-                and _node_text(attr, source) == "import_module"
-            )
+            obj_text = _ident_text(obj, source)
+            attr_text = _ident_text(attr, source)
+            if obj_text in importlib_aliases and attr_text == "import_module":
+                callee = f"{obj_text}.{attr_text}"
 
-    if not matched:
+    if callee is None:
         return None
 
     return DynamicImport(
-        callee=_node_text(func_node, source),
+        callee=callee,
         target=_extract_first_arg_string(call_node, source),
         line=call_node.start_point.row + 1,
         type_checking_only=_is_type_checking_only(call_node, source),
@@ -451,7 +481,7 @@ def _collect_global_names(func_node: Node, source: bytes) -> set[str]:
         if node.type == "global_statement":
             for child in node.children:
                 if child.type == "identifier" and not child.is_missing:
-                    globals_set.add(_node_text(child, source))
+                    globals_set.add(_ident_text(child, source))
             continue
         stack.extend(node.children)
     return globals_set
@@ -479,7 +509,7 @@ def _compute_qualname(def_node: Node, name: str, source: bytes) -> str:
             if node_name_node is None or node_name_node.is_missing:
                 prev = node
                 continue
-            node_name = _node_text(node_name_node, source)
+            node_name = _ident_text(node_name_node, source)
             if not node_name:
                 prev = node
                 continue
@@ -537,7 +567,7 @@ def _parse_definition(def_node: Node, source: bytes) -> Definition | None:
     name_node = def_node.child_by_field_name("name")
     if name_node is None or name_node.is_missing:
         return None
-    name = _node_text(name_node, source)
+    name = _ident_text(name_node, source)
     if not name:
         return None
 
