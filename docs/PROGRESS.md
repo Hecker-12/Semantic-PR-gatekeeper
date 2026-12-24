@@ -1,0 +1,44 @@
+# Project Progress
+
+## 1. Environment & Verification Snapshot
+- **Last updated**: 2026-12-24
+- **Latest `python -m pytest` run**: **90 passed, 2 skipped** (`92 items` collected)
+  - Skipped on Windows (symlink creation not permitted without elevated/Developer Mode privileges):
+    - `tests/parsers/test_python_parser.py:656` (`test_parse_file_rejects_symlink_escape`)
+    - `tests/parsers/test_python_parser.py:874` (`test_parse_file_preserves_in_repo_symlink_path`)
+- **OS**: Windows (`win32`)
+- **Python**: `3.14.5` (`pytest 9.2.0`)
+
+## 2. Implementation Status
+
+| Phase / Item | Status | Commit | Notes |
+| --- | --- | --- | --- |
+| Scaffold, `AGENTS.md`, sample fixtures | Done | `6cb1dcb` | Initial package layout, `pyproject.toml`, `fixtures/sample_repo/` |
+| 1A: Tree-sitter Python parser | Done | `c380fdc` | `src/gatekeeper/parsers/` + `ast.parse` check + parser unit/fixture tests |
+| 1A: Import-hiding bypass fixes | Done | `6038110` | Lone `\r` normalization, `tokenize.detect_encoding` guard, NFKC identifier normalization, lexical symlink `rel_path` |
+| 1B: Import resolver | Done | `d8fb10f` | `src/gatekeeper/core/graph/` + cross-root rules + resolver unit/fixture tests |
+| 1C: Config loading (`architecture.yaml`) | Implemented, not yet reviewed | — (uncommitted) | `src/gatekeeper/core/config.py`, `tests/core/test_config.py`, `fixtures/sample_repo/architecture.yaml` updated (`source_roots`, rule `check` fields) |
+| 1D: Layer and cycle rules | Not started | — | Pending |
+| 1E: `gatekeeper check` CLI | Not started | — | Pending |
+| Later Phase 1 (git diff, SQLite cache, blast radius) | Not started | — | Pending |
+| Phase 2 (semantic LLM verification / GitHub PR integration) | Not started | — | Pending |
+| Phase 3 (React + Cytoscape.js visualizer & benchmark) | Not started | — | Pending |
+
+## 3. Architectural Decisions
+- Parser records facts only; resolution lives in `core/graph/`.
+- Dynamic imports never create edges.
+- `"import a.b.c"` creates an edge to `a.b.c` only (no implicit edges to ancestor `__init__.py` files; documented limitation).
+- Relative imports resolve only inside the importer's own source root (never `ambiguous_module`).
+- Absolute imports prefer the importer's own root, then configured root order, and report `"ambiguous_module"` when multiple roots contain the module.
+
+## 4. Requirements for Later Steps
+- Fail on files with syntax errors (`has_syntax_errors=True` or disallowed source encoding).
+- Any unsuppressed blocking violation fails, whatever the risk score.
+- CI reads rules (`architecture.yaml`) from the base branch.
+- Report newly added `gatekeeper-ignore` comments for human approval.
+- `CALLS` edges are advisory only.
+- Redesign the SQLite schema: `nodes.id` collides across commits.
+
+## 5. Open Items
+- Symlink tests are skipped on Windows; run them in Linux CI.
+- Pin the Python version used for analysis in CI.

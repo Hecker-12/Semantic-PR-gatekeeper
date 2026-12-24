@@ -1,5 +1,6 @@
 version: "1.0"
 language: "python"
+source_roots: ["."]
 
 layers:
   api:
@@ -13,6 +14,7 @@ layers:
 
 rules:
   - id: "no-api-to-db"
+    check: "forbidden_import"
     description: "API routes must not directly import repositories or DB models."
     from_layer: "api"
     forbid_import: ["repositories"]
@@ -24,6 +26,7 @@ rules:
     severity: "blocking"
 
   - id: "no-duplicate-helpers"
+    check: "duplicate_helper"
     description: "Flag new functions that duplicate existing utilities."
     similarity_threshold: 0.85
     severity: "warning"
