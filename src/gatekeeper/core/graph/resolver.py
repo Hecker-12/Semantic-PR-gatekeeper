@@ -1,0 +1,405 @@
+"""Deterministic intra-repository Python import resolver.
+
+Limitation: ``import a.b.c`` creates an edge only to ``a.b.c`` (no implicit
+edges are emitted for intermediate ancestor ``__init__.py`` packages).
+"""
+
+from __future__ import annotations
+
+from collections.abc import Iterable, Sequence
+from dataclasses import dataclass
+from pathlib import PurePath, PurePosixPath
+
+from gatekeeper.core.graph.models import ImportEdge, ResolutionResult, UnresolvedImport
+from gatekeeper.parsers import ImportStatement, ParsedFile, module_name_from_path
+
+
+@dataclass(frozen=True)
+class _IndexedFile:
+    """File paired with its most specific matching source root."""
+
+    parsed: ParsedFile
+    root_idx: int | None
+    rel_parts: tuple[str, ...]
+
+
+@dataclass(frozen=True)
+class _ModuleIndex:
+    """Resolved module tables per root and namespace package prefixes."""
+
+    per_root_targets: dict[str, dict[int, ParsedFile]]
+    global_namespaces: set[str]
+    per_root_namespaces: dict[int, set[str]]
+
+    def resolve_target(
+        self,
+        module_name: str,
+        source_root_idx: int | None,
+        *,
+        is_relative: bool,
+    ) -> tuple[ParsedFile | None, bool]:
+        """Return `(target_file, is_ambiguous)` respecting relative/absolute root rules."""
+        roots_map = self.per_root_targets.get(module_name)
+        if not roots_map:
+            return None, False
+
+        if is_relative:
+            if source_root_idx is None:
+                return None, False
+            return roots_map.get(source_root_idx), False
+
+        if source_root_idx is not None and source_root_idx in roots_map:
+            return roots_map[source_root_idx], len(roots_map) > 1
+
+        first_root_idx = min(roots_map)
+        return roots_map[first_root_idx], len(roots_map) > 1
+
+    def is_namespace(
+        self,
+        module_name: str,
+        source_root_idx: int | None,
+        *,
+        is_relative: bool,
+    ) -> bool:
+        """Return True if `module_name` is a namespace package in the active scope."""
+        if is_relative:
+            if source_root_idx is None:
+                return False
+            return module_name in self.per_root_namespaces.get(source_root_idx, ())
+        return module_name in self.global_namespaces
+
+    def is_known_top_level(self, module: str) -> bool:
+        """Return True if the top-level package segment exists in the repository."""
+        if not module:
+            return False
+        top = module.split(".", 1)[0]
+        return top in self.per_root_targets or top in self.global_namespaces
+
+
+def resolve_imports(
+    files: Iterable[ParsedFile],
+    source_roots: Sequence[str] = (".",),
+) -> ResolutionResult:
+    """Resolve static imports across parsed files without touching the filesystem.
+
+    Limitation: dotted ``import a.b.c`` creates an edge to ``a.b.c`` only and
+    does not create edges to ancestor ``__init__.py`` files.
+    """
+    parsed_files = tuple(files)
+    normalized_roots = _normalize_source_roots(source_roots)
+    indexed_files = [_assign_source_root(pf, normalized_roots) for pf in parsed_files]
+    index = _build_module_index(indexed_files)
+
+    edges: set[ImportEdge] = set()
+    unresolved: set[UnresolvedImport] = set()
+
+    for item in indexed_files:
+        for stmt in item.parsed.imports:
+            _resolve_statement(item, stmt, index, edges, unresolved)
+
+    sorted_edges = tuple(
+        sorted(
+            edges,
+            key=lambda e: (
+                e.source,
+                e.target,
+                e.line,
+                e.end_line,
+                e.type_checking_only,
+                e.function_local,
+            ),
+        )
+    )
+    sorted_unresolved = tuple(
+        sorted(
+            unresolved,
+            key=lambda u: (u.source, u.line, u.requested, u.reason),
+        )
+    )
+    return ResolutionResult(edges=sorted_edges, unresolved=sorted_unresolved)
+
+
+def _normalize_source_roots(source_roots: Sequence[str]) -> tuple[tuple[str, ...], ...]:
+    """Normalize source root strings into deduplicated POSIX path part tuples."""
+    normalized: list[tuple[str, ...]] = []
+    seen: set[tuple[str, ...]] = set()
+    for root in source_roots:
+        posix = PurePath(root).as_posix()
+        parts = PurePosixPath(posix).parts
+        if parts == (".",):
+            parts = ()
+        if parts not in seen:
+            seen.add(parts)
+            normalized.append(parts)
+    return tuple(normalized)
+
+
+def _assign_source_root(
+    pf: ParsedFile,
+    roots: Sequence[tuple[str, ...]],
+) -> _IndexedFile:
+    """Assign a ParsedFile to its longest matching source root (tie-break by root order)."""
+    file_parts = PurePosixPath(pf.path).parts
+    best_root_idx: int | None = None
+    best_len = -1
+    best_rel_parts: tuple[str, ...] = file_parts
+
+    for root_idx, root_parts in enumerate(roots):
+        root_len = len(root_parts)
+        if len(file_parts) <= root_len:
+            continue
+        if file_parts[:root_len] != root_parts:
+            continue
+        if root_len > best_len:
+            best_len = root_len
+            best_root_idx = root_idx
+            best_rel_parts = file_parts[root_len:]
+
+    return _IndexedFile(parsed=pf, root_idx=best_root_idx, rel_parts=best_rel_parts)
+
+
+def _build_module_index(indexed_files: Sequence[_IndexedFile]) -> _ModuleIndex:
+    """Index modules per root (package beats regular module within each root)."""
+    per_root_targets: dict[str, dict[int, ParsedFile]] = {}
+    mods_by_root: dict[int, set[str]] = {}
+
+    for item in indexed_files:
+        if item.root_idx is None:
+            continue
+        rel_path = PurePosixPath(*item.rel_parts)
+        mod_name = module_name_from_path(rel_path)
+        if mod_name is None:
+            continue
+
+        mods_by_root.setdefault(item.root_idx, set()).add(mod_name)
+        roots_map = per_root_targets.setdefault(mod_name, {})
+        existing = roots_map.get(item.root_idx)
+        if existing is None or (item.parsed.is_package and not existing.is_package):
+            roots_map[item.root_idx] = item.parsed
+
+    global_namespaces: set[str] = set()
+    per_root_namespaces: dict[int, set[str]] = {}
+    for root_idx, root_mods in mods_by_root.items():
+        ns_set = per_root_namespaces.setdefault(root_idx, set())
+        for mod_name in root_mods:
+            parts = mod_name.split(".")
+            for i in range(1, len(parts)):
+                prefix = ".".join(parts[:i])
+                if root_idx not in per_root_targets.get(prefix, ()):
+                    ns_set.add(prefix)
+                if prefix not in per_root_targets:
+                    global_namespaces.add(prefix)
+
+    return _ModuleIndex(
+        per_root_targets=per_root_targets,
+        global_namespaces=global_namespaces,
+        per_root_namespaces=per_root_namespaces,
+    )
+
+
+def _resolve_statement(
+    source_item: _IndexedFile,
+    stmt: ImportStatement,
+    index: _ModuleIndex,
+    edges: set[ImportEdge],
+    unresolved: set[UnresolvedImport],
+) -> None:
+    """Resolve a single ImportStatement and record resulting edges or diagnostics."""
+    if stmt.kind == "from" and stmt.level == 0 and stmt.module == "__future__":
+        return
+
+    if stmt.kind == "import":
+        for item in stmt.names:
+            _resolve_concrete_or_ns_target(
+                source_item=source_item,
+                stmt=stmt,
+                target_module=item.name,
+                is_relative=False,
+                index=index,
+                edges=edges,
+                unresolved=unresolved,
+            )
+        return
+
+    # kind == "from"
+    if stmt.level > 0:
+        if source_item.root_idx is None:
+            unresolved.add(
+                UnresolvedImport(
+                    source=source_item.parsed.path,
+                    line=stmt.start_line,
+                    requested="." * stmt.level + stmt.module,
+                    reason="outside_source_roots",
+                )
+            )
+            return
+
+        pkg_parts = source_item.rel_parts[:-1]
+        if stmt.level > len(pkg_parts):
+            unresolved.add(
+                UnresolvedImport(
+                    source=source_item.parsed.path,
+                    line=stmt.start_line,
+                    requested="." * stmt.level + stmt.module,
+                    reason="relative_above_root",
+                )
+            )
+            return
+
+        ups = stmt.level - 1
+        base_parts = pkg_parts[: len(pkg_parts) - ups]
+        mod_parts = tuple(stmt.module.split(".")) if stmt.module else ()
+        base_module = ".".join((*base_parts, *mod_parts))
+        is_relative = True
+    else:
+        base_module = stmt.module
+        is_relative = False
+
+    if stmt.is_wildcard:
+        _resolve_concrete_or_ns_target(
+            source_item=source_item,
+            stmt=stmt,
+            target_module=base_module,
+            is_relative=is_relative,
+            index=index,
+            edges=edges,
+            unresolved=unresolved,
+        )
+        return
+
+    for item in stmt.names:
+        submod = f"{base_module}.{item.name}" if base_module else item.name
+        sub_target, sub_ambig = index.resolve_target(
+            submod,
+            source_item.root_idx,
+            is_relative=is_relative,
+        )
+        if sub_target is not None:
+            _record_resolved_target(
+                source_path=source_item.parsed.path,
+                target_file=sub_target,
+                stmt=stmt,
+                module_name=submod,
+                is_ambiguous=sub_ambig,
+                edges=edges,
+                unresolved=unresolved,
+            )
+            continue
+
+        if index.is_namespace(submod, source_item.root_idx, is_relative=is_relative):
+            # Namespace subpackage has no file: no edge, no warning.
+            continue
+
+        base_target, base_ambig = index.resolve_target(
+            base_module,
+            source_item.root_idx,
+            is_relative=is_relative,
+        )
+        if base_target is not None:
+            _record_resolved_target(
+                source_path=source_item.parsed.path,
+                target_file=base_target,
+                stmt=stmt,
+                module_name=base_module,
+                is_ambiguous=base_ambig,
+                edges=edges,
+                unresolved=unresolved,
+            )
+            continue
+
+        if index.is_namespace(base_module, source_item.root_idx, is_relative=is_relative):
+            unresolved.add(
+                UnresolvedImport(
+                    source=source_item.parsed.path,
+                    line=stmt.start_line,
+                    requested=submod,
+                    reason="missing_module",
+                )
+            )
+            continue
+
+        if is_relative or index.is_known_top_level(base_module):
+            unresolved.add(
+                UnresolvedImport(
+                    source=source_item.parsed.path,
+                    line=stmt.start_line,
+                    requested=base_module,
+                    reason="missing_module",
+                )
+            )
+
+
+def _resolve_concrete_or_ns_target(
+    source_item: _IndexedFile,
+    stmt: ImportStatement,
+    target_module: str,
+    is_relative: bool,
+    index: _ModuleIndex,
+    edges: set[ImportEdge],
+    unresolved: set[UnresolvedImport],
+) -> None:
+    """Resolve a module path that may be concrete, namespace, external, or missing."""
+    target_file, is_ambiguous = index.resolve_target(
+        target_module,
+        source_item.root_idx,
+        is_relative=is_relative,
+    )
+    if target_file is not None:
+        _record_resolved_target(
+            source_path=source_item.parsed.path,
+            target_file=target_file,
+            stmt=stmt,
+            module_name=target_module,
+            is_ambiguous=is_ambiguous,
+            edges=edges,
+            unresolved=unresolved,
+        )
+        return
+
+    if index.is_namespace(target_module, source_item.root_idx, is_relative=is_relative):
+        # Namespace packages have no backing file: no edge and no warning.
+        return
+
+    if is_relative or index.is_known_top_level(target_module):
+        unresolved.add(
+            UnresolvedImport(
+                source=source_item.parsed.path,
+                line=stmt.start_line,
+                requested=target_module,
+                reason="missing_module",
+            )
+        )
+
+
+def _record_resolved_target(
+    source_path: str,
+    target_file: ParsedFile,
+    stmt: ImportStatement,
+    module_name: str,
+    is_ambiguous: bool,
+    edges: set[ImportEdge],
+    unresolved: set[UnresolvedImport],
+) -> None:
+    """Emit an ImportEdge (dropping self-edges) and flag cross-root ambiguity."""
+    if target_file.path == source_path:
+        return
+
+    edges.add(
+        ImportEdge(
+            source=source_path,
+            target=target_file.path,
+            line=stmt.start_line,
+            end_line=stmt.end_line,
+            type_checking_only=stmt.type_checking_only,
+            function_local=stmt.function_local,
+        )
+    )
+    if is_ambiguous:
+        unresolved.add(
+            UnresolvedImport(
+                source=source_path,
+                line=stmt.start_line,
+                requested=module_name,
+                reason="ambiguous_module",
+            )
+        )
