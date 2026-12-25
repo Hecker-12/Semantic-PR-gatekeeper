@@ -21,7 +21,8 @@
 | 1B: Import resolver | Done | `d8fb10f` | `src/gatekeeper/core/graph/` + cross-root rules + resolver unit/fixture tests |
 | 1C: Config loading (`architecture.yaml`) | Done | `ac20ccd` | `src/gatekeeper/core/config.py`, `tests/core/test_config.py`, `fixtures/sample_repo/architecture.yaml` |
 | 1D: Layer and cycle rules | Done | `075eaef` | `src/gatekeeper/core/rules/`, `tests/core/rules/test_engine.py`; `duplicate_helper` rules skipped in Phase 1D |
-| 1E: `gatekeeper check` CLI | Implemented, not yet reviewed | — (uncommitted) | `src/gatekeeper/core/check.py`, `src/gatekeeper/cli/main.py`, `tests/core/test_check.py`, `tests/cli/test_main.py` |
+| 1E: `gatekeeper check` CLI | Done | `3ccd1c9` | `src/gatekeeper/core/check.py`, `src/gatekeeper/cli/main.py`, `tests/core/test_check.py`, `tests/cli/test_main.py` |
+| CI (`.github/workflows/ci.yml`) | Workflow added, not yet verified | — (uncommitted) | Matrix `ubuntu-latest` + `windows-latest`, Python `3.11` & `3.14`; fails on Linux if any symlink test skips |
 | Later Phase 1 (git diff, SQLite cache, blast radius) | Not started | — | Pending |
 | Phase 2 (semantic LLM verification / GitHub PR integration) | Not started | — | Pending |
 | Phase 3 (React + Cytoscape.js visualizer & benchmark) | Not started | — | Pending |
@@ -44,5 +45,5 @@
 - Redesign the SQLite schema: `nodes.id` collides across commits.
 
 ## 5. Open Items
-- Symlink tests are skipped on Windows; run them in Linux CI.
+- Symlink tests are skipped on Windows; GitHub Actions Linux & Python 3.11 CI run has not been executed/verified yet.
 - Pin the Python version used for analysis in CI.
