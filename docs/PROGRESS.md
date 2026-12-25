@@ -2,8 +2,10 @@
 
 ## 1. Environment & Verification Snapshot
 - **Last updated**: 2026-12-25
-- **Latest `python -m pytest` run**: **100 passed, 2 skipped** (`102 items` collected)
+- **Latest `python -m pytest` run**: **115 passed, 4 skipped** (`119 items` collected)
   - Skipped on Windows (symlink creation not permitted without elevated/Developer Mode privileges):
+    - `tests/core/test_check.py:164` (`test_discovery_skips_directory_symlink_with_warning`)
+    - `tests/core/test_check.py:187` (`test_discovery_collects_py_file_symlink_and_rejects_outside_root`)
     - `tests/parsers/test_python_parser.py:656` (`test_parse_file_rejects_symlink_escape`)
     - `tests/parsers/test_python_parser.py:874` (`test_parse_file_preserves_in_repo_symlink_path`)
 - **OS**: Windows (`win32`)
@@ -18,8 +20,8 @@
 | 1A: Import-hiding bypass fixes | Done | `6038110` | Lone `\r` normalization, `tokenize.detect_encoding` guard, NFKC identifier normalization, lexical symlink `rel_path` |
 | 1B: Import resolver | Done | `d8fb10f` | `src/gatekeeper/core/graph/` + cross-root rules + resolver unit/fixture tests |
 | 1C: Config loading (`architecture.yaml`) | Done | `ac20ccd` | `src/gatekeeper/core/config.py`, `tests/core/test_config.py`, `fixtures/sample_repo/architecture.yaml` |
-| 1D: Layer and cycle rules | Implemented, not yet reviewed | — (uncommitted) | `src/gatekeeper/core/rules/`, `tests/core/rules/test_engine.py`; `duplicate_helper` rules skipped in Phase 1D |
-| 1E: `gatekeeper check` CLI | Not started | — | Pending |
+| 1D: Layer and cycle rules | Done | `075eaef` | `src/gatekeeper/core/rules/`, `tests/core/rules/test_engine.py`; `duplicate_helper` rules skipped in Phase 1D |
+| 1E: `gatekeeper check` CLI | Implemented, not yet reviewed | — (uncommitted) | `src/gatekeeper/core/check.py`, `src/gatekeeper/cli/main.py`, `tests/core/test_check.py`, `tests/cli/test_main.py` |
 | Later Phase 1 (git diff, SQLite cache, blast radius) | Not started | — | Pending |
 | Phase 2 (semantic LLM verification / GitHub PR integration) | Not started | — | Pending |
 | Phase 3 (React + Cytoscape.js visualizer & benchmark) | Not started | — | Pending |
@@ -28,6 +30,8 @@
 - Parser records facts only; resolution lives in `core/graph/`.
 - Dynamic imports never create edges.
 - `"import a.b.c"` creates an edge to `a.b.c` only (no implicit edges to ancestor `__init__.py` files; documented limitation).
+- **Limitation**: Imports made through a symlinked directory's name are not resolved (directory symlinks are skipped during discovery with a warning).
+- Unlayered folders containing `pyvenv.cfg` are skipped during discovery with a warning (scanned only when at least one `.py` file beneath them matches a configured layer).
 - Relative imports resolve only inside the importer's own source root (never `ambiguous_module`).
 - Absolute imports prefer the importer's own root, then configured root order, and report `"ambiguous_module"` when multiple roots contain the module.
 

@@ -1,0 +1,202 @@
+"""CLI tests for `gatekeeper check` (Phase 1E)."""
+
+from __future__ import annotations
+
+import io
+from pathlib import Path
+
+import pytest
+import typer
+from typer.testing import CliRunner
+
+import gatekeeper.cli.main as cli_main
+from gatekeeper.core.check import CheckError, CheckResult
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+FIXTURE_ROOT = REPO_ROOT / "fixtures" / "sample_repo"
+
+runner = CliRunner()
+
+CLEAN_YAML = """\
+version: "1.0"
+language: "python"
+source_roots: ["."]
+layers:
+  api:
+    paths: ["routes/**"]
+  services:
+    paths: ["services/**"]
+rules:
+  - id: "no-api-to-services"
+    check: "forbidden_import"
+    description: "No API -> services"
+    from_layer: "api"
+    forbid_import: ["services"]
+    severity: "blocking"
+"""
+
+
+def test_cli_keeps_callback_and_named_check_subcommand() -> None:
+    bare = runner.invoke(cli_main.app, [])
+    assert bare.exit_code == 0
+    assert "Gatekeeper ready" in bare.output
+
+    help_res = runner.invoke(cli_main.app, ["check", "--help"])
+    assert help_res.exit_code == 0
+    assert "--path" in help_res.output
+    assert "--config" in help_res.output
+
+
+def test_cli_sample_repo_exits_1_and_renders_findings() -> None:
+    res = runner.invoke(cli_main.app, ["check", "--path", str(FIXTURE_ROOT)])
+
+    assert res.exit_code == 1
+    assert "no-api-to-db" in res.output
+    assert "routes/bad_checkout.py:3" in res.output
+    assert "no-circular-imports" in res.output
+    assert "services/a.py:3" in res.output
+    assert "FAILED: 7 files checked, 2 blocking, 0 warning." in res.output
+
+
+def test_cli_clean_and_warnings_only_exit_0(tmp_path: Path) -> None:
+    (tmp_path / "routes").mkdir()
+    (tmp_path / "services").mkdir()
+    (tmp_path / "routes" / "ok.py").write_text("x = 1\n", encoding="utf-8")
+    (tmp_path / "services" / "svc.py").write_text(
+        "import importlib\nimportlib.import_module('dyn')\n",
+        encoding="utf-8",
+    )
+    (tmp_path / "architecture.yaml").write_text(CLEAN_YAML, encoding="utf-8")
+
+    res = runner.invoke(cli_main.app, ["check", "--path", str(tmp_path)])
+    assert res.exit_code == 0
+    assert "dynamic-import" in res.output
+    assert "PASSED: 2 files checked, 0 blocking, 1 warning." in res.output
+
+
+def test_cli_missing_config_and_unexpected_errors_exit_2(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    missing_res = runner.invoke(cli_main.app, ["check", "--path", str(tmp_path)])
+    assert missing_res.exit_code == 2
+    assert "Error:" in missing_res.output
+
+    def boom_check(root: Path, config_path: Path | None = None) -> CheckResult:
+        raise RuntimeError("unexpected failure")
+
+    monkeypatch.setattr(cli_main, "run_check", boom_check)
+    err_res = runner.invoke(cli_main.app, ["check", "--path", str(tmp_path)])
+    assert err_res.exit_code == 2
+
+
+def test_cli_rendering_exception_exits_2(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    (tmp_path / "routes").mkdir()
+    (tmp_path / "services").mkdir()
+    (tmp_path / "routes" / "ok.py").write_text("x = 1\n", encoding="utf-8")
+    (tmp_path / "services" / "svc.py").write_text("y = 2\n", encoding="utf-8")
+    (tmp_path / "architecture.yaml").write_text(CLEAN_YAML, encoding="utf-8")
+
+    def boom_render(result: CheckResult, console: object) -> None:
+        raise OSError("broken pipe")
+
+    monkeypatch.setattr(cli_main, "_render_result", boom_render)
+    res = runner.invoke(cli_main.app, ["check", "--path", str(tmp_path)])
+    assert res.exit_code == 2
+    assert "broken pipe" in res.output
+
+
+def test_cli_escapes_rich_markup_in_bracketed_path(tmp_path: Path) -> None:
+    (tmp_path / "routes").mkdir()
+    (tmp_path / "services").mkdir()
+    (tmp_path / "routes" / "[x].py").write_text(
+        "from services import svc\n",
+        encoding="utf-8",
+    )
+    (tmp_path / "services" / "svc.py").write_text("y = 2\n", encoding="utf-8")
+    (tmp_path / "architecture.yaml").write_text(CLEAN_YAML, encoding="utf-8")
+
+    res = runner.invoke(cli_main.app, ["check", "--path", str(tmp_path)])
+    assert res.exit_code == 1
+    assert "routes/[x].py:1" in res.output
+
+
+def test_cli_non_ascii_paths_do_not_crash_on_cp1252_console(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    (tmp_path / "routes").mkdir()
+    (tmp_path / "services").mkdir()
+    (tmp_path / "routes" / "\u65e5\u672c\u8a9e.py").write_text(
+        "from services import svc\n",
+        encoding="utf-8",
+    )
+    (tmp_path / "routes" / "caf\u00e9.py").write_text("x = 1\n", encoding="utf-8")
+    (tmp_path / "services" / "svc.py").write_text("y = 2\n", encoding="utf-8")
+    (tmp_path / "architecture.yaml").write_text(CLEAN_YAML, encoding="utf-8")
+
+    out_buf = io.BytesIO()
+    err_buf = io.BytesIO()
+    cp1252_out = io.TextIOWrapper(out_buf, encoding="cp1252", errors="strict")
+    cp1252_err = io.TextIOWrapper(err_buf, encoding="cp1252", errors="strict")
+
+    monkeypatch.setattr("sys.stdout", cp1252_out)
+    monkeypatch.setattr("sys.stderr", cp1252_err)
+
+    with pytest.raises(typer.Exit) as exc_info:
+        cli_main.check(path=tmp_path, config=None)
+
+    cp1252_out.flush()
+    cp1252_err.flush()
+    rendered = out_buf.getvalue().decode("cp1252")
+
+    assert exc_info.value.exit_code == 1
+    assert "\\u65e5\\u672c\\u8a9e.py:1" in rendered
+    assert "FAILED: 3 files checked, 1 blocking, 0 warning." in rendered
+
+
+def test_cli_renders_skipped_virtualenv_warning(tmp_path: Path) -> None:
+    (tmp_path / "routes").mkdir()
+    (tmp_path / "services").mkdir()
+    (tmp_path / "routes" / "ok.py").write_text("x = 1\n", encoding="utf-8")
+    (tmp_path / "services" / "svc.py").write_text("y = 2\n", encoding="utf-8")
+    (tmp_path / "architecture.yaml").write_text(CLEAN_YAML, encoding="utf-8")
+
+    venv = tmp_path / "venv"
+    venv.mkdir()
+    (venv / "pyvenv.cfg").write_text("home = x\n", encoding="utf-8")
+    (venv / "skip.py").write_text("x = 1\n", encoding="utf-8")
+
+    res = runner.invoke(cli_main.app, ["check", "--path", str(tmp_path)])
+    assert res.exit_code == 0
+    assert "Warning: Skipped virtualenv directory: venv" in res.output
+
+
+def test_cli_two_line_format_and_long_path_at_width_80(tmp_path: Path) -> None:
+    long_rel = (
+        "routes/very_long_segment_alpha/very_long_segment_beta/"
+        "very_long_segment_gamma/very_long_endpoint_handler.py"
+    )
+    target_file = tmp_path / Path(long_rel)
+    target_file.parent.mkdir(parents=True)
+    target_file.write_text("from services import svc\n", encoding="utf-8")
+    (tmp_path / "services").mkdir()
+    (tmp_path / "services" / "svc.py").write_text("y = 2\n", encoding="utf-8")
+    (tmp_path / "architecture.yaml").write_text(CLEAN_YAML, encoding="utf-8")
+
+    res = runner.invoke(
+        cli_main.app,
+        ["check", "--path", str(tmp_path)],
+        env={"COLUMNS": "80"},
+    )
+
+    assert res.exit_code == 1
+    lines = res.output.splitlines()
+    expected_header = f"BLOCKING  no-api-to-services  {long_rel}:1"
+    assert expected_header in lines
+    header_idx = lines.index(expected_header)
+    assert lines[header_idx + 1].startswith("    Forbidden direct import")
+    assert "FAILED: 2 files checked, 1 blocking, 0 warning." in lines
