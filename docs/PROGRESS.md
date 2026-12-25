@@ -1,8 +1,8 @@
 # Project Progress
 
 ## 1. Environment & Verification Snapshot
-- **Last updated**: 2026-12-24
-- **Latest `python -m pytest` run**: **90 passed, 2 skipped** (`92 items` collected)
+- **Last updated**: 2026-12-25
+- **Latest `python -m pytest` run**: **100 passed, 2 skipped** (`102 items` collected)
   - Skipped on Windows (symlink creation not permitted without elevated/Developer Mode privileges):
     - `tests/parsers/test_python_parser.py:656` (`test_parse_file_rejects_symlink_escape`)
     - `tests/parsers/test_python_parser.py:874` (`test_parse_file_preserves_in_repo_symlink_path`)
@@ -17,8 +17,8 @@
 | 1A: Tree-sitter Python parser | Done | `c380fdc` | `src/gatekeeper/parsers/` + `ast.parse` check + parser unit/fixture tests |
 | 1A: Import-hiding bypass fixes | Done | `6038110` | Lone `\r` normalization, `tokenize.detect_encoding` guard, NFKC identifier normalization, lexical symlink `rel_path` |
 | 1B: Import resolver | Done | `d8fb10f` | `src/gatekeeper/core/graph/` + cross-root rules + resolver unit/fixture tests |
-| 1C: Config loading (`architecture.yaml`) | Implemented, not yet reviewed | — (uncommitted) | `src/gatekeeper/core/config.py`, `tests/core/test_config.py`, `fixtures/sample_repo/architecture.yaml` updated (`source_roots`, rule `check` fields) |
-| 1D: Layer and cycle rules | Not started | — | Pending |
+| 1C: Config loading (`architecture.yaml`) | Done | `ac20ccd` | `src/gatekeeper/core/config.py`, `tests/core/test_config.py`, `fixtures/sample_repo/architecture.yaml` |
+| 1D: Layer and cycle rules | Implemented, not yet reviewed | — (uncommitted) | `src/gatekeeper/core/rules/`, `tests/core/rules/test_engine.py`; `duplicate_helper` rules skipped in Phase 1D |
 | 1E: `gatekeeper check` CLI | Not started | — | Pending |
 | Later Phase 1 (git diff, SQLite cache, blast radius) | Not started | — | Pending |
 | Phase 2 (semantic LLM verification / GitHub PR integration) | Not started | — | Pending |
