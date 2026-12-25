@@ -22,7 +22,7 @@
 | 1C: Config loading (`architecture.yaml`) | Done | `ac20ccd` | `src/gatekeeper/core/config.py`, `tests/core/test_config.py`, `fixtures/sample_repo/architecture.yaml` |
 | 1D: Layer and cycle rules | Done | `075eaef` | `src/gatekeeper/core/rules/`, `tests/core/rules/test_engine.py`; `duplicate_helper` rules skipped in Phase 1D |
 | 1E: `gatekeeper check` CLI | Done | `3ccd1c9` | `src/gatekeeper/core/check.py`, `src/gatekeeper/cli/main.py`, `tests/core/test_check.py`, `tests/cli/test_main.py` |
-| CI (`.github/workflows/ci.yml`) | Workflow added, not yet verified | — (uncommitted) | Matrix `ubuntu-latest` + `windows-latest`, Python `3.11` & `3.14`; fails on Linux if any symlink test skips |
+| CI (`.github/workflows/ci.yml`) | Workflow added, not yet verified | `8e1ef03` | Matrix `ubuntu-latest` + `windows-latest`, Python `3.11` & `3.14`; initial run failed on Typer ANSI codes in `test_cli_keeps_callback_and_named_check_subcommand` (fixed in `tests/cli/test_main.py`, uncommitted) |
 | Later Phase 1 (git diff, SQLite cache, blast radius) | Not started | — | Pending |
 | Phase 2 (semantic LLM verification / GitHub PR integration) | Not started | — | Pending |
 | Phase 3 (React + Cytoscape.js visualizer & benchmark) | Not started | — | Pending |

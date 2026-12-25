@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import io
+import re
 from pathlib import Path
 
 import pytest
@@ -43,8 +44,9 @@ def test_cli_keeps_callback_and_named_check_subcommand() -> None:
 
     help_res = runner.invoke(cli_main.app, ["check", "--help"])
     assert help_res.exit_code == 0
-    assert "--path" in help_res.output
-    assert "--config" in help_res.output
+    help_text = re.sub(r"\x1b\[[0-9;]*m", "", help_res.output)
+    assert "--path" in help_text
+    assert "--config" in help_text
 
 
 def test_cli_sample_repo_exits_1_and_renders_findings() -> None:
