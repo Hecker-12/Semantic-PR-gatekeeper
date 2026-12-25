@@ -231,3 +231,39 @@ def test_run_check_raises_check_error_for_missing_invalid_or_unreadable(
     monkeypatch.setattr(Path, "read_bytes", fail_read)
     with pytest.raises(CheckError, match="Failed to parse"):
         run_check(repo)
+
+
+def test_run_check_end_to_end_possible_missing_source_root(tmp_path: Path) -> None:
+    app_dir = tmp_path / "backend" / "app"
+    app_dir.mkdir(parents=True)
+    (app_dir / "__init__.py").write_text("", encoding="utf-8")
+    (app_dir / "crud.py").write_text("def save(): pass\n", encoding="utf-8")
+    (app_dir / "routes.py").write_text("from app import crud\n", encoding="utf-8")
+
+    cfg_template = """\
+version: "1.0"
+language: "python"
+source_roots: {roots}
+layers:
+  app:
+    paths: ["backend/app/**"]
+rules: []
+"""
+    (tmp_path / "architecture.yaml").write_text(
+        cfg_template.format(roots='["."]'),
+        encoding="utf-8",
+    )
+    wrong = run_check(tmp_path)
+    assert wrong.evaluation.passed is False
+    assert any(
+        f.rule_id == "possible-missing-source-root" and "backend" in f.message
+        for f in wrong.evaluation.findings
+    )
+
+    (tmp_path / "architecture.yaml").write_text(
+        cfg_template.format(roots='["backend"]'),
+        encoding="utf-8",
+    )
+    ok = run_check(tmp_path)
+    assert ok.evaluation.passed is True
+    assert not any(f.rule_id == "possible-missing-source-root" for f in ok.evaluation.findings)

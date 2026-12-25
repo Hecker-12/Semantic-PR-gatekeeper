@@ -7,6 +7,7 @@ rules are skipped in Phase 1D.
 
 from __future__ import annotations
 
+import sys
 from collections import deque
 from collections.abc import Iterable
 
@@ -193,6 +194,7 @@ def _collect_builtin_findings(
 ) -> list[Finding]:
     """Collect built-in syntax error, unresolved import, and dynamic import findings."""
     findings: list[Finding] = []
+    py_version = f"{sys.version_info.major}.{sys.version_info.minor}"
 
     for pf in files:
         if pf.has_syntax_errors:
@@ -201,7 +203,10 @@ def _collect_builtin_findings(
                 Finding(
                     rule_id="syntax-error",
                     severity="blocking",
-                    message=f"Syntax error detected in {pf.path}",
+                    message=(
+                        f"Syntax error detected in {pf.path} "
+                        f"(checked with Python {py_version})"
+                    ),
                     path=pf.path,
                     line=line,
                     related=(),
@@ -222,15 +227,32 @@ def _collect_builtin_findings(
             )
 
     for item in resolution.unresolved:
-        findings.append(
-            Finding(
-                rule_id="unresolved-import",
-                severity="warning",
-                message=f"Unresolved import '{item.requested}' ({item.reason})",
-                path=item.source,
-                line=item.line,
-                related=(item.requested,),
+        if item.reason == "possible_missing_source_root":
+            suggested = item.suggested_source_root or ""
+            findings.append(
+                Finding(
+                    rule_id="possible-missing-source-root",
+                    severity="blocking",
+                    message=(
+                        f"Import '{item.requested}' resolved to no file, but matches "
+                        f"a repository module under '{suggested}'; consider adding "
+                        f"'{suggested}' to source_roots"
+                    ),
+                    path=item.source,
+                    line=item.line,
+                    related=(suggested,) if suggested else (),
+                )
             )
-        )
+        else:
+            findings.append(
+                Finding(
+                    rule_id="unresolved-import",
+                    severity="warning",
+                    message=f"Unresolved import '{item.requested}' ({item.reason})",
+                    path=item.source,
+                    line=item.line,
+                    related=(item.requested,),
+                )
+            )
 
     return findings

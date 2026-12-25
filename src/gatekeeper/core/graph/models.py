@@ -29,6 +29,7 @@ class UnresolvedImport(_GraphModel):
     line: int = Field(ge=1)
     requested: str
     reason: str
+    suggested_source_root: str | None = None
 
 
 class ResolutionResult(_GraphModel):

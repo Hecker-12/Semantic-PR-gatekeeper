@@ -537,3 +537,70 @@ def test_cross_root_absolute_import_prefers_own_root_and_flags_ambiguous() -> No
             reason="ambiguous_module",
         ),
     )
+
+
+def test_possible_missing_source_root_detection() -> None:
+    files = [
+        _pf("backend/app/__init__.py", ""),
+        _pf("backend/app/crud.py", "def create(): pass\n"),
+        _pf("backend/app/main.py", "from app import crud\n"),
+    ]
+    res_wrong = resolve_imports(files, source_roots=(".",))
+    assert res_wrong.edges == ()
+    assert res_wrong.unresolved == (
+        UnresolvedImport(
+            source="backend/app/main.py",
+            line=1,
+            requested="app.crud",
+            reason="possible_missing_source_root",
+            suggested_source_root="backend",
+        ),
+    )
+
+    res_fixed = resolve_imports(files, source_roots=("backend",))
+    assert res_fixed.unresolved == ()
+    assert res_fixed.edges == (
+        ImportEdge(
+            source="backend/app/main.py",
+            target="backend/app/crud.py",
+            line=1,
+            end_line=1,
+            type_checking_only=False,
+            function_local=False,
+        ),
+    )
+
+
+def test_possible_missing_source_root_exclusions() -> None:
+    files = [
+        _pf("backend/os/path.py", ""),
+        _pf("backend/requests/other.py", ""),
+        _pf("backend/logging.py", ""),
+        _pf("services/sub/leaf.py", ""),
+        _pf("backend/services/sub.py", ""),
+        _pf("m/__init__.py", "SYM = 1\n"),
+        _pf("backend/m/SYM.py", ""),
+        _pf(
+            "caller.py",
+            (
+                "import os.path\n"
+                "import requests.auth\n"
+                "import logging\n"
+                "from services import sub\n"
+                "from m import SYM\n"
+            ),
+        ),
+    ]
+    result = resolve_imports(files, source_roots=(".",))
+
+    assert result.edges == (
+        ImportEdge(
+            source="caller.py",
+            target="m/__init__.py",
+            line=5,
+            end_line=5,
+            type_checking_only=False,
+            function_local=False,
+        ),
+    )
+    assert result.unresolved == ()

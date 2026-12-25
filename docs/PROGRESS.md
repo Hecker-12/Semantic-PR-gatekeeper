@@ -2,7 +2,7 @@
 
 ## 1. Environment & Verification Snapshot
 - **Last updated**: 2026-12-25
-- **Latest `python -m pytest` run**: **115 passed, 4 skipped** (`119 items` collected)
+- **Latest `python -m pytest` run**: **120 passed, 4 skipped** (`124 items` collected)
   - Skipped on Windows (symlink creation not permitted without elevated/Developer Mode privileges):
     - `tests/core/test_check.py:164` (`test_discovery_skips_directory_symlink_with_warning`)
     - `tests/core/test_check.py:187` (`test_discovery_collects_py_file_symlink_and_rejects_outside_root`)
@@ -37,7 +37,8 @@
 - Absolute imports prefer the importer's own root, then configured root order, and report `"ambiguous_module"` when multiple roots contain the module.
 
 ## 4. Requirements for Later Steps
-- Fail on files with syntax errors (`has_syntax_errors=True` or disallowed source encoding).
+- Fail on files with syntax errors (`has_syntax_errors=True` or disallowed source encoding; message reports `(checked with Python X.Y)`).
+- Flag unresolved multi-part non-stdlib absolute imports that match trailing files/packages under unconfigured directories as blocking `possible-missing-source-root` findings (`core/graph/resolver.py` + `core/rules/engine.py`, uncommitted).
 - Any unsuppressed blocking violation fails, whatever the risk score.
 - CI reads rules (`architecture.yaml`) from the base branch.
 - Report newly added `gatekeeper-ignore` comments for human approval.

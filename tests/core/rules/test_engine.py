@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import sys
 from pathlib import Path, PurePosixPath
 
 import pytest
@@ -384,3 +385,53 @@ def test_sample_repo_exact_evaluation() -> None:
         line=3,
         related=("services/a.py", "services/b.py", "services/a.py"),
     )
+
+
+def test_possible_missing_source_root_is_blocking_and_names_directory() -> None:
+    base_cfg = """\
+version: "1.0"
+language: "python"
+source_roots: ["."]
+layers: {}
+rules: []
+"""
+    files = [
+        _pf("backend/app/__init__.py", ""),
+        _pf("backend/app/crud.py", "def get(): pass\n"),
+        _pf("backend/app/api.py", "from app import crud\n"),
+    ]
+    cfg_wrong = parse_config(base_cfg)
+    res_wrong = evaluate(cfg_wrong, files, resolve_imports(files, cfg_wrong.source_roots))
+
+    assert res_wrong.passed is False
+    assert len(res_wrong.findings) == 1
+    finding = res_wrong.findings[0]
+    assert finding.rule_id == "possible-missing-source-root"
+    assert finding.severity == "blocking"
+    assert finding.path == "backend/app/api.py"
+    assert finding.line == 1
+    assert "backend" in finding.message
+
+    cfg_ok = parse_config(base_cfg.replace('source_roots: ["."]', 'source_roots: ["backend"]'))
+    res_ok = evaluate(cfg_ok, files, resolve_imports(files, cfg_ok.source_roots))
+    assert res_ok.passed is True
+    assert res_ok.findings == ()
+
+
+def test_syntax_error_message_includes_python_version() -> None:
+    cfg = parse_config(
+        """\
+version: "1.0"
+language: "python"
+source_roots: ["."]
+layers: {}
+rules: []
+"""
+    )
+    files = [_pf("bad.py", "def broken(:\n    pass\n")]
+    result = evaluate(cfg, files, resolve_imports(files, cfg.source_roots))
+
+    expected_py = f"(checked with Python {sys.version_info.major}.{sys.version_info.minor})"
+    assert result.passed is False
+    assert result.findings[0].rule_id == "syntax-error"
+    assert expected_py in result.findings[0].message

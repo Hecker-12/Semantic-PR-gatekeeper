@@ -6,6 +6,7 @@ edges are emitted for intermediate ancestor ``__init__.py`` packages).
 
 from __future__ import annotations
 
+import sys
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from pathlib import PurePath, PurePosixPath
@@ -25,11 +26,12 @@ class _IndexedFile:
 
 @dataclass(frozen=True)
 class _ModuleIndex:
-    """Resolved module tables per root and namespace package prefixes."""
+    """Resolved module tables per root, namespace prefixes, and missing-root candidates."""
 
     per_root_targets: dict[str, dict[int, ParsedFile]]
     global_namespaces: set[str]
     per_root_namespaces: dict[int, set[str]]
+    missing_root_candidates: dict[str, str]
 
     def resolve_target(
         self,
@@ -75,6 +77,17 @@ class _ModuleIndex:
         top = module.split(".", 1)[0]
         return top in self.per_root_targets or top in self.global_namespaces
 
+    def find_missing_source_root(self, candidate: str) -> str | None:
+        """Return a suggested non-source-root directory if `candidate` matches rules."""
+        if not candidate:
+            return None
+        parts = candidate.split(".")
+        if len(parts) < 2:
+            return None
+        if parts[0] in sys.stdlib_module_names:
+            return None
+        return self.missing_root_candidates.get(candidate)
+
 
 def resolve_imports(
     files: Iterable[ParsedFile],
@@ -88,7 +101,7 @@ def resolve_imports(
     parsed_files = tuple(files)
     normalized_roots = _normalize_source_roots(source_roots)
     indexed_files = [_assign_source_root(pf, normalized_roots) for pf in parsed_files]
-    index = _build_module_index(indexed_files)
+    index = _build_module_index(indexed_files, normalized_roots)
 
     edges: set[ImportEdge] = set()
     unresolved: set[UnresolvedImport] = set()
@@ -113,7 +126,13 @@ def resolve_imports(
     sorted_unresolved = tuple(
         sorted(
             unresolved,
-            key=lambda u: (u.source, u.line, u.requested, u.reason),
+            key=lambda u: (
+                u.source,
+                u.line,
+                u.requested,
+                u.reason,
+                u.suggested_source_root or "",
+            ),
         )
     )
     return ResolutionResult(edges=sorted_edges, unresolved=sorted_unresolved)
@@ -158,7 +177,10 @@ def _assign_source_root(
     return _IndexedFile(parsed=pf, root_idx=best_root_idx, rel_parts=best_rel_parts)
 
 
-def _build_module_index(indexed_files: Sequence[_IndexedFile]) -> _ModuleIndex:
+def _build_module_index(
+    indexed_files: Sequence[_IndexedFile],
+    normalized_roots: Sequence[tuple[str, ...]],
+) -> _ModuleIndex:
     """Index modules per root (package beats regular module within each root)."""
     per_root_targets: dict[str, dict[int, ParsedFile]] = {}
     mods_by_root: dict[int, set[str]] = {}
@@ -190,11 +212,51 @@ def _build_module_index(indexed_files: Sequence[_IndexedFile]) -> _ModuleIndex:
                 if prefix not in per_root_targets:
                     global_namespaces.add(prefix)
 
+    missing_root_candidates = _build_trailing_root_candidates(indexed_files, normalized_roots)
+
     return _ModuleIndex(
         per_root_targets=per_root_targets,
         global_namespaces=global_namespaces,
         per_root_namespaces=per_root_namespaces,
+        missing_root_candidates=missing_root_candidates,
     )
+
+
+def _build_trailing_root_candidates(
+    indexed_files: Sequence[_IndexedFile],
+    normalized_roots: Sequence[tuple[str, ...]],
+) -> dict[str, str]:
+    """Map trailing dotted module/package paths (>=2 parts) to missing source root dirs."""
+    configured_root_set = set(normalized_roots)
+    candidates_by_mod: dict[str, set[str]] = {}
+
+    for item in indexed_files:
+        file_parts = PurePosixPath(item.parsed.path).parts
+        if not file_parts:
+            continue
+        if file_parts[-1] == "__init__.py":
+            all_segs = file_parts[:-1]
+        elif file_parts[-1].endswith(".py"):
+            all_segs = (*file_parts[:-1], PurePosixPath(file_parts[-1]).stem)
+        else:
+            continue
+
+        if len(all_segs) < 2:
+            continue
+
+        for k in range(0, len(all_segs) - 1):
+            dir_parts = all_segs[:k]
+            if dir_parts in configured_root_set:
+                continue
+            trailing_segs = all_segs[k:]
+            if not all(seg.isidentifier() for seg in trailing_segs):
+                continue
+            dir_str = "." if k == 0 else "/".join(dir_parts)
+            for end in range(2, len(trailing_segs) + 1):
+                mod = ".".join(trailing_segs[:end])
+                candidates_by_mod.setdefault(mod, set()).add(dir_str)
+
+    return {mod: min(dirs) for mod, dirs in candidates_by_mod.items()}
 
 
 def _resolve_statement(
@@ -307,6 +369,26 @@ def _resolve_statement(
             )
             continue
 
+        if not is_relative:
+            matched_req: str | None = None
+            suggested_root: str | None = None
+            for candidate in (submod, base_module):
+                suggested_root = index.find_missing_source_root(candidate)
+                if suggested_root is not None:
+                    matched_req = candidate
+                    break
+            if matched_req is not None and suggested_root is not None:
+                unresolved.add(
+                    UnresolvedImport(
+                        source=source_item.parsed.path,
+                        line=stmt.start_line,
+                        requested=matched_req,
+                        reason="possible_missing_source_root",
+                        suggested_source_root=suggested_root,
+                    )
+                )
+                continue
+
         if index.is_namespace(base_module, source_item.root_idx, is_relative=is_relative):
             unresolved.add(
                 UnresolvedImport(
@@ -359,6 +441,20 @@ def _resolve_concrete_or_ns_target(
     if index.is_namespace(target_module, source_item.root_idx, is_relative=is_relative):
         # Namespace packages have no backing file: no edge and no warning.
         return
+
+    if not is_relative:
+        suggested_root = index.find_missing_source_root(target_module)
+        if suggested_root is not None:
+            unresolved.add(
+                UnresolvedImport(
+                    source=source_item.parsed.path,
+                    line=stmt.start_line,
+                    requested=target_module,
+                    reason="possible_missing_source_root",
+                    suggested_source_root=suggested_root,
+                )
+            )
+            return
 
     if is_relative or index.is_known_top_level(target_module):
         unresolved.add(
