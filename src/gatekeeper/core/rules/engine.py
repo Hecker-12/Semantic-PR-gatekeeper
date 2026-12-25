@@ -8,8 +8,8 @@ rules are skipped in Phase 1D.
 from __future__ import annotations
 
 import sys
-from collections import deque
-from collections.abc import Iterable
+from collections import Counter, deque
+from collections.abc import Iterable, Sequence
 
 import networkx as nx
 
@@ -108,11 +108,10 @@ def _evaluate_forbidden_imports(
     return findings
 
 
-def _evaluate_circular_dependencies(
-    rules: list[CircularDependencyRule],
+def _build_cycle_graph(
     edges: tuple[ImportEdge, ...],
-) -> list[Finding]:
-    """Find SCC cycles (ignoring type_checking_only and function_local edges)."""
+) -> tuple[nx.DiGraph, dict[tuple[str, str], ImportEdge]]:
+    """Build a directed graph of non-exempt edges with earliest edge lookup."""
     graph = nx.DiGraph()
     edge_lookup: dict[tuple[str, str], ImportEdge] = {}
 
@@ -123,7 +122,28 @@ def _evaluate_circular_dependencies(
         if pair not in edge_lookup:
             edge_lookup[pair] = edge
             graph.add_edge(edge.source, edge.target)
+    return graph, edge_lookup
 
+
+def _cycle_edges_in_graph(graph: nx.DiGraph) -> set[tuple[str, str]]:
+    """Return every directed edge whose endpoints lie in the same SCC of size > 1."""
+    cycle_edges: set[tuple[str, str]] = set()
+    for comp in nx.strongly_connected_components(graph):
+        if len(comp) <= 1:
+            continue
+        for u in comp:
+            for v in graph.successors(u):
+                if v in comp:
+                    cycle_edges.add((u, v))
+    return cycle_edges
+
+
+def _evaluate_circular_dependencies(
+    rules: list[CircularDependencyRule],
+    edges: tuple[ImportEdge, ...],
+) -> list[Finding]:
+    """Find SCC cycles (ignoring type_checking_only and function_local edges)."""
+    graph, edge_lookup = _build_cycle_graph(edges)
     components = [
         sorted(comp)
         for comp in nx.strongly_connected_components(graph)
@@ -186,6 +206,135 @@ def _find_shortest_cycle(graph: nx.DiGraph, comp_nodes: list[str]) -> tuple[str,
                 queue.append(neighbor)
 
     raise RuntimeError(f"Expected cycle within strongly connected component: {comp_nodes!r}")
+
+
+def _find_cycle_through_edge(
+    graph: nx.DiGraph,
+    comp_set: set[str],
+    seed_edge: tuple[str, str],
+) -> tuple[str, ...]:
+    """Find a shortest simple cycle within `comp_set` whose first edge is `seed_edge`."""
+    start_u, next_v = seed_edge
+    if next_v == start_u:
+        return (start_u, start_u)
+
+    parent: dict[str, str] = {}
+    queue: deque[str] = deque([next_v])
+    while queue:
+        current = queue.popleft()
+        for neighbor in sorted(graph.successors(current)):
+            if neighbor not in comp_set:
+                continue
+            if neighbor == start_u:
+                tail: list[str] = [start_u]
+                node = current
+                while True:
+                    tail.append(node)
+                    if node == next_v:
+                        break
+                    node = parent[node]
+                tail.reverse()
+                return (start_u, *tail)
+            if neighbor not in parent and neighbor != next_v:
+                parent[neighbor] = current
+                queue.append(neighbor)
+
+    raise RuntimeError(f"Expected cycle through edge {seed_edge!r} within SCC {comp_set!r}")
+
+
+def diff_evaluations(
+    config: ArchitectureConfig,
+    base_files: Iterable[ParsedFile],
+    base_resolution: ResolutionResult,
+    base_evaluation: EvaluationResult,
+    head_files: Iterable[ParsedFile],
+    head_resolution: ResolutionResult,
+    head_evaluation: EvaluationResult,
+    extra_findings: Sequence[Finding] = (),
+) -> tuple[EvaluationResult, int]:
+    """Filter `head_evaluation` to findings newly introduced relative to `merge-base`.
+
+    Returns `(introduced_evaluation, hidden_preexisting_count)`.
+    """
+    base_hashes = {pf.path: pf.content_hash for pf in base_files}
+    changed_content_paths = {
+        pf.path for pf in head_files if base_hashes.get(pf.path) != pf.content_hash
+    }
+
+    circular_rules = [r for r in config.rules if isinstance(r, CircularDependencyRule)]
+    circular_rule_ids = {r.id for r in circular_rules}
+
+    def _non_cycle_key(f: Finding) -> tuple[str, str, str, tuple[str, ...], str]:
+        return (f.rule_id, f.severity, f.path, f.related, f.message)
+
+    base_non_cycle_counts = Counter(
+        _non_cycle_key(f)
+        for f in base_evaluation.findings
+        if f.rule_id not in circular_rule_ids
+    )
+
+    new_findings: list[Finding] = list(extra_findings)
+    hidden_count = 0
+
+    for finding in head_evaluation.findings:
+        if finding.rule_id in circular_rule_ids:
+            continue
+        if finding.rule_id == "syntax-error" and finding.path in changed_content_paths:
+            # A syntax error in any file modified since base is never hidden.
+            new_findings.append(finding)
+            continue
+
+        key = _non_cycle_key(finding)
+        if base_non_cycle_counts[key] > 0:
+            base_non_cycle_counts[key] -= 1
+            hidden_count += 1
+        else:
+            new_findings.append(finding)
+
+    # Evaluate cycles edge-by-edge so moved-line existing cycles hide while grown cycles report.
+    if circular_rules:
+        base_graph, _ = _build_cycle_graph(base_resolution.edges)
+        base_cycle_edges = _cycle_edges_in_graph(base_graph)
+
+        head_graph, head_edge_lookup = _build_cycle_graph(head_resolution.edges)
+        head_components = sorted(
+            [sorted(c) for c in nx.strongly_connected_components(head_graph) if len(c) > 1]
+        )
+
+        for comp_nodes in head_components:
+            comp_set = set(comp_nodes)
+            scc_edges = sorted(
+                (u, v)
+                for u in comp_nodes
+                for v in head_graph.successors(u)
+                if v in comp_set
+            )
+            new_scc_edges = [e for e in scc_edges if e not in base_cycle_edges]
+            if not new_scc_edges:
+                hidden_count += len(circular_rules)
+                continue
+
+            seed_edge = new_scc_edges[0]
+            cycle_path = _find_cycle_through_edge(head_graph, comp_set, seed_edge)
+            first_edge = head_edge_lookup[seed_edge]
+            cycle_desc = " -> ".join(cycle_path)
+            for rule in circular_rules:
+                new_findings.append(
+                    Finding(
+                        rule_id=rule.id,
+                        severity=rule.severity,
+                        message=(
+                            f"Circular dependency involving {len(comp_nodes)} files: {cycle_desc}"
+                        ),
+                        path=first_edge.source,
+                        line=first_edge.line,
+                        related=cycle_path,
+                    )
+                )
+
+    sorted_findings = tuple(sorted(new_findings, key=_finding_sort_key))
+    passed = not any(f.severity == "blocking" for f in sorted_findings)
+    return EvaluationResult(findings=sorted_findings, passed=passed), hidden_count
 
 
 def _collect_builtin_findings(

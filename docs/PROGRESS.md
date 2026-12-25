@@ -2,7 +2,7 @@
 
 ## 1. Environment & Verification Snapshot
 - **Last updated**: 2026-12-25
-- **Latest `python -m pytest` run**: **120 passed, 4 skipped** (`124 items` collected)
+- **Latest `python -m pytest` run**: **130 passed, 4 skipped** (`134 items` collected)
   - Skipped on Windows (symlink creation not permitted without elevated/Developer Mode privileges):
     - `tests/core/test_check.py:164` (`test_discovery_skips_directory_symlink_with_warning`)
     - `tests/core/test_check.py:187` (`test_discovery_collects_py_file_symlink_and_rejects_outside_root`)
@@ -23,7 +23,9 @@
 | 1D: Layer and cycle rules | Done | `075eaef` | `src/gatekeeper/core/rules/`, `tests/core/rules/test_engine.py`; `duplicate_helper` rules skipped in Phase 1D |
 | 1E: `gatekeeper check` CLI | Done | `3ccd1c9` | `src/gatekeeper/core/check.py`, `src/gatekeeper/cli/main.py`, `tests/core/test_check.py`, `tests/cli/test_main.py` |
 | CI (`.github/workflows/ci.yml`) | Verified | `f37f167` | Run #2 (`f37f167`) passed all 4 matrix jobs (`ubuntu-latest` + `windows-latest`, Python `3.11` & `3.14`); symlink tests ran in the Ubuntu jobs (still skipped on Windows) |
-| Later Phase 1 (git diff, SQLite cache, blast radius) | Not started | — | Pending |
+| Wrong `source_roots` check & Python version diagnostic | Done | `f2e0d62` | Blocking `possible-missing-source-root` finding + `(checked with Python X.Y)` on `syntax-error` |
+| `gatekeeper check --base <ref>` | Implemented, not yet reviewed | — (uncommitted) | `core/git_repo.py`, `diff_evaluations`, `run_check(..., base=...)`, `--base` CLI option, `tests/core/test_base_diff.py` |
+| Later Phase 1 (SQLite cache, blast radius) | Not started | — | Pending |
 | Phase 2 (semantic LLM verification / GitHub PR integration) | Not started | — | Pending |
 | Phase 3 (React + Cytoscape.js visualizer & benchmark) | Not started | — | Pending |
 
@@ -32,13 +34,14 @@
 - Dynamic imports never create edges.
 - `"import a.b.c"` creates an edge to `a.b.c` only (no implicit edges to ancestor `__init__.py` files; documented limitation).
 - **Limitation**: Imports made through a symlinked directory's name are not resolved (directory symlinks are skipped during discovery with a warning).
+- **Limitation**: Under `--base <ref>`, findings are matched by path without rename tracking, so a renamed file's old violations appear as new.
 - Unlayered folders containing `pyvenv.cfg` are skipped during discovery with a warning (scanned only when at least one `.py` file beneath them matches a configured layer).
 - Relative imports resolve only inside the importer's own source root (never `ambiguous_module`).
 - Absolute imports prefer the importer's own root, then configured root order, and report `"ambiguous_module"` when multiple roots contain the module.
 
 ## 4. Requirements for Later Steps
 - Fail on files with syntax errors (`has_syntax_errors=True` or disallowed source encoding; message reports `(checked with Python X.Y)`).
-- Flag unresolved multi-part non-stdlib absolute imports that match trailing files/packages under unconfigured directories as blocking `possible-missing-source-root` findings (`core/graph/resolver.py` + `core/rules/engine.py`, uncommitted).
+- Flag unresolved multi-part non-stdlib absolute imports that match trailing files/packages under unconfigured directories as blocking `possible-missing-source-root` findings (`core/graph/resolver.py` + `core/rules/engine.py`, `f2e0d62`).
 - Any unsuppressed blocking violation fails, whatever the risk score.
 - CI reads rules (`architecture.yaml`) from the base branch.
 - Report newly added `gatekeeper-ignore` comments for human approval.

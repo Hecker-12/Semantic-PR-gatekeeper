@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -14,9 +14,19 @@ from gatekeeper.core.config import (
     validate_layers,
     validate_source_roots,
 )
+from gatekeeper.core.git_repo import (
+    GitRepoError,
+    GitTreeEntry,
+    ensure_repo_top_level,
+    find_merge_base,
+    list_tree_entries,
+    read_blobs,
+    resolve_commit,
+    validate_git_ref,
+)
 from gatekeeper.core.graph import resolve_imports
-from gatekeeper.core.rules import EvaluationResult, evaluate
-from gatekeeper.parsers import ParsedFile, parse_file
+from gatekeeper.core.rules import EvaluationResult, Finding, diff_evaluations, evaluate
+from gatekeeper.parsers import ParsedFile, parse_file, parse_source
 
 _SKIPPED_DIR_NAMES = frozenset({"__pycache__", "node_modules"})
 
@@ -33,6 +43,7 @@ class CheckResult(BaseModel):
     files_checked: int = Field(ge=0)
     evaluation: EvaluationResult
     warnings: tuple[str, ...] = ()
+    preexisting_hidden: int | None = Field(default=None, ge=0)
 
 
 def _pyvenv_has_layered_file(
@@ -128,10 +139,17 @@ def discover_python_files(
     return tuple(py_files), tuple(warnings)
 
 
-def run_check(root: Path, config_path: Path | None = None) -> CheckResult:
+def run_check(
+    root: Path,
+    config_path: Path | None = None,
+    base: str | None = None,
+) -> CheckResult:
     """Run config loading, discovery, parsing, import resolution, and rule evaluation."""
     if not root.exists() or not root.is_dir():
         raise CheckError(f"Target path is not an existing directory: {root}")
+
+    if base is not None:
+        return _run_base_diff_check(root, config_path, base)
 
     effective_config_path = config_path if config_path is not None else root / "architecture.yaml"
     try:
@@ -168,4 +186,226 @@ def run_check(root: Path, config_path: Path | None = None) -> CheckResult:
         files_checked=len(parsed_files),
         evaluation=evaluation,
         warnings=discovery_warnings,
+    )
+
+
+def _has_skipped_ancestor_dir(rel_path: str) -> bool:
+    """Return True if any directory component of `rel_path` is hidden, __pycache__, or node_modules."""
+    dir_parts = PurePosixPath(rel_path).parts[:-1]
+    return any(part.startswith(".") or part in _SKIPPED_DIR_NAMES for part in dir_parts)
+
+
+def _discover_git_tree_python_entries(
+    entries: tuple[GitTreeEntry, ...],
+    config: ArchitectureConfig,
+    tree_label: str,
+) -> tuple[tuple[GitTreeEntry, ...], tuple[str, ...]]:
+    """Filter git tree entries using the same rules as local discovery."""
+    warnings: list[str] = []
+    candidate_py: list[GitTreeEntry] = []
+    pyvenv_dirs: set[str] = set()
+
+    for entry in entries:
+        if entry.mode == "160000" or entry.obj_type == "commit":
+            if not _has_skipped_ancestor_dir(entry.path):
+                warnings.append(f"Skipped submodule directory ({tree_label}): {entry.path}")
+            continue
+
+        if entry.mode == "120000":
+            if entry.path.endswith(".py"):
+                raise CheckError(
+                    f"Symlinked Python file (mode 120000) in {tree_label} tree: {entry.path}"
+                )
+            continue
+
+        if entry.obj_type != "blob":
+            continue
+
+        if _has_skipped_ancestor_dir(entry.path):
+            continue
+
+        parts = PurePosixPath(entry.path).parts
+        if parts[-1] == "pyvenv.cfg" and len(parts) > 1:
+            pyvenv_dirs.add("/".join(parts[:-1]))
+        elif entry.path.endswith(".py"):
+            candidate_py.append(entry)
+
+    skipped_venvs: set[str] = set()
+    for venv_dir in sorted(pyvenv_dirs):
+        prefix = f"{venv_dir}/"
+        has_layered = False
+        for py_entry in candidate_py:
+            if not py_entry.path.startswith(prefix):
+                continue
+            try:
+                if layer_of(py_entry.path, config) is not None:
+                    has_layered = True
+                    break
+            except ConfigError as exc:
+                raise CheckError(str(exc)) from exc
+        if not has_layered:
+            skipped_venvs.add(venv_dir)
+            warnings.append(f"Skipped virtualenv directory ({tree_label}): {venv_dir}")
+
+    kept_entries = [
+        entry
+        for entry in candidate_py
+        if not any(entry.path.startswith(f"{v}/") for v in skipped_venvs)
+    ]
+    kept_entries.sort(key=lambda e: e.path)
+    warnings.sort()
+    return tuple(kept_entries), tuple(warnings)
+
+
+def _run_base_diff_check(
+    root: Path,
+    config_path: Path | None,
+    base: str,
+) -> CheckResult:
+    """Analyze merge-base(<base>, HEAD) vs HEAD strictly from git objects."""
+    try:
+        validate_git_ref(base)
+        ensure_repo_top_level(root)
+        base_sha = resolve_commit(root, base)
+        head_sha = resolve_commit(root, "HEAD")
+        merge_base_sha = find_merge_base(root, base_sha, head_sha)
+        base_entries = list_tree_entries(root, merge_base_sha)
+        head_entries = list_tree_entries(root, head_sha)
+    except GitRepoError as exc:
+        raise CheckError(str(exc)) from exc
+
+    effective_config_path = config_path if config_path is not None else root / "architecture.yaml"
+    resolved_root = root.resolve()
+    resolved_cfg = effective_config_path.resolve()
+    try:
+        config_rel = resolved_cfg.relative_to(resolved_root).as_posix()
+        config_inside_repo = True
+    except ValueError:
+        config_rel = None
+        config_inside_repo = False
+
+    base_by_path = {entry.path: entry for entry in base_entries}
+    head_by_path = {entry.path: entry for entry in head_entries}
+    extra_findings: list[Finding] = []
+
+    if config_inside_repo:
+        assert config_rel is not None
+        base_cfg_entry = base_by_path.get(config_rel)
+        if base_cfg_entry is None:
+            raise CheckError(f"Configuration file {config_rel!r} does not exist at merge-base.")
+        if base_cfg_entry.mode == "120000" or base_cfg_entry.obj_type != "blob":
+            raise CheckError(
+                f"Configuration file {config_rel!r} at merge-base is not a regular blob."
+            )
+
+        needed_cfg_shas = [base_cfg_entry.sha]
+        head_cfg_entry = head_by_path.get(config_rel)
+        if (
+            head_cfg_entry is not None
+            and head_cfg_entry.obj_type == "blob"
+            and head_cfg_entry.mode != "120000"
+        ):
+            needed_cfg_shas.append(head_cfg_entry.sha)
+
+        try:
+            cfg_blobs = read_blobs(root, needed_cfg_shas)
+        except GitRepoError as exc:
+            raise CheckError(str(exc)) from exc
+
+        base_cfg_bytes = cfg_blobs[base_cfg_entry.sha]
+        try:
+            config = parse_config(base_cfg_bytes.decode("utf-8"))
+        except (UnicodeDecodeError, ConfigError) as exc:
+            raise CheckError(f"Invalid merge-base configuration {config_rel!r}: {exc}") from exc
+
+        cfg_changed = False
+        if (
+            head_cfg_entry is None
+            or head_cfg_entry.mode == "120000"
+            or head_cfg_entry.obj_type != "blob"
+        ):
+            cfg_changed = True
+        else:
+            head_cfg_bytes = cfg_blobs[head_cfg_entry.sha]
+            if base_cfg_bytes.replace(b"\r\n", b"\n") != head_cfg_bytes.replace(b"\r\n", b"\n"):
+                cfg_changed = True
+
+        if cfg_changed:
+            extra_findings.append(
+                Finding(
+                    rule_id="architecture-config-changed",
+                    severity="warning",
+                    message=(
+                        f"Configuration file '{config_rel}' changed in HEAD; "
+                        "evaluated using merge-base rules."
+                    ),
+                    path=config_rel,
+                    line=1,
+                    related=(),
+                )
+            )
+    else:
+        try:
+            config_text = resolved_cfg.read_text(encoding="utf-8")
+            config = parse_config(config_text)
+        except (OSError, UnicodeDecodeError, ConfigError) as exc:
+            raise CheckError(
+                f"Cannot read external configuration file {effective_config_path}: {exc}"
+            ) from exc
+
+    base_py_entries, base_warnings = _discover_git_tree_python_entries(
+        base_entries, config, "merge-base"
+    )
+    head_py_entries, head_warnings = _discover_git_tree_python_entries(
+        head_entries, config, "HEAD"
+    )
+
+    try:
+        all_blobs = read_blobs(
+            root,
+            [*(e.sha for e in base_py_entries), *(e.sha for e in head_py_entries)],
+        )
+    except GitRepoError as exc:
+        raise CheckError(str(exc)) from exc
+
+    base_files = tuple(
+        parse_source(all_blobs[entry.sha], PurePosixPath(entry.path))
+        for entry in base_py_entries
+    )
+    head_files = tuple(
+        parse_source(all_blobs[entry.sha], PurePosixPath(entry.path))
+        for entry in head_py_entries
+    )
+
+    head_paths = [pf.path for pf in head_files]
+    try:
+        # Validate source roots and layers on HEAD only.
+        validate_source_roots(config, head_paths)
+        validate_layers(config, head_paths)
+
+        base_resolution = resolve_imports(base_files, config.source_roots)
+        base_evaluation = evaluate(config, base_files, base_resolution)
+
+        head_resolution = resolve_imports(head_files, config.source_roots)
+        head_evaluation = evaluate(config, head_files, head_resolution)
+    except ConfigError as exc:
+        raise CheckError(str(exc)) from exc
+
+    filtered_eval, hidden_count = diff_evaluations(
+        config=config,
+        base_files=base_files,
+        base_resolution=base_resolution,
+        base_evaluation=base_evaluation,
+        head_files=head_files,
+        head_resolution=head_resolution,
+        head_evaluation=head_evaluation,
+        extra_findings=extra_findings,
+    )
+
+    combined_warnings = tuple(sorted({*base_warnings, *head_warnings}))
+    return CheckResult(
+        files_checked=len(head_files),
+        evaluation=filtered_eval,
+        warnings=combined_warnings,
+        preexisting_hidden=hidden_count,
     )

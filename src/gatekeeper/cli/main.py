@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import sys
 from pathlib import Path
+from typing import Annotated
 
 import typer
 from rich.console import Console
@@ -62,9 +63,14 @@ def _render_result(result: CheckResult, console: Console) -> None:
     blocking_count = sum(1 for f in findings if f.severity == "blocking")
     warning_count = sum(1 for f in findings if f.severity == "warning")
     status = "PASSED" if result.evaluation.passed else "FAILED"
-    console.print(
+    summary = (
         f"{status}: {result.files_checked} files checked, "
-        f"{blocking_count} blocking, {warning_count} warning.",
+        f"{blocking_count} blocking, {warning_count} warning."
+    )
+    if result.preexisting_hidden is not None:
+        summary = f"{summary} ({result.preexisting_hidden} pre-existing findings hidden)"
+    console.print(
+        summary,
         soft_wrap=True,
         highlight=False,
     )
@@ -92,23 +98,34 @@ def main(ctx: typer.Context) -> None:
 
 @app.command()
 def check(
-    path: Path = typer.Option(
-        Path("."),
-        "--path",
-        help="Repository root directory to check.",
-    ),
-    config: Path | None = typer.Option(
-        None,
-        "--config",
-        help="Path to architecture.yaml (defaults to <path>/architecture.yaml).",
-    ),
+    path: Annotated[
+        Path,
+        typer.Option(
+            "--path",
+            help="Repository root directory to check.",
+        ),
+    ] = Path("."),
+    config: Annotated[
+        Path | None,
+        typer.Option(
+            "--config",
+            help="Path to architecture.yaml (defaults to <path>/architecture.yaml).",
+        ),
+    ] = None,
+    base: Annotated[
+        str | None,
+        typer.Option(
+            "--base",
+            help="Compare HEAD against merge-base with this git ref.",
+        ),
+    ] = None,
 ) -> None:
     """Analyze a Python repository against architecture rules."""
     out_console = Console(soft_wrap=True)
     err_console = Console(stderr=True, soft_wrap=True)
 
     try:
-        result = run_check(path, config)
+        result = run_check(path, config, base=base)
         _render_result(result, out_console)
     except Exception as exc:
         _render_error(exc, err_console)
