@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import Literal
+
 from pydantic import BaseModel, ConfigDict, Field
 
 
@@ -37,3 +39,12 @@ class ResolutionResult(_GraphModel):
 
     edges: tuple[ImportEdge, ...]
     unresolved: tuple[UnresolvedImport, ...]
+
+
+class FileBlastRadius(_GraphModel):
+    """Advisory count of files importing a changed `.py` file."""
+
+    path: str
+    change: Literal["added", "modified", "deleted"]
+    direct_dependents: int = Field(ge=0)
+    transitive_dependents: int = Field(ge=0)

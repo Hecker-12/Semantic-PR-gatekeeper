@@ -2,7 +2,7 @@
 
 ## 1. Environment & Verification Snapshot
 - **Last updated**: 2026-12-25
-- **Latest `python -m pytest` run**: **130 passed, 4 skipped** (`134 items` collected)
+- **Latest `python -m pytest` run**: **135 passed, 4 skipped** (`139 items` collected)
   - Skipped on Windows (symlink creation not permitted without elevated/Developer Mode privileges):
     - `tests/core/test_check.py:164` (`test_discovery_skips_directory_symlink_with_warning`)
     - `tests/core/test_check.py:187` (`test_discovery_collects_py_file_symlink_and_rejects_outside_root`)
@@ -24,8 +24,9 @@
 | 1E: `gatekeeper check` CLI | Done | `3ccd1c9` | `src/gatekeeper/core/check.py`, `src/gatekeeper/cli/main.py`, `tests/core/test_check.py`, `tests/cli/test_main.py` |
 | CI (`.github/workflows/ci.yml`) | Verified | `f37f167` | Run #2 (`f37f167`) passed all 4 matrix jobs (`ubuntu-latest` + `windows-latest`, Python `3.11` & `3.14`); symlink tests ran in the Ubuntu jobs (still skipped on Windows) |
 | Wrong `source_roots` check & Python version diagnostic | Done | `f2e0d62` | Blocking `possible-missing-source-root` finding + `(checked with Python X.Y)` on `syntax-error` |
-| `gatekeeper check --base <ref>` | Implemented, not yet reviewed | — (uncommitted) | `core/git_repo.py`, `diff_evaluations`, `run_check(..., base=...)`, `--base` CLI option, `tests/core/test_base_diff.py` |
-| Later Phase 1 (SQLite cache, blast radius) | Not started | — | Pending |
+| `gatekeeper check --base <ref>` | Verified | `2c62f5f` | CI run #5 (`2c62f5f`) passed; `core/git_repo.py`, `diff_evaluations`, `run_check(..., base=...)`, `--base` CLI option, `tests/core/test_base_diff.py` |
+| File-level blast radius (`--base`) | Implemented, not yet reviewed | — (uncommitted) | Advisory direct & transitive counts via `networkx` (`core/graph/blast_radius.py`), sorted `(-transitive_dependents, path)` |
+| Later Phase 1 (SQLite cache) | Not started | — | Pending |
 | Phase 2 (semantic LLM verification / GitHub PR integration) | Not started | — | Pending |
 | Phase 3 (React + Cytoscape.js visualizer & benchmark) | Not started | — | Pending |
 
@@ -35,6 +36,7 @@
 - `"import a.b.c"` creates an edge to `a.b.c` only (no implicit edges to ancestor `__init__.py` files; documented limitation).
 - **Limitation**: Imports made through a symlinked directory's name are not resolved (directory symlinks are skipped during discovery with a warning).
 - **Limitation**: Under `--base <ref>`, findings are matched by path without rename tracking, so a renamed file's old violations appear as new.
+- **Limitation**: File-level blast radius is approximate (dynamic imports and re-exports are not traced) and undercounts `__init__.py` packages because `"import a.b.c"` creates no edge to intermediate parent packages.
 - Unlayered folders containing `pyvenv.cfg` are skipped during discovery with a warning (scanned only when at least one `.py` file beneath them matches a configured layer).
 - Relative imports resolve only inside the importer's own source root (never `ambiguous_module`).
 - Absolute imports prefer the importer's own root, then configured root order, and report `"ambiguous_module"` when multiple roots contain the module.

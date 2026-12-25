@@ -74,6 +74,19 @@ def _render_result(result: CheckResult, console: Console) -> None:
         soft_wrap=True,
         highlight=False,
     )
+    if result.blast_radius:
+        console.print(
+            "Blast radius (advisory; approximate due to dynamic imports, re-exports, and dotted package imports):",
+            soft_wrap=True,
+            highlight=False,
+        )
+        for item in result.blast_radius:
+            console.print(
+                f"    {_format_cell(item.path, encoding)} ({item.change}): "
+                f"{item.direct_dependents} direct, {item.transitive_dependents} transitive",
+                soft_wrap=True,
+                highlight=False,
+            )
 
 
 def _render_error(exc: Exception, console: Console) -> None:

@@ -10,6 +10,7 @@ from typer.testing import CliRunner
 
 import gatekeeper.cli.main as cli_main
 from gatekeeper.core.check import CheckError, run_check
+from gatekeeper.core.graph import FileBlastRadius
 
 runner = CliRunner()
 
@@ -416,3 +417,69 @@ def test_cli_base_flag_reports_hidden_count_and_exit_codes(tmp_path: Path) -> No
         ["check", "--path", str(repo), "--base", "-flag"],
     )
     assert bad_ref_res.exit_code == 2
+
+
+def test_base_diff_blast_radius_with_deleted_file_and_updated_importers(
+    tmp_path: Path,
+) -> None:
+    repo = _init_repo(
+        tmp_path,
+        {
+            "architecture.yaml": STANDARD_ARCH,
+            "repositories/db.py": "x = 1\n",
+            "services/victim.py": "def legacy(): pass\n",
+            "routes/caller.py": "from services import victim\n",
+            "routes/outer.py": "from routes import caller\n",
+        },
+    )
+    _git(repo, "checkout", "-b", "feature")
+
+    # Delete services/victim.py and update routes/caller.py so HEAD no longer imports victim.py.
+    (repo / "services" / "victim.py").unlink()
+    _git(repo, "rm", "services/victim.py")
+    _commit_files(
+        repo,
+        {
+            "routes/caller.py": "x = 2\n",
+            "routes/fresh.py": "y = 3\n",
+        },
+        "delete victim and update caller",
+    )
+
+    res = run_check(repo, base="main")
+    assert res.evaluation.passed is True
+    assert res.blast_radius == (
+        FileBlastRadius(
+            path="services/victim.py",
+            change="deleted",
+            direct_dependents=1,
+            transitive_dependents=2,
+        ),
+        FileBlastRadius(
+            path="routes/caller.py",
+            change="modified",
+            direct_dependents=1,
+            transitive_dependents=1,
+        ),
+        FileBlastRadius(
+            path="routes/fresh.py",
+            change="added",
+            direct_dependents=0,
+            transitive_dependents=0,
+        ),
+    )
+
+    cli_with_base = runner.invoke(
+        cli_main.app,
+        ["check", "--path", str(repo), "--base", "main"],
+    )
+    assert cli_with_base.exit_code == 0
+    assert "Blast radius (advisory;" in cli_with_base.output
+    assert "services/victim.py (deleted): 1 direct, 2 transitive" in cli_with_base.output
+
+    # Without --base, blast_radius is None and CLI output does not mention Blast radius.
+    without_base = run_check(repo)
+    assert without_base.blast_radius is None
+    cli_without_base = runner.invoke(cli_main.app, ["check", "--path", str(repo)])
+    assert cli_without_base.exit_code == 0
+    assert "Blast radius" not in cli_without_base.output

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from pathlib import Path, PurePosixPath
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -24,7 +25,7 @@ from gatekeeper.core.git_repo import (
     resolve_commit,
     validate_git_ref,
 )
-from gatekeeper.core.graph import resolve_imports
+from gatekeeper.core.graph import FileBlastRadius, compute_blast_radius, resolve_imports
 from gatekeeper.core.rules import EvaluationResult, Finding, diff_evaluations, evaluate
 from gatekeeper.parsers import ParsedFile, parse_file, parse_source
 
@@ -44,6 +45,7 @@ class CheckResult(BaseModel):
     evaluation: EvaluationResult
     warnings: tuple[str, ...] = ()
     preexisting_hidden: int | None = Field(default=None, ge=0)
+    blast_radius: tuple[FileBlastRadius, ...] | None = None
 
 
 def _pyvenv_has_layered_file(
@@ -402,10 +404,28 @@ def _run_base_diff_check(
         extra_findings=extra_findings,
     )
 
+    base_shas = {entry.path: entry.sha for entry in base_py_entries}
+    head_shas = {entry.path: entry.sha for entry in head_py_entries}
+    changed_files: list[tuple[str, Literal["added", "modified", "deleted"]]] = []
+    for path in sorted(set(base_shas) | set(head_shas)):
+        if path not in base_shas:
+            changed_files.append((path, "added"))
+        elif path not in head_shas:
+            changed_files.append((path, "deleted"))
+        elif base_shas[path] != head_shas[path]:
+            changed_files.append((path, "modified"))
+
+    blast_radius = compute_blast_radius(
+        changed_files=changed_files,
+        head_edges=head_resolution.edges,
+        base_edges=base_resolution.edges,
+    )
+
     combined_warnings = tuple(sorted({*base_warnings, *head_warnings}))
     return CheckResult(
         files_checked=len(head_files),
         evaluation=filtered_eval,
         warnings=combined_warnings,
         preexisting_hidden=hidden_count,
+        blast_radius=blast_radius,
     )
