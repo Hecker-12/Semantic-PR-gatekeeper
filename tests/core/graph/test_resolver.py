@@ -604,3 +604,99 @@ def test_possible_missing_source_root_exclusions() -> None:
         ),
     )
     assert result.unresolved == ()
+
+
+def test_repo_root_excluded_imports_blocked_without_init() -> None:
+    files = [
+        _pf(
+            "src/app.py",
+            "import fixtures.h.bridge\nfrom fixtures.h import bridge\n",
+        ),
+    ]
+    result = resolve_imports(
+        files,
+        source_roots=("src",),
+        excluded_paths=("fixtures/h/bridge.py",),
+    )
+
+    assert result.edges == ()
+    assert result.unresolved == (
+        UnresolvedImport(
+            source="src/app.py",
+            line=1,
+            requested="fixtures.h.bridge",
+            reason="excluded_import",
+            target_path="fixtures/h/bridge.py",
+        ),
+        UnresolvedImport(
+            source="src/app.py",
+            line=2,
+            requested="fixtures.h.bridge",
+            reason="excluded_import",
+            target_path="fixtures/h/bridge.py",
+        ),
+    )
+
+
+def test_repo_root_excluded_third_party_sharing_top_level_not_flagged() -> None:
+    files = [
+        _pf(
+            "src/app.py",
+            (
+                "import fixtures\n"
+                "import fixtures.other\n"
+                "from fixtures import something\n"
+                "from fixtures.h import other_attr\n"
+            ),
+        ),
+    ]
+    result = resolve_imports(
+        files,
+        source_roots=("src",),
+        excluded_paths=("fixtures/h/bridge.py",),
+    )
+
+    assert result.edges == ()
+    assert result.unresolved == ()
+
+
+def test_checked_module_shadows_excluded_name() -> None:
+    # Repo-root excluded file shadowed by a checked module under source_roots.
+    files = [
+        _pf("src/fixtures/h/bridge.py", "X = 1\n"),
+        _pf(
+            "src/app.py",
+            "import fixtures.h.bridge\nfrom fixtures.h import bridge\n",
+        ),
+    ]
+    res_repo_shadow = resolve_imports(
+        files,
+        source_roots=("src",),
+        excluded_paths=("fixtures/h/bridge.py",),
+    )
+    assert res_repo_shadow.unresolved == ()
+    assert [(e.source, e.target, e.line) for e in res_repo_shadow.edges] == [
+        ("src/app.py", "src/fixtures/h/bridge.py", 1),
+        ("src/app.py", "src/fixtures/h/bridge.py", 2),
+    ]
+
+    # Same source root: Python precedence holds — excluded package __init__.py beats src/pkg.py.
+    same_root_files = [
+        _pf("src/pkg.py", "Y = 2\n"),
+        _pf("src/app.py", "import pkg\n"),
+    ]
+    res_same_root = resolve_imports(
+        same_root_files,
+        source_roots=("src",),
+        excluded_paths=("src/pkg/__init__.py",),
+    )
+    assert res_same_root.edges == ()
+    assert res_same_root.unresolved == (
+        UnresolvedImport(
+            source="src/app.py",
+            line=1,
+            requested="pkg",
+            reason="excluded_import",
+            target_path="src/pkg/__init__.py",
+        ),
+    )

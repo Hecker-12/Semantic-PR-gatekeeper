@@ -2,7 +2,7 @@
 
 ## 1. Environment & Verification Snapshot
 - **Last updated**: 2026-12-26
-- **Latest `python -m pytest` run**: **164 passed, 5 skipped** (`169 items` collected; run via `PYTHONPATH=src` with `C:\Users\neelg\Desktop\semantic-pr-gatekeeper\.venv\Scripts\python.exe`)
+- **Latest `python -m pytest` run**: **168 passed, 5 skipped** (`173 items` collected; run via `.\.venv\Scripts\python.exe -m pytest -rs`)
   - Skipped on Windows (symlink creation not permitted without elevated/Developer Mode privileges):
     - `tests/core/test_check.py:164` (`test_discovery_skips_directory_symlink_with_warning`)
     - `tests/core/test_check.py:187` (`test_discovery_collects_py_file_symlink_and_rejects_outside_root`)
@@ -28,7 +28,7 @@
 | `gatekeeper check --base <ref>` | Verified | `2c62f5f` | CI run #5 (`2c62f5f`) passed; `core/git_repo.py`, `diff_evaluations`, `run_check(..., base=...)`, `--base` CLI option, `tests/core/test_base_diff.py` |
 | File-level blast radius (`--base`) | Verified | `7d7f692` | CI run #6 (`7d7f692`) passed; advisory direct & transitive counts via `networkx` (`core/graph/blast_radius.py`), sorted `(-transitive_dependents, path)` |
 | Self-hosting PR check (`gatekeeper.yml`, `--format markdown`) | Merged | `1cb8017` | PR #1 (`9d1d63e`, merged in `1cb8017`); root `architecture.yaml` (`src` roots), `--format text\|markdown` (top 10 blast radius), `.github/workflows/gatekeeper.yml` installing from base SHA |
-| Folder exclusion (`exclude` globs) | Implemented, not yet reviewed | — (uncommitted) | Optional `exclude` globs in `architecture.yaml`, blocking `excluded-import`, layer/exclude overlap exit 2, merge-base-only `exclude` under `--base`, `Files excluded: N` output, `exclude: ["fixtures/**"]` in root `architecture.yaml` |
+| Folder exclusion (`exclude` globs) | Implemented (bypass fix uncommitted) | `f4037cc` | Optional `exclude` globs, blocking `excluded-import`, overlap exit 2, merge-base-only `exclude` under `--base`, `Files excluded: N`, `exclude: ["fixtures/**"]` in root `architecture.yaml`; uncommitted fix indexes excluded files by repo-root-relative module names too |
 | Later Phase 1 (SQLite cache) | Not started | — | Pending |
 | Phase 2 (semantic LLM verification / GitHub PR integration) | Not started | — | Pending |
 | Phase 3 (React + Cytoscape.js visualizer & benchmark) | Not started | — | Pending |
@@ -43,7 +43,8 @@
 - Unlayered folders containing `pyvenv.cfg` are skipped during discovery with a warning (scanned only when at least one `.py` file beneath them matches a configured layer).
 - Relative imports resolve only inside the importer's own source root (never `ambiguous_module`).
 - Absolute imports prefer the importer's own root, then configured root order, and report `"ambiguous_module"` when multiple roots contain the module.
-- Excluded `.py` files are never read or parsed (in both filesystem and `--base` modes). Under configured `source_roots`, they are indexed by path only so imports from checked files targeting them emit blocking `excluded-import` findings (no `ImportEdge`, excluded from layer/cycle checks and blast radius).
+- Excluded `.py` files are never read or parsed (in both filesystem and `--base` modes). Under configured `source_roots` and repo-root-relative module names, they are indexed by path only so absolute imports matching them (when no source-root module resolves) emit blocking `excluded-import` findings (no `ImportEdge`, excluded from layer/cycle checks and blast radius). Within the same source root, Python precedence still holds (a package `__init__.py` beats a same-named `.py` module even when excluded).
+- **Limitation**: Dynamic imports and `sys.path` manipulations can still reach excluded files at runtime.
 - **Limitation**: Excluded files outside configured `source_roots` are omitted from `possible-missing-source-root` trailing-path suggestions (so excluded folders like `fixtures/**` are not suggested as source roots).
 
 ## 4. Requirements for Later Steps

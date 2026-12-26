@@ -35,6 +35,7 @@ class _ModuleIndex:
     global_namespaces: set[str]
     per_root_namespaces: dict[int, set[str]]
     missing_root_candidates: dict[str, str]
+    repo_root_excluded_targets: dict[str, _IndexedFile]
 
     def resolve_target(
         self,
@@ -90,6 +91,12 @@ class _ModuleIndex:
         if parts[0] in sys.stdlib_module_names:
             return None
         return self.missing_root_candidates.get(candidate)
+
+    def find_repo_root_excluded(self, module_name: str) -> _IndexedFile | None:
+        """Return an excluded file matching a repo-root-relative module name."""
+        if not module_name:
+            return None
+        return self.repo_root_excluded_targets.get(module_name)
 
 
 def resolve_imports(
@@ -226,8 +233,16 @@ def _build_module_index(
     """Index modules per root (package beats regular module within each root)."""
     per_root_targets: dict[str, dict[int, _IndexedFile]] = {}
     mods_by_root: dict[int, set[str]] = {}
+    repo_root_excluded_targets: dict[str, _IndexedFile] = {}
 
     for item in indexed_files:
+        if item.is_excluded:
+            repo_mod_name = module_name_from_path(PurePosixPath(item.path))
+            if repo_mod_name is not None:
+                existing_repo = repo_root_excluded_targets.get(repo_mod_name)
+                if existing_repo is None or (item.is_package and not existing_repo.is_package):
+                    repo_root_excluded_targets[repo_mod_name] = item
+
         if item.root_idx is None:
             continue
         rel_path = PurePosixPath(*item.rel_parts)
@@ -261,6 +276,7 @@ def _build_module_index(
         global_namespaces=global_namespaces,
         per_root_namespaces=per_root_namespaces,
         missing_root_candidates=missing_root_candidates,
+        repo_root_excluded_targets=repo_root_excluded_targets,
     )
 
 
@@ -414,6 +430,25 @@ def _resolve_statement(
             continue
 
         if not is_relative:
+            excluded_match: tuple[str, _IndexedFile] | None = None
+            for candidate in (submod, base_module):
+                excluded_target = index.find_repo_root_excluded(candidate)
+                if excluded_target is not None:
+                    excluded_match = (candidate, excluded_target)
+                    break
+            if excluded_match is not None:
+                matched_mod, excluded_target = excluded_match
+                _record_resolved_target(
+                    source_path=source_item.path,
+                    target_item=excluded_target,
+                    stmt=stmt,
+                    module_name=matched_mod,
+                    is_ambiguous=False,
+                    edges=edges,
+                    unresolved=unresolved,
+                )
+                continue
+
             matched_req: str | None = None
             suggested_root: str | None = None
             for candidate in (submod, base_module):
@@ -487,6 +522,19 @@ def _resolve_concrete_or_ns_target(
         return
 
     if not is_relative:
+        excluded_target = index.find_repo_root_excluded(target_module)
+        if excluded_target is not None:
+            _record_resolved_target(
+                source_path=source_item.path,
+                target_item=excluded_target,
+                stmt=stmt,
+                module_name=target_module,
+                is_ambiguous=False,
+                edges=edges,
+                unresolved=unresolved,
+            )
+            return
+
         suggested_root = index.find_missing_source_root(target_module)
         if suggested_root is not None:
             unresolved.add(

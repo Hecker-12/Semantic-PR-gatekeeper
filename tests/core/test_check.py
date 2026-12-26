@@ -495,3 +495,35 @@ def test_excluded_symlink_py_file_is_not_parsed(tmp_path: Path) -> None:
     assert result.files_checked == 2
     assert result.files_excluded == 1
     assert result.evaluation.passed is True
+
+
+def test_src_importing_outside_root_excluded_file_is_blocking(tmp_path: Path) -> None:
+    (tmp_path / "src").mkdir()
+    (tmp_path / "fixtures" / "h").mkdir(parents=True)
+    (tmp_path / "fixtures" / "h" / "bridge.py").write_text("SECRET = 1\n", encoding="utf-8")
+    (tmp_path / "src" / "app.py").write_text(
+        "import fixtures.h.bridge\nfrom fixtures.h import bridge\n",
+        encoding="utf-8",
+    )
+    (tmp_path / "architecture.yaml").write_text(
+        """\
+version: "1.0"
+language: "python"
+source_roots: ["src"]
+exclude: ["fixtures/**"]
+layers:
+  app:
+    paths: ["src/**"]
+rules: []
+""",
+        encoding="utf-8",
+    )
+
+    result = run_check(tmp_path)
+    assert result.files_checked == 1
+    assert result.files_excluded == 1
+    assert result.evaluation.passed is False
+    assert [(f.rule_id, f.severity, f.path, f.line, f.related) for f in result.evaluation.findings] == [
+        ("excluded-import", "blocking", "src/app.py", 1, ("fixtures/h/bridge.py",)),
+        ("excluded-import", "blocking", "src/app.py", 2, ("fixtures/h/bridge.py",)),
+    ]
