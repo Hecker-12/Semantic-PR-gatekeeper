@@ -46,3 +46,9 @@ rules:
     check: "circular_dependency"
     description: "Prevent circular imports across gatekeeper modules."
     severity: "blocking"
+
+  - id: "no-duplicate-helpers"
+    check: "duplicate_helper"
+    description: "Warn when structurally identical helper functions are introduced."
+    similarity_threshold: 0.85
+    severity: "warning"

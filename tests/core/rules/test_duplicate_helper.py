@@ -404,6 +404,226 @@ def g(raw):
     return data
 """,
         ),
+        # 5 pairs that collided under the Tree-sitter fingerprinter (must NOT match):
+        (
+            "slice_lower_vs_upper",
+            """\
+def f(x):
+    a = x[1:]
+    b = len(a)
+    return b
+""",
+            """\
+def g(x):
+    a = x[:1]
+    b = len(a)
+    return b
+""",
+        ),
+        (
+            "slice_step_vs_upper",
+            """\
+def f(x):
+    a = x[::2]
+    b = len(a)
+    return b
+""",
+            """\
+def g(x):
+    a = x[:2]
+    b = len(a)
+    return b
+""",
+        ),
+        (
+            "fstring_format_spec",
+            """\
+def f(x):
+    a = f"{x:>9}"
+    b = len(a)
+    return b
+""",
+            """\
+def g(x):
+    a = f"{x:<9}"
+    b = len(a)
+    return b
+""",
+        ),
+        (
+            "match_positive_vs_negative_literal",
+            """\
+def f(x):
+    match x:
+        case 1 | 2:
+            a = 1
+            return a
+""",
+            """\
+def g(x):
+    match x:
+        case -1 | 2:
+            a = 1
+            return a
+""",
+        ),
+        # 10 regression pairs that must continue NOT matching after ast rewrite:
+        (
+            "in_vs_not_in",
+            """\
+def f(x, items):
+    flag = x in items
+    out = bool(flag)
+    return out
+""",
+            """\
+def g(x, items):
+    flag = x not in items
+    out = bool(flag)
+    return out
+""",
+        ),
+        (
+            "is_vs_is_not",
+            """\
+def f(x, y):
+    flag = x is y
+    out = bool(flag)
+    return out
+""",
+            """\
+def g(x, y):
+    flag = x is not y
+    out = bool(flag)
+    return out
+""",
+        ),
+        (
+            "and_vs_or",
+            """\
+def f(x, y):
+    flag = x and y
+    out = bool(flag)
+    return out
+""",
+            """\
+def g(x, y):
+    flag = x or y
+    out = bool(flag)
+    return out
+""",
+        ),
+        (
+            "yield_vs_yield_from",
+            """\
+def f(items):
+    count = 0
+    for item in items:
+        count += 1
+        yield item
+""",
+            """\
+def g(items):
+    count = 0
+    for item in items:
+        count += 1
+        yield from item
+""",
+        ),
+        (
+            "break_vs_continue",
+            """\
+def f(items):
+    for item in items:
+        if item:
+            break
+    return len(items)
+""",
+            """\
+def g(items):
+    for item in items:
+        if item:
+            continue
+    return len(items)
+""",
+        ),
+        (
+            "list_vs_tuple",
+            """\
+def f(x, y):
+    seq = [x, y]
+    size = len(seq)
+    return size
+""",
+            """\
+def g(x, y):
+    seq = (x, y)
+    size = len(seq)
+    return size
+""",
+        ),
+        (
+            "star_vs_double_star_call",
+            """\
+def f(x):
+    res = h(*x)
+    out = process(res)
+    return out
+""",
+            """\
+def g(x):
+    res = h(**x)
+    out = process(res)
+    return out
+""",
+        ),
+        (
+            "singleton_tuple_vs_value",
+            """\
+def f(x):
+    y = x,
+    z = process(y)
+    return z
+""",
+            """\
+def g(x):
+    y = x
+    z = process(y)
+    return z
+""",
+        ),
+        (
+            "except_vs_except_star",
+            """\
+def f(fn):
+    try:
+        return fn()
+    except ValueError:
+        return 0
+""",
+            """\
+def g(fn):
+    try:
+        return fn()
+    except* ValueError:
+        return 0
+""",
+        ),
+        (
+            "kwonly_vs_posonly_params",
+            """\
+def f(*, x):
+    a = x + 1
+    b = a * 2
+    return b
+""",
+            """\
+def g(x, /):
+    a = x + 1
+    b = a * 2
+    return b
+""",
+        ),
     ],
 )
 def test_structural_differences_do_not_match(
@@ -413,6 +633,27 @@ def test_structural_differences_do_not_match(
 ) -> None:
     result = _eval_files([("utils/a.py", code_a), ("utils/b.py", code_b)])
     assert result.findings == (), f"Unexpected match for case {label!r}: {result.findings}"
+
+
+def test_relative_import_levels_do_not_match() -> None:
+    result = _eval_files(
+        [
+            ("utils/__init__.py", ""),
+            ("utils/pkg/__init__.py", ""),
+            ("utils/pkg/z.py", "def z(x):\n    return x\n"),
+            ("utils/pkg/sub/__init__.py", ""),
+            ("utils/pkg/sub/z.py", "def z(x):\n    return x\n"),
+            (
+                "utils/pkg/sub/a.py",
+                "def f(x):\n    from . import z\n    a = z(x)\n    return a\n",
+            ),
+            (
+                "utils/pkg/sub/b.py",
+                "def g(x):\n    from .. import z\n    a = z(x)\n    return a\n",
+            ),
+        ]
+    )
+    assert result.findings == ()
 
 
 def test_skips_trivial_functions_and_dunder_methods() -> None:
@@ -720,4 +961,49 @@ def prune_vertices(vertices, ignored):
     assert [(f.path, f.line) for f in res.evaluation.findings] == [("services/b.py", 1)]
     assert "filter_nodes" in res.evaluation.findings[0].message
     assert "utils/a.py:1" in res.evaluation.findings[0].message
+
+
+def test_skips_function_when_fingerprinting_raises_recursion_error(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import ast as stdlib_ast
+
+    real_dump = stdlib_ast.dump
+
+    def boom_on_target(node: stdlib_ast.AST, *args, **kwargs) -> str:
+        # Target only the function whose body contains the marker string "TRIGGER_DEPTH".
+        if any(
+            isinstance(n, stdlib_ast.Constant) and n.value == "TRIGGER_DEPTH"
+            for n in stdlib_ast.walk(node)
+        ):
+            raise RecursionError("simulated maximum recursion depth exceeded")
+        return real_dump(node, *args, **kwargs)
+
+    monkeypatch.setattr(stdlib_ast, "dump", boom_on_target)
+
+    src_a = """\
+def too_deep(x):
+    marker = "TRIGGER_DEPTH"
+    val = x + 1
+    return (marker, val)
+
+def normal_helper(items, factor):
+    total = 0
+    for item in items:
+        total += item * factor
+    return total
+"""
+    src_b = """\
+def copied_helper(values, scale):
+    acc = 0
+    for value in values:
+        acc += value * scale
+    return acc
+"""
+    result = _eval_files([("utils/a.py", src_a), ("utils/b.py", src_b)])
+    assert result.passed is True
+    assert [(f.path, f.line) for f in result.findings] == [("utils/b.py", 1)]
+    assert "normal_helper" in result.findings[0].message
+    assert "utils/a.py:6" in result.findings[0].message
+
 
