@@ -29,7 +29,13 @@ from gatekeeper.core.git_repo import (
 )
 from gatekeeper.core.graph import FileBlastRadius, compute_blast_radius, resolve_imports
 from gatekeeper.core.rules import EvaluationResult, Finding, diff_evaluations, evaluate
+from gatekeeper.core.rules.integrity import check_integrity
 from gatekeeper.parsers import ParsedFile, parse_file, parse_source
+from gatekeeper.parsers.integrity_facts import (
+    SuiteFileFacts,
+    extract_suite_facts,
+    is_test_file_path,
+)
 
 _SKIPPED_DIR_NAMES = frozenset({"__pycache__", "node_modules"})
 
@@ -456,6 +462,36 @@ def _run_base_diff_check(
         head_evaluation = evaluate(config, head_files, head_resolution)
     except ConfigError as exc:
         raise CheckError(str(exc)) from exc
+
+    base_syntax_errors = {pf.path for pf in base_files if pf.has_syntax_errors}
+    head_syntax_errors = {pf.path for pf in head_files if pf.has_syntax_errors}
+    facts_cache: dict[tuple[str, str, bool], SuiteFileFacts] = {}
+
+    def _get_suite_facts(
+        entry: GitTreeEntry,
+        syntax_errors: set[str],
+    ) -> SuiteFileFacts:
+        failed = entry.path in syntax_errors
+        cache_key = (entry.path, entry.sha, failed)
+        if cache_key not in facts_cache:
+            facts_cache[cache_key] = extract_suite_facts(
+                all_blobs[entry.sha],
+                entry.path,
+                force_parse_failed=failed,
+            )
+        return facts_cache[cache_key]
+
+    base_suite_facts = [
+        _get_suite_facts(entry, base_syntax_errors)
+        for entry in base_py_entries
+        if is_test_file_path(entry.path)
+    ]
+    head_suite_facts = [
+        _get_suite_facts(entry, head_syntax_errors)
+        for entry in head_py_entries
+        if is_test_file_path(entry.path)
+    ]
+    extra_findings.extend(check_integrity(base_suite_facts, head_suite_facts))
 
     filtered_eval, hidden_count = diff_evaluations(
         config=config,
