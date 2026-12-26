@@ -1,8 +1,8 @@
 # Project Progress
 
 ## 1. Environment & Verification Snapshot
-- **Last updated**: 2026-12-25
-- **Latest `python -m pytest` run**: **138 passed, 4 skipped** (`142 items` collected)
+- **Last updated**: 2026-12-26
+- **Latest `python -m pytest` run**: **160 passed, 4 skipped** (`164 items` collected, `27.73s`)
   - Skipped on Windows (symlink creation not permitted without elevated/Developer Mode privileges):
     - `tests/core/test_check.py:164` (`test_discovery_skips_directory_symlink_with_warning`)
     - `tests/core/test_check.py:187` (`test_discovery_collects_py_file_symlink_and_rejects_outside_root`)
@@ -26,7 +26,8 @@
 | Wrong `source_roots` check & Python version diagnostic | Done | `f2e0d62` | Blocking `possible-missing-source-root` finding + `(checked with Python X.Y)` on `syntax-error` |
 | `gatekeeper check --base <ref>` | Verified | `2c62f5f` | CI run #5 (`2c62f5f`) passed; `core/git_repo.py`, `diff_evaluations`, `run_check(..., base=...)`, `--base` CLI option, `tests/core/test_base_diff.py` |
 | File-level blast radius (`--base`) | Verified | `7d7f692` | CI run #6 (`7d7f692`) passed; advisory direct & transitive counts via `networkx` (`core/graph/blast_radius.py`), sorted `(-transitive_dependents, path)` |
-| Self-hosting PR check (`gatekeeper.yml`, `--format markdown`) | Implemented, not yet reviewed | — (uncommitted) | Root `architecture.yaml` (`src` roots), `--format text\|markdown` (top 10 blast radius), `.github/workflows/gatekeeper.yml` installing from base SHA |
+| Self-hosting PR check (`gatekeeper.yml`, `--format markdown`) | Verified | `9d1d63e` | Root `architecture.yaml` (`src` roots), `--format text\|markdown` (top 10 blast radius), `.github/workflows/gatekeeper.yml` installing from base SHA |
+| 2A: Deterministic `duplicate_helper` (AST fingerprinting) | Done | — (uncommitted, `feat/duplicate-helper-ast`) | `parsers/fingerprint.py`, `FunctionFingerprint` on `ParsedFile`, `core/rules/engine.py` evaluation + fingerprint-aware `--base` diffing, `tests/core/rules/test_duplicate_helper.py`; `similarity_threshold` kept valid but unused here |
 | Later Phase 1 (SQLite cache) | Not started | — | Pending |
 | Phase 2 (semantic LLM verification / GitHub PR integration) | Not started | — | Pending |
 | Phase 3 (React + Cytoscape.js visualizer & benchmark) | Not started | — | Pending |
@@ -41,6 +42,14 @@
 - Unlayered folders containing `pyvenv.cfg` are skipped during discovery with a warning (scanned only when at least one `.py` file beneath them matches a configured layer).
 - Relative imports resolve only inside the importer's own source root (never `ambiguous_module`).
 - Absolute imports prefer the importer's own root, then configured root order, and report `"ambiguous_module"` when multiple roots contain the module.
+- `duplicate_helper` (Phase 2A) compares SHA-256 hashes of normalized Tree-sitter ASTs (`parsers/fingerprint.py`), ignoring formatting, comments, docstrings, function name, and consistently renamed parameters/locals, while normalizing unshadowed direct self-recursive calls to `<FUNC>`. Literals (via safe `ast.literal_eval`), operators, globals, nonlocals, imports, attributes, keyword argument names, called names, decorators, annotations, and `async` vs sync remain significant. Functions with `statement_count < 3`, `body_node_count < 12`, dunder names (`__x__`), or syntax errors are skipped; findings are always `warning`. `similarity_threshold` remains valid for the later embedding stage and is unused here.
+- **Limitation (`duplicate_helper`)**: Identically named globals or imports from different modules compare as equal, so such matches can be false positives.
+- **Limitation (`duplicate_helper`)**: When both an enclosing function and its nested inner function are duplicated, both are reported as separate hits (observed in `networkx/algorithms/simple_paths.py`).
+- **Limitation (`duplicate_helper` under `--base`)**: After matching `(path, qualname)`, then `path`, then `qualname`, remaining unmatched base and head copies with the same fingerprint are paired 1-to-1 in sorted order; a simultaneous move+rename and a newly added distinct copy with the same fingerprint cannot be distinguished without git rename history.
+- **Real-repo verification (`duplicate_helper`, external temp configs, thresholds 3 stmts / 12 body nodes)**:
+  - `Semantic-PR-gatekeeper`: 36 files, `0.384s`, **0** `duplicate_helper` hits (8 other findings).
+  - `fastapi/full-stack-fastapi-template`: 43 files, `0.210s`, **0** `duplicate_helper` hits (0 other findings).
+  - Installed `networkx`: 583 files, `8.633s`, **79** `duplicate_helper` hits (65 in tests, 14 non-test; 12 other findings). Of the first 20 hits inspected: 18 real duplicates (including 3 nested-function inner duplicates reported separately), 2 test boilerplate (`setup_class` and `test_null_graph`), 0 wrong matches.
 
 ## 4. Requirements for Later Steps
 - Fail on files with syntax errors (`has_syntax_errors=True` or disallowed source encoding; message reports `(checked with Python X.Y)`).

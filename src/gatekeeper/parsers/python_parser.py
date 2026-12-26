@@ -15,9 +15,11 @@ from pathlib import Path, PurePath
 import tree_sitter_python as tsp
 from tree_sitter import Language, Node, Parser, Query, QueryCursor
 
+from gatekeeper.parsers.fingerprint import fingerprint_function
 from gatekeeper.parsers.models import (
     Definition,
     DynamicImport,
+    FunctionFingerprint,
     ImportedName,
     ImportStatement,
     ParsedFile,
@@ -149,6 +151,33 @@ def parse_source(source: bytes, rel_path: PurePath) -> ParsedFile:
         or disallowed_encoding
     )
 
+    function_fingerprints: tuple[FunctionFingerprint, ...] = ()
+    if not has_syntax_errors:
+        fps: list[FunctionFingerprint] = []
+        for node in def_nodes:
+            if node.type != "function_definition":
+                continue
+            name_node = node.child_by_field_name("name")
+            if name_node is None or name_node.is_missing:
+                continue
+            name = _ident_text(name_node, normalized)
+            if not name:
+                continue
+            qualname = _compute_qualname(node, name, normalized)
+            def_line = node.start_point.row + 1
+            is_async = any(c.type == "async" for c in node.children)
+            fp = fingerprint_function(
+                node,
+                normalized,
+                name=name,
+                qualname=qualname,
+                def_line=def_line,
+                is_async=is_async,
+            )
+            if fp is not None:
+                fps.append(fp)
+        function_fingerprints = tuple(fps)
+
     module = module_name_from_path(rel_path)
     is_package = rel_path.name == "__init__.py"
 
@@ -162,6 +191,7 @@ def parse_source(source: bytes, rel_path: PurePath) -> ParsedFile:
         definitions=definitions,
         has_syntax_errors=has_syntax_errors,
         error_lines=error_lines,
+        function_fingerprints=function_fingerprints,
     )
 
 

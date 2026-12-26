@@ -1,27 +1,196 @@
-"""Deterministic architecture rule evaluator (`forbidden_import`, `circular_dependency`).
+"""Deterministic architecture rule evaluator (`forbidden_import`, `circular_dependency`, `duplicate_helper`).
 
-Limitation: ``forbidden_import`` evaluates direct import edges only and does not
-flag transitive layer violations through intermediate layers. ``duplicate_helper``
-rules are skipped in Phase 1D.
+Limitations:
+- ``forbidden_import`` evaluates direct import edges only and does not flag
+  transitive layer violations through intermediate layers.
+- ``duplicate_helper`` compares normalized ASTs deterministically (Phase 2A);
+  ``similarity_threshold`` applies to the later embedding stage and is unused
+  here. Identically named globals or imports from different modules compare as
+  equal, so such matches can be false positives.
 """
 
 from __future__ import annotations
 
 import sys
-from collections import Counter, deque
+from collections import Counter, defaultdict, deque
 from collections.abc import Iterable, Sequence
+from typing import NamedTuple
 
 import networkx as nx
 
 from gatekeeper.core.config import (
     ArchitectureConfig,
     CircularDependencyRule,
+    DuplicateHelperRule,
     ForbiddenImportRule,
     layer_of,
 )
 from gatekeeper.core.graph import ImportEdge, ResolutionResult
 from gatekeeper.core.rules.models import EvaluationResult, Finding
 from gatekeeper.parsers import ParsedFile
+
+MIN_DUPLICATE_STATEMENTS = 3
+MIN_DUPLICATE_BODY_NODES = 12
+
+
+class _IndexedFunction(NamedTuple):
+    path: str
+    qualname: str
+    def_line: int
+    fingerprint: str
+
+
+def _is_dunder(name: str) -> bool:
+    return name.startswith("__") and name.endswith("__") and len(name) > 4
+
+
+def _collect_eligible_functions(
+    files: Sequence[ParsedFile],
+) -> dict[str, list[_IndexedFunction]]:
+    """Group non-dunder, non-trivial function fingerprints by hash, deterministically sorted."""
+    groups: dict[str, list[_IndexedFunction]] = defaultdict(list)
+    for pf in files:
+        for fp in pf.function_fingerprints:
+            if _is_dunder(fp.name):
+                continue
+            if (
+                fp.statement_count < MIN_DUPLICATE_STATEMENTS
+                or fp.body_node_count < MIN_DUPLICATE_BODY_NODES
+            ):
+                continue
+            groups[fp.fingerprint].append(
+                _IndexedFunction(
+                    path=pf.path,
+                    qualname=fp.qualname,
+                    def_line=fp.def_line,
+                    fingerprint=fp.fingerprint,
+                )
+            )
+    for entries in groups.values():
+        entries.sort(key=lambda item: (item.path, item.def_line, item.qualname))
+    return groups
+
+
+def _duplicate_finding(
+    rule: DuplicateHelperRule,
+    copy: _IndexedFunction,
+    canonical: _IndexedFunction,
+) -> Finding:
+    return Finding(
+        rule_id=rule.id,
+        severity="warning",
+        message=(
+            f"Structurally identical to '{canonical.qualname}' at "
+            f"{canonical.path}:{canonical.def_line} "
+            "(deterministic AST match; similarity_threshold is unused here)"
+        ),
+        path=copy.path,
+        line=copy.def_line,
+        related=(canonical.path,),
+    )
+
+
+def _function_end_lines(files: Sequence[ParsedFile]) -> dict[tuple[str, str, int], int]:
+    """Map `(path, qualname, def_line)` to `end_line` for function definitions."""
+    end_lines: dict[tuple[str, str, int], int] = {}
+    for pf in files:
+        for defn in pf.definitions:
+            if defn.kind == "function":
+                end_lines[(pf.path, defn.qualname, defn.def_line)] = defn.end_line
+    return end_lines
+
+
+def _suppress_nested_copies(
+    candidates: Sequence[tuple[_IndexedFunction, _IndexedFunction]],
+    end_lines: dict[tuple[str, str, int], int],
+) -> list[tuple[_IndexedFunction, _IndexedFunction]]:
+    """Drop reported copies nested inside another reported outer function copy."""
+    outer_by_path: dict[str, list[tuple[str, int, int | None]]] = defaultdict(list)
+    for copy, _ in candidates:
+        outer_end = end_lines.get((copy.path, copy.qualname, copy.def_line))
+        outer_by_path[copy.path].append((copy.qualname, copy.def_line, outer_end))
+
+    kept: list[tuple[_IndexedFunction, _IndexedFunction]] = []
+    for copy, canonical in candidates:
+        nested_inside_reported = False
+        for outer_qual, outer_def_line, outer_end in outer_by_path[copy.path]:
+            if outer_qual == copy.qualname and outer_def_line == copy.def_line:
+                continue
+            if not copy.qualname.startswith(f"{outer_qual}.<locals>."):
+                continue
+            if outer_end is None or (outer_def_line < copy.def_line <= outer_end):
+                nested_inside_reported = True
+                break
+        if not nested_inside_reported:
+            kept.append((copy, canonical))
+    return kept
+
+
+def _evaluate_duplicate_helpers(
+    rules: list[DuplicateHelperRule],
+    files: tuple[ParsedFile, ...],
+) -> list[Finding]:
+    """Flag structurally identical functions across `files` as warnings."""
+    groups = _collect_eligible_functions(files)
+    candidates: list[tuple[_IndexedFunction, _IndexedFunction]] = []
+    for entries in groups.values():
+        if len(entries) < 2:
+            continue
+        canonical = entries[0]
+        for copy in entries[1:]:
+            candidates.append((copy, canonical))
+
+    filtered = _suppress_nested_copies(candidates, _function_end_lines(files))
+    findings: list[Finding] = []
+    for copy, canonical in filtered:
+        for rule in rules:
+            findings.append(_duplicate_finding(rule, copy, canonical))
+    return findings
+
+
+def _match_base_to_head(
+    base_group: list[_IndexedFunction],
+    head_group: list[_IndexedFunction],
+) -> tuple[list[int], list[int]]:
+    """Match base functions 1-to-1 to head functions in the same fingerprint group.
+
+    Returns `(matched_head_indices, unmatched_head_indices)`, both sorted.
+    Priority:
+      1. Exact `(path, qualname)`
+      2. Same `path` (renamed in place)
+      3. Same `qualname` (moved across files)
+      4. Remaining 1-to-1 (moved and renamed across files)
+    """
+    matched_base: set[int] = set()
+    matched_head: set[int] = set()
+
+    def _pair_by_key(key_fn) -> None:
+        base_by_key: dict[object, deque[int]] = defaultdict(deque)
+        for b_idx, b_item in enumerate(base_group):
+            if b_idx not in matched_base:
+                base_by_key[key_fn(b_item)].append(b_idx)
+        for h_idx, h_item in enumerate(head_group):
+            if h_idx in matched_head:
+                continue
+            bucket = base_by_key.get(key_fn(h_item))
+            if bucket:
+                b_idx = bucket.popleft()
+                matched_base.add(b_idx)
+                matched_head.add(h_idx)
+
+    _pair_by_key(lambda item: (item.path, item.qualname))
+    _pair_by_key(lambda item: item.path)
+    _pair_by_key(lambda item: item.qualname)
+
+    rem_base = [i for i in range(len(base_group)) if i not in matched_base]
+    rem_head = [i for i in range(len(head_group)) if i not in matched_head]
+    for b_idx, h_idx in zip(rem_base, rem_head):
+        matched_base.add(b_idx)
+        matched_head.add(h_idx)
+
+    matched_indices = sorted(matched_head)
+    unmatched_indices = [i for i in range(len(head_group)) if i not in matched_head]
+    return matched_indices, unmatched_indices
 
 
 def evaluate(
@@ -37,19 +206,25 @@ def evaluate(
       across intermediate layers are not detected.
     - ``circular_dependency`` checks strongly connected components of size > 1,
       ignoring ``type_checking_only`` and ``function_local`` edges.
-    - ``duplicate_helper`` rules are skipped in Phase 1D.
+    - ``duplicate_helper`` flags structurally identical non-dunder, non-trivial
+      functions via normalized AST fingerprinting (always ``warning``;
+      ``similarity_threshold`` is unused here).
     """
     parsed_files = tuple(files)
     findings: list[Finding] = []
 
     forbidden_rules = [r for r in config.rules if isinstance(r, ForbiddenImportRule)]
     circular_rules = [r for r in config.rules if isinstance(r, CircularDependencyRule)]
+    duplicate_rules = [r for r in config.rules if isinstance(r, DuplicateHelperRule)]
 
     if forbidden_rules:
         findings.extend(_evaluate_forbidden_imports(config, forbidden_rules, resolution.edges))
 
     if circular_rules:
         findings.extend(_evaluate_circular_dependencies(circular_rules, resolution.edges))
+
+    if duplicate_rules:
+        findings.extend(_evaluate_duplicate_helpers(duplicate_rules, parsed_files))
 
     findings.extend(_collect_builtin_findings(parsed_files, resolution))
 
@@ -256,13 +431,18 @@ def diff_evaluations(
 
     Returns `(introduced_evaluation, hidden_preexisting_count)`.
     """
-    base_hashes = {pf.path: pf.content_hash for pf in base_files}
+    base_files_t = tuple(base_files)
+    head_files_t = tuple(head_files)
+    base_hashes = {pf.path: pf.content_hash for pf in base_files_t}
     changed_content_paths = {
-        pf.path for pf in head_files if base_hashes.get(pf.path) != pf.content_hash
+        pf.path for pf in head_files_t if base_hashes.get(pf.path) != pf.content_hash
     }
 
     circular_rules = [r for r in config.rules if isinstance(r, CircularDependencyRule)]
     circular_rule_ids = {r.id for r in circular_rules}
+    duplicate_rules = [r for r in config.rules if isinstance(r, DuplicateHelperRule)]
+    duplicate_rule_ids = {r.id for r in duplicate_rules}
+    special_rule_ids = circular_rule_ids | duplicate_rule_ids
 
     def _non_cycle_key(f: Finding) -> tuple[str, str, str, tuple[str, ...], str]:
         return (f.rule_id, f.severity, f.path, f.related, f.message)
@@ -270,14 +450,14 @@ def diff_evaluations(
     base_non_cycle_counts = Counter(
         _non_cycle_key(f)
         for f in base_evaluation.findings
-        if f.rule_id not in circular_rule_ids
+        if f.rule_id not in special_rule_ids
     )
 
     new_findings: list[Finding] = list(extra_findings)
     hidden_count = 0
 
     for finding in head_evaluation.findings:
-        if finding.rule_id in circular_rule_ids:
+        if finding.rule_id in special_rule_ids:
             continue
         if finding.rule_id == "syntax-error" and finding.path in changed_content_paths:
             # A syntax error in any file modified since base is never hidden.
@@ -331,6 +511,33 @@ def diff_evaluations(
                         related=cycle_path,
                     )
                 )
+
+    # Evaluate duplicate helpers by fingerprint multiset so moved/shifted copies hide.
+    if duplicate_rules:
+        base_groups = _collect_eligible_functions(base_files_t)
+        head_groups = _collect_eligible_functions(head_files_t)
+        candidates: list[tuple[_IndexedFunction, _IndexedFunction]] = []
+        for fp_hash, head_group in head_groups.items():
+            if len(head_group) < 2:
+                continue
+            base_group = base_groups.get(fp_hash, [])
+            matched_indices, unmatched_indices = _match_base_to_head(base_group, head_group)
+            if matched_indices:
+                canonical = head_group[matched_indices[0]]
+                new_copies = [head_group[i] for i in unmatched_indices]
+            else:
+                canonical = head_group[0]
+                new_copies = head_group[1:]
+
+            hidden_for_group = max(0, len(head_group) - 1) - len(new_copies)
+            hidden_count += hidden_for_group * len(duplicate_rules)
+            for copy in new_copies:
+                candidates.append((copy, canonical))
+
+        filtered = _suppress_nested_copies(candidates, _function_end_lines(head_files_t))
+        for copy, canonical in filtered:
+            for rule in duplicate_rules:
+                new_findings.append(_duplicate_finding(rule, copy, canonical))
 
     sorted_findings = tuple(sorted(new_findings, key=_finding_sort_key))
     passed = not any(f.severity == "blocking" for f in sorted_findings)

@@ -74,6 +74,18 @@ class Definition(_ParserModel):
     bases: tuple[str, ...]
 
 
+class FunctionFingerprint(_ParserModel):
+    """Normalized structural AST fingerprint for a function or method definition."""
+
+    qualname: str
+    name: str
+    def_line: int = Field(ge=1)
+    is_async: bool
+    fingerprint: str
+    statement_count: int = Field(ge=0)
+    body_node_count: int = Field(ge=0)
+
+
 class ParsedFile(_ParserModel):
     """Complete deterministic parse output for a single Python file."""
 
@@ -86,3 +98,4 @@ class ParsedFile(_ParserModel):
     definitions: tuple[Definition, ...]
     has_syntax_errors: bool
     error_lines: tuple[int, ...]
+    function_fingerprints: tuple[FunctionFingerprint, ...] = ()

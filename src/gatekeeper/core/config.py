@@ -185,7 +185,11 @@ class CircularDependencyRule(_ConfigModel):
 
 
 class DuplicateHelperRule(_ConfigModel):
-    """Advisory rule flagging duplicated helper functions."""
+    """Advisory rule flagging structurally identical helper functions.
+
+    `similarity_threshold` is retained and validated for the later embedding
+    stage; it is unused by the deterministic AST check in Phase 2A.
+    """
 
     id: str = Field(min_length=1)
     check: Literal["duplicate_helper"]
