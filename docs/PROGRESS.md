@@ -2,7 +2,8 @@
 
 ## 1. Environment & Verification Snapshot
 - **Last updated**: 2026-12-26
-- **Latest `python -m pytest` run**: pending merged run (pre-merge: `feat/duplicate-helper-ast` **160 passed, 4 skipped**; `origin/main` **168 passed, 5 skipped**)
+- **Latest `python -m pytest` run**: **193 passed, 5 skipped** (`198 items` collected, `35.52s`)
+- **Latest `gatekeeper check --path .` run**: `PASSED: 29 files checked, 0 blocking, 0 warning.` (`Files excluded: 7`)
   - Skipped on Windows (symlink creation not permitted without elevated/Developer Mode privileges):
     - `tests/core/test_check.py:164` (`test_discovery_skips_directory_symlink_with_warning`)
     - `tests/core/test_check.py:187` (`test_discovery_collects_py_file_symlink_and_rejects_outside_root`)
@@ -29,7 +30,7 @@
 | File-level blast radius (`--base`) | Verified | `7d7f692` | CI run #6 (`7d7f692`) passed; advisory direct & transitive counts via `networkx` (`core/graph/blast_radius.py`), sorted `(-transitive_dependents, path)` |
 | Self-hosting PR check (`gatekeeper.yml`, `--format markdown`) | Merged | `1cb8017` | PR #1 (`9d1d63e`, merged in `1cb8017`); root `architecture.yaml` (`src` roots), `--format text\|markdown` (top 10 blast radius), `.github/workflows/gatekeeper.yml` installing from base SHA |
 | Folder exclusion (`exclude` globs) | Merged | `ae52fa3` | PR #3 (`f4037cc` + `4e7be11`, merged in `ae52fa3`); optional `exclude` globs, blocking `excluded-import`, overlap exit 2, merge-base-only `exclude` under `--base`, `Files excluded: N`, `exclude: ["fixtures/**"]` in root `architecture.yaml`, repo-root-relative module indexing |
-| 2A: Deterministic `duplicate_helper` (AST fingerprinting) | Done | `7a83c7b` | `parsers/fingerprint.py`, `FunctionFingerprint` on `ParsedFile`, `core/rules/engine.py` evaluation + nested copy suppression + fingerprint-aware `--base` diffing, `tests/core/rules/test_duplicate_helper.py`; `similarity_threshold` kept valid but unused here |
+| 2A: Deterministic `duplicate_helper` (AST fingerprinting) | Merged with `origin/main` | `e9ff6c0` (feature: `7a83c7b`) | `parsers/fingerprint.py`, `FunctionFingerprint` on `ParsedFile`, `core/rules/engine.py` evaluation + nested copy suppression + fingerprint-aware `--base` diffing, `tests/core/rules/test_duplicate_helper.py`; `similarity_threshold` kept valid but unused here |
 | Later Phase 1 (SQLite cache) | Not started | — | Pending |
 | Phase 2 (semantic LLM verification / GitHub PR integration) | Not started | — | Pending |
 | Phase 3 (React + Cytoscape.js visualizer & benchmark) | Not started | — | Pending |
