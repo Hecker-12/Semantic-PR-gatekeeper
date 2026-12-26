@@ -206,6 +206,7 @@ class ArchitectureConfig(_ConfigModel):
     version: Literal["1.0"]
     language: Literal["python"]
     source_roots: tuple[str, ...] = Field(min_length=1)
+    exclude: tuple[str, ...] = ()
     layers: dict[str, LayerConfig]
     rules: tuple[Rule, ...]
 
@@ -213,6 +214,13 @@ class ArchitectureConfig(_ConfigModel):
     @classmethod
     def _validate_source_roots_syntax(cls, roots: tuple[str, ...]) -> tuple[str, ...]:
         return tuple(_validate_safe_rel_path(r, allow_dot=True, is_glob=False) for r in roots)
+
+    @field_validator("exclude")
+    @classmethod
+    def _validate_exclude_syntax(cls, patterns: tuple[str, ...]) -> tuple[str, ...]:
+        return tuple(
+            _validate_safe_rel_path(p, allow_dot=False, is_glob=True) for p in patterns
+        )
 
     @model_validator(mode="after")
     def _validate_rule_references(self) -> ArchitectureConfig:
@@ -252,6 +260,8 @@ def parse_config(text: str) -> ArchitectureConfig:
         config = ArchitectureConfig.model_validate(raw)
         for layer in config.layers.values():
             _compile_layer_patterns(layer.paths)
+        if config.exclude:
+            _compile_layer_patterns(config.exclude)
         return config
     except ValidationError as exc:
         raise ConfigError(f"Invalid architecture configuration: {exc}") from exc
@@ -274,6 +284,27 @@ def layer_of(path: str, config: ArchitectureConfig) -> str | None:
             f"Path {path!r} matches multiple layers: {', '.join(matches)}"
         )
     return matches[0] if matches else None
+
+
+def is_excluded(path: str, config: ArchitectureConfig) -> bool:
+    """Return True if a repo-relative '/' path matches any configured exclude glob."""
+    if not config.exclude:
+        return False
+    return any(
+        pattern.match(path) is not None
+        for pattern in _compile_layer_patterns(config.exclude)
+    )
+
+
+def validate_exclude_layer_overlap(path: str, config: ArchitectureConfig) -> None:
+    """Raise ConfigError if a repo-relative '/' path matches both exclude and a layer."""
+    if not is_excluded(path, config):
+        return
+    matched_layer = layer_of(path, config)
+    if matched_layer is not None:
+        raise ConfigError(
+            f"Path {path!r} matches both an exclude pattern and layer {matched_layer!r}."
+        )
 
 
 def validate_source_roots(config: ArchitectureConfig, paths: Iterable[str]) -> None:

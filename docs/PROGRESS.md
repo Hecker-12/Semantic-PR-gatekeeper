@@ -1,11 +1,12 @@
 # Project Progress
 
 ## 1. Environment & Verification Snapshot
-- **Last updated**: 2026-12-25
-- **Latest `python -m pytest` run**: **138 passed, 4 skipped** (`142 items` collected)
+- **Last updated**: 2026-12-26
+- **Latest `python -m pytest` run**: **168 passed, 5 skipped** (`173 items` collected; run via `.\.venv\Scripts\python.exe -m pytest -rs`)
   - Skipped on Windows (symlink creation not permitted without elevated/Developer Mode privileges):
     - `tests/core/test_check.py:164` (`test_discovery_skips_directory_symlink_with_warning`)
     - `tests/core/test_check.py:187` (`test_discovery_collects_py_file_symlink_and_rejects_outside_root`)
+    - `tests/core/test_check.py:492` (`test_excluded_symlink_py_file_is_not_parsed`)
     - `tests/parsers/test_python_parser.py:656` (`test_parse_file_rejects_symlink_escape`)
     - `tests/parsers/test_python_parser.py:874` (`test_parse_file_preserves_in_repo_symlink_path`)
 - **OS**: Windows (`win32`)
@@ -26,7 +27,8 @@
 | Wrong `source_roots` check & Python version diagnostic | Done | `f2e0d62` | Blocking `possible-missing-source-root` finding + `(checked with Python X.Y)` on `syntax-error` |
 | `gatekeeper check --base <ref>` | Verified | `2c62f5f` | CI run #5 (`2c62f5f`) passed; `core/git_repo.py`, `diff_evaluations`, `run_check(..., base=...)`, `--base` CLI option, `tests/core/test_base_diff.py` |
 | File-level blast radius (`--base`) | Verified | `7d7f692` | CI run #6 (`7d7f692`) passed; advisory direct & transitive counts via `networkx` (`core/graph/blast_radius.py`), sorted `(-transitive_dependents, path)` |
-| Self-hosting PR check (`gatekeeper.yml`, `--format markdown`) | Implemented, not yet reviewed | — (uncommitted) | Root `architecture.yaml` (`src` roots), `--format text\|markdown` (top 10 blast radius), `.github/workflows/gatekeeper.yml` installing from base SHA |
+| Self-hosting PR check (`gatekeeper.yml`, `--format markdown`) | Merged | `1cb8017` | PR #1 (`9d1d63e`, merged in `1cb8017`); root `architecture.yaml` (`src` roots), `--format text\|markdown` (top 10 blast radius), `.github/workflows/gatekeeper.yml` installing from base SHA |
+| Folder exclusion (`exclude` globs) | Implemented (bypass fix uncommitted) | `f4037cc` | Optional `exclude` globs, blocking `excluded-import`, overlap exit 2, merge-base-only `exclude` under `--base`, `Files excluded: N`, `exclude: ["fixtures/**"]` in root `architecture.yaml`; uncommitted fix indexes excluded files by repo-root-relative module names too |
 | Later Phase 1 (SQLite cache) | Not started | — | Pending |
 | Phase 2 (semantic LLM verification / GitHub PR integration) | Not started | — | Pending |
 | Phase 3 (React + Cytoscape.js visualizer & benchmark) | Not started | — | Pending |
@@ -41,6 +43,9 @@
 - Unlayered folders containing `pyvenv.cfg` are skipped during discovery with a warning (scanned only when at least one `.py` file beneath them matches a configured layer).
 - Relative imports resolve only inside the importer's own source root (never `ambiguous_module`).
 - Absolute imports prefer the importer's own root, then configured root order, and report `"ambiguous_module"` when multiple roots contain the module.
+- Excluded `.py` files are never read or parsed (in both filesystem and `--base` modes). Under configured `source_roots` and repo-root-relative module names, they are indexed by path only so absolute imports matching them (when no source-root module resolves) emit blocking `excluded-import` findings (no `ImportEdge`, excluded from layer/cycle checks and blast radius). Within the same source root, Python precedence still holds (a package `__init__.py` beats a same-named `.py` module even when excluded).
+- **Limitation**: Dynamic imports and `sys.path` manipulations can still reach excluded files at runtime.
+- **Limitation**: Excluded files outside configured `source_roots` are omitted from `possible-missing-source-root` trailing-path suggestions (so excluded folders like `fixtures/**` are not suggested as source roots).
 
 ## 4. Requirements for Later Steps
 - Fail on files with syntax errors (`has_syntax_errors=True` or disallowed source encoding; message reports `(checked with Python X.Y)`).
@@ -55,4 +60,4 @@
 ## 5. Open Items
 - ~~Symlink tests are skipped on Windows; run them in Linux CI.~~ Closed: symlink tests ran in the Ubuntu CI jobs (run #2, commit `f37f167`); they remain skipped on Windows where unprivileged symlink creation is disabled.
 - Pin the Python version used for analysis in CI.
-- `fixtures/` produces `possible-missing-source-root` findings when checking this repo without `--base`.
+- ~~`fixtures/` produces `possible-missing-source-root` findings when checking this repo without `--base`.~~ Closed by `exclude: ["fixtures/**"]` in root `architecture.yaml` (verified: `gatekeeper.cli.main check --path .` reported `PASSED: 27 files checked, 0 blocking, 0 warning.` and `Files excluded: 7`).

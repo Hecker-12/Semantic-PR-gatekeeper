@@ -304,3 +304,45 @@ def test_cli_disables_emoji_shortcodes_in_output(
     assert md_res.exit_code == 1
     assert "a:smile:b.py:1" in md_res.output
     assert "Bad import in a:smile:b.py" in md_res.output
+
+
+def test_cli_reports_excluded_count_and_exit_codes(tmp_path: Path) -> None:
+    (tmp_path / "routes").mkdir()
+    (tmp_path / "services").mkdir()
+    (tmp_path / "fixtures").mkdir()
+    (tmp_path / "routes" / "ok.py").write_text("x = 1\n", encoding="utf-8")
+    (tmp_path / "services" / "svc.py").write_text("y = 2\n", encoding="utf-8")
+    (tmp_path / "fixtures" / "bad.py").write_text("def broken(:\n", encoding="utf-8")
+    (tmp_path / "architecture.yaml").write_text(
+        CLEAN_YAML + 'exclude: ["fixtures/**"]\n',
+        encoding="utf-8",
+    )
+
+    text_res = runner.invoke(cli_main.app, ["check", "--path", str(tmp_path)])
+    assert text_res.exit_code == 0
+    assert "PASSED: 2 files checked, 0 blocking, 0 warning." in text_res.output
+    assert "Files excluded: 1" in text_res.output
+
+    md_res = runner.invoke(
+        cli_main.app,
+        ["check", "--path", str(tmp_path), "--format", "markdown"],
+    )
+    assert md_res.exit_code == 0
+    assert "- Files checked: 2" in md_res.output
+    assert "- Files excluded: 1" in md_res.output
+
+    # Importing an excluded file exits 1 with excluded-import finding.
+    (tmp_path / "routes" / "ok.py").write_text("import fixtures.bad\n", encoding="utf-8")
+    block_res = runner.invoke(cli_main.app, ["check", "--path", str(tmp_path)])
+    assert block_res.exit_code == 1
+    assert "BLOCKING  excluded-import  routes/ok.py:1" in block_res.output
+    assert "Files excluded: 1" in block_res.output
+
+    # File matching both a layer and an exclude glob exits 2.
+    (tmp_path / "architecture.yaml").write_text(
+        CLEAN_YAML + 'exclude: ["routes/ok.py"]\n',
+        encoding="utf-8",
+    )
+    overlap_res = runner.invoke(cli_main.app, ["check", "--path", str(tmp_path)])
+    assert overlap_res.exit_code == 2
+    assert "Error:" in overlap_res.output

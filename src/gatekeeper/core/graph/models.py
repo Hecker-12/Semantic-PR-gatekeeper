@@ -32,6 +32,7 @@ class UnresolvedImport(_GraphModel):
     requested: str
     reason: str
     suggested_source_root: str | None = None
+    target_path: str | None = None
 
 
 class ResolutionResult(_GraphModel):

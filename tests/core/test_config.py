@@ -13,8 +13,10 @@ from gatekeeper.core.config import (
     DuplicateHelperRule,
     ForbiddenImportRule,
     LayerConfig,
+    is_excluded,
     layer_of,
     parse_config,
+    validate_exclude_layer_overlap,
     validate_layers,
     validate_source_roots,
 )
@@ -109,6 +111,14 @@ def test_repo_root_architecture_config_validates_against_src() -> None:
 
     assert evaluation.passed is True
     assert evaluation.findings == ()
+    assert cfg.exclude == ("fixtures/**",)
+
+    fixture_py = sorted((REPO_ROOT / "fixtures").rglob("*.py"))
+    assert fixture_py
+    for path in fixture_py:
+        rel = path.relative_to(REPO_ROOT).as_posix()
+        assert is_excluded(rel, cfg) is True
+        validate_exclude_layer_overlap(rel, cfg)
 
 
 @pytest.mark.parametrize(
@@ -310,3 +320,77 @@ def test_validate_layers_checks_forbidden_import_layers() -> None:
 
     with pytest.raises(ConfigError, match="api"):
         validate_layers(cfg, ["repositories/db.py"])
+
+
+def test_exclude_optional_empty_and_glob_semantics() -> None:
+    default_cfg = parse_config(BASE_YAML)
+    assert default_cfg.exclude == ()
+    assert is_excluded("fixtures/a.py", default_cfg) is False
+
+    empty_cfg = parse_config(BASE_YAML + "exclude: []\n")
+    assert empty_cfg.exclude == ()
+
+    cfg = parse_config(BASE_YAML + 'exclude: ["fixtures/**", "generated/*.py", "tmp/**/bad?.py"]\n')
+    assert cfg.exclude == ("fixtures/**", "generated/*.py", "tmp/**/bad?.py")
+    assert is_excluded("fixtures/a.py", cfg) is True
+    assert is_excluded("fixtures/sub/b.py", cfg) is True
+    assert is_excluded("src/fixtures/a.py", cfg) is False
+    assert is_excluded("Fixtures/a.py", cfg) is False
+    assert is_excluded("generated/x.py", cfg) is True
+    assert is_excluded("generated/sub/x.py", cfg) is False
+    assert is_excluded("tmp/bad1.py", cfg) is True
+    assert is_excluded("tmp/a/b/badZ.py", cfg) is True
+    assert is_excluded("tmp/bad12.py", cfg) is False
+
+
+@pytest.mark.parametrize(
+    "bad_glob",
+    [
+        "/fixtures/**",
+        "C:/fixtures/**",
+        "../fixtures/**",
+        "fixtures/../other/**",
+        "fixtures\\**",
+        "fixtures/[ab].py",
+        "fixtures/foo[1].py",
+        "./fixtures/**",
+        "fixtures/./x.py",
+        "fixtures/**foo.py",
+        "fixtures**/x.py",
+        "fixtures/",
+        "",
+    ],
+)
+def test_reject_unsafe_and_unsupported_exclude_globs(bad_glob: str) -> None:
+    quoted = bad_glob.replace("\\", "\\\\")
+    bad_yaml = BASE_YAML + f'exclude: ["{quoted}"]\n'
+    with pytest.raises(ConfigError):
+        parse_config(bad_yaml)
+
+
+def test_validate_exclude_layer_overlap() -> None:
+    cfg = parse_config(BASE_YAML + 'exclude: ["routes/legacy/**", "fixtures/**"]\n')
+
+    validate_exclude_layer_overlap("fixtures/sample.py", cfg)
+    validate_exclude_layer_overlap("routes/orders.py", cfg)
+    validate_exclude_layer_overlap("other/file.py", cfg)
+
+    with pytest.raises(ConfigError, match="exclude.*layer|layer.*exclude"):
+        validate_exclude_layer_overlap("routes/legacy/old.py", cfg)
+
+    multi_cfg = parse_config(
+        """\
+version: "1.0"
+language: "python"
+source_roots: ["."]
+exclude: ["routes/admin/**"]
+layers:
+  api:
+    paths: ["routes/**"]
+  special:
+    paths: ["routes/admin/**"]
+rules: []
+"""
+    )
+    with pytest.raises(ConfigError, match="multiple layers"):
+        validate_exclude_layer_overlap("routes/admin/users.py", multi_cfg)
