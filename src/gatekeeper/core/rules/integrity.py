@@ -7,6 +7,8 @@ from collections.abc import Sequence
 
 from gatekeeper.core.rules.models import Finding
 from gatekeeper.parsers.integrity_facts import (
+    BroadRaisesSite,
+    PytestConfigFacts,
     SkipXfailSite,
     SuiteClassFacts,
     SuiteFileFacts,
@@ -77,6 +79,20 @@ def _excess_swallow_sites(
 ) -> list[SwallowHandlerSite]:
     base_counts = Counter(s.label for s in base_sites)
     excess: list[SwallowHandlerSite] = []
+    for site in head_sites:
+        if base_counts[site.label] > 0:
+            base_counts[site.label] -= 1
+        else:
+            excess.append(site)
+    return excess
+
+
+def _excess_broad_raises_sites(
+    base_sites: tuple[BroadRaisesSite, ...],
+    head_sites: tuple[BroadRaisesSite, ...],
+) -> list[BroadRaisesSite]:
+    base_counts = Counter(s.label for s in base_sites)
+    excess: list[BroadRaisesSite] = []
     for site in head_sites:
         if base_counts[site.label] > 0:
             base_counts[site.label] -= 1
@@ -185,6 +201,21 @@ def check_integrity(
                     related=(),
                 )
             )
+        for site in _excess_broad_raises_sites(
+            base_fn.broad_raises_sites, head_fn.broad_raises_sites
+        ):
+            findings.append(
+                Finding(
+                    rule_id="test-broad-pytest-raises",
+                    severity="warning",
+                    message=(
+                        f"Broadened {site.label} in existing test '{head_fn.qualname}'."
+                    ),
+                    path=head_fn.path,
+                    line=site.line,
+                    related=(),
+                )
+            )
 
     for head_fn in added_funcs:
         for site in head_fn.skip_xfail_sites:
@@ -266,5 +297,67 @@ def check_integrity(
                     related=(),
                 )
             )
+
+    return tuple(findings)
+
+
+def check_pytest_configs(
+    base_configs: Sequence[PytestConfigFacts],
+    head_configs: Sequence[PytestConfigFacts],
+) -> tuple[Finding, ...]:
+    """Emit warnings when pytest config or conftest.py collection settings change."""
+    base_by_path = {cfg.path: cfg for cfg in base_configs}
+    head_by_path = {cfg.path: cfg for cfg in head_configs}
+    findings: list[Finding] = []
+
+    for path in sorted(set(base_by_path) | set(head_by_path)):
+        base_cfg = base_by_path.get(path)
+        head_cfg = head_by_path.get(path)
+        if head_cfg is not None and head_cfg.parse_failed:
+            findings.append(
+                Finding(
+                    rule_id="test-config-changed",
+                    severity="warning",
+                    message=(
+                        f"Collection-affecting pytest config '{path}' changed "
+                        "and could not be parsed in HEAD."
+                    ),
+                    path=path,
+                    line=1,
+                    related=(),
+                )
+            )
+            continue
+
+        base_entries = dict(base_cfg.entries) if (base_cfg and not base_cfg.parse_failed) else {}
+        head_entries = dict(head_cfg.entries) if head_cfg else {}
+        changed_keys = sorted(
+            key
+            for key in (set(base_entries) | set(head_entries))
+            if base_entries.get(key) != head_entries.get(key)
+        )
+        if not changed_keys:
+            continue
+
+        head_lines = dict(head_cfg.line_by_key) if head_cfg else {}
+        first_line = min(
+            (head_lines[key] for key in changed_keys if key in head_lines),
+            default=1,
+        )
+        shown = ", ".join(changed_keys[:6])
+        if len(changed_keys) > 6:
+            shown = f"{shown}, ..."
+        findings.append(
+            Finding(
+                rule_id="test-config-changed",
+                severity="warning",
+                message=(
+                    f"Collection-affecting pytest config changed in '{path}' ({shown})."
+                ),
+                path=path,
+                line=first_line,
+                related=(),
+            )
+        )
 
     return tuple(findings)

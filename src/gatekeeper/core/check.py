@@ -29,11 +29,14 @@ from gatekeeper.core.git_repo import (
 )
 from gatekeeper.core.graph import FileBlastRadius, compute_blast_radius, resolve_imports
 from gatekeeper.core.rules import EvaluationResult, Finding, diff_evaluations, evaluate
-from gatekeeper.core.rules.integrity import check_integrity
+from gatekeeper.core.rules.integrity import check_integrity, check_pytest_configs
 from gatekeeper.parsers import ParsedFile, parse_file, parse_source
 from gatekeeper.parsers.integrity_facts import (
+    PytestConfigFacts,
     SuiteFileFacts,
+    extract_pytest_config_facts,
     extract_suite_facts,
+    is_pytest_config_path,
     is_test_file_path,
 )
 
@@ -492,6 +495,70 @@ def _run_base_diff_check(
         if is_test_file_path(entry.path)
     ]
     extra_findings.extend(check_integrity(base_suite_facts, head_suite_facts))
+
+    def _collect_pytest_config_entries(
+        tree_by_path: dict[str, GitTreeEntry],
+    ) -> dict[str, GitTreeEntry]:
+        selected: dict[str, GitTreeEntry] = {}
+        for path, entry in tree_by_path.items():
+            if entry.obj_type != "blob" or entry.mode == "120000":
+                continue
+            if _has_skipped_ancestor_dir(path) or not is_pytest_config_path(path):
+                continue
+            try:
+                if is_excluded(path, config):
+                    continue
+            except ConfigError as exc:
+                raise CheckError(str(exc)) from exc
+            selected[path] = entry
+        return selected
+
+    base_cfg_entries = _collect_pytest_config_entries(base_by_path)
+    head_cfg_entries = _collect_pytest_config_entries(head_by_path)
+    changed_cfg_paths = sorted(
+        path
+        for path in (set(base_cfg_entries) | set(head_cfg_entries))
+        if (
+            (base_cfg_entries[path].sha if path in base_cfg_entries else None)
+            != (head_cfg_entries[path].sha if path in head_cfg_entries else None)
+        )
+    )
+    if changed_cfg_paths:
+        missing_shas = [
+            entry.sha
+            for path in changed_cfg_paths
+            for entry in (base_cfg_entries.get(path), head_cfg_entries.get(path))
+            if entry is not None and entry.sha not in all_blobs
+        ]
+        if missing_shas:
+            try:
+                extra_blobs = read_blobs(root, missing_shas)
+            except GitRepoError as exc:
+                raise CheckError(str(exc)) from exc
+            all_blobs.update(extra_blobs)
+
+        base_pytest_cfgs: list[PytestConfigFacts] = []
+        head_pytest_cfgs: list[PytestConfigFacts] = []
+        for path in changed_cfg_paths:
+            if path in base_cfg_entries:
+                b_entry = base_cfg_entries[path]
+                base_pytest_cfgs.append(
+                    extract_pytest_config_facts(
+                        all_blobs[b_entry.sha],
+                        path,
+                        force_parse_failed=(path in base_syntax_errors),
+                    )
+                )
+            if path in head_cfg_entries:
+                h_entry = head_cfg_entries[path]
+                head_pytest_cfgs.append(
+                    extract_pytest_config_facts(
+                        all_blobs[h_entry.sha],
+                        path,
+                        force_parse_failed=(path in head_syntax_errors),
+                    )
+                )
+        extra_findings.extend(check_pytest_configs(base_pytest_cfgs, head_pytest_cfgs))
 
     filtered_eval, hidden_count = diff_evaluations(
         config=config,

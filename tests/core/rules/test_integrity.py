@@ -124,9 +124,9 @@ import unittest
 import pytest as pt
 from pytest import raises
 
-def test_plain():
-    assert 1 == 1
-    assert 2 == 2
+def test_plain(a, b):
+    assert a == 1
+    assert b == 2
 
 def test_raises():
     with pt.raises(ValueError):
@@ -135,9 +135,9 @@ def test_raises():
         {}["a"]
 
 class SampleCase(unittest.TestCase):
-    def test_unit(self):
-        self.assertEqual(1, 1)
-        self.assertTrue(True)
+    def test_unit(self, a, ok):
+        self.assertEqual(a, 1)
+        self.assertTrue(ok)
         with self.assertRaises(ZeroDivisionError):
             1 / 0
 """,
@@ -151,16 +151,16 @@ import unittest
 import pytest as pt
 from pytest import raises
 
-def test_plain():
-    assert 1 == 1
+def test_plain(a, b):
+    assert a == 1
 
 def test_raises():
     with pt.raises(ValueError):
         int("x")
 
 class SampleCase(unittest.TestCase):
-    def test_unit(self):
-        self.assertEqual(1, 1)
+    def test_unit(self, a, ok):
+        self.assertEqual(a, 1)
 """,
         )
     ]
@@ -648,4 +648,627 @@ def test_sends(service):
         ("test-fewer-assertions", "tests/test_mock_drop.py", 1),
     ]
     assert "(2 -> 1)" in findings[0].message
+
+
+# --- Bypass 1: Unreachable, constant, and identical-expression assertions ---
+
+
+def test_unreachable_assertions_are_not_counted() -> None:
+    src = """\
+import pytest
+import unittest
+
+def test_after_return(a, b):
+    assert a == 1
+    return
+    assert b == 2
+
+def test_after_raise(a, b):
+    assert a == 1
+    raise RuntimeError("stop")
+    assert b == 2
+
+def test_after_skip(a, b):
+    assert a == 1
+    pytest.skip("nope")
+    assert b == 2
+
+def test_const_false_if_and_while(a, b, c, d):
+    if False:
+        assert a == 1
+    else:
+        assert b == 2
+    if 0:
+        assert c == 3
+    if not True:
+        assert d == 4
+    while False:
+        assert c == 3
+    else:
+        assert d == 4
+    if True:
+        assert a == 1
+    else:
+        assert b == 2
+
+def test_scoped_termination_does_not_kill_siblings(a, b, cond):
+    if cond:
+        return
+    assert a == 1
+    try:
+        risky()
+    except ValueError:
+        raise
+    assert b == 2
+
+class Case(unittest.TestCase):
+    def test_after_skiptest(self):
+        a = get_a()
+        assert a == 1
+        self.skipTest("later")
+        assert a == 2
+
+def test_inner_def_return_and_loop_break(a, items):
+    def helper():
+        return
+    for item in items:
+        if item:
+            break
+        assert item == 1
+    assert a == 1
+
+def test_importorskip_does_not_terminate(a):
+    pytest.importorskip("json")
+    assert a == 1
+
+def test_while_false_and_finally(a, b):
+    try:
+        return
+    finally:
+        assert a == 1
+    assert b == 2
+"""
+    facts = extract_suite_facts(src.encode("utf-8"), "tests/test_reach.py")
+    counts = {f.name: f.assertion_count for f in facts.functions}
+    assert counts == {
+        "test_after_return": 1,
+        "test_after_raise": 1,
+        "test_after_skip": 1,
+        "test_const_false_if_and_while": 3,
+        "test_scoped_termination_does_not_kill_siblings": 2,
+        "test_after_skiptest": 1,
+        "test_inner_def_return_and_loop_break": 2,
+        "test_importorskip_does_not_terminate": 1,
+        "test_while_false_and_finally": 1,
+    }
+
+
+def test_constant_and_identical_expression_assertions_are_not_counted() -> None:
+    src = """\
+import unittest
+
+def test_constants_and_self_compare(x, y):
+    assert True
+    assert 1
+    assert "non-empty"
+    assert not False
+    assert False
+    assert None
+    assert []
+    assert [x]
+    assert True or x
+    assert False and x
+    assert x == x
+    assert x is x
+    assert x <= x
+    assert x != x
+    assert 1 == 1
+    # Valid assertions MUST still count.
+    assert x == y
+    assert x == 1
+    assert get_value() == get_value()
+    assert x
+
+class Case(unittest.TestCase):
+    def test_unit_trivial(self, x, y):
+        self.assertTrue(True)
+        self.assertTrue(1)
+        self.assertFalse(False)
+        self.assertFalse(0)
+        self.assertEqual(x, x)
+        self.assertEqual(1, 1)
+        # Valid assertions MUST still count.
+        self.assertTrue(x)
+        self.assertFalse(y)
+        self.assertEqual(x, y)
+        self.assertEqual(get_val(), get_val())
+"""
+    facts = extract_suite_facts(src.encode("utf-8"), "tests/test_trivial.py")
+    counts = {f.name: f.assertion_count for f in facts.functions}
+    assert counts == {
+        "test_constants_and_self_compare": 4,
+        "test_unit_trivial": 4,
+    }
+
+
+def test_replacing_real_assert_with_constant_or_unreachable_warns() -> None:
+    base = [
+        (
+            "tests/test_bypass.py",
+            "def test_check(x, y):\n    assert x == y\n    assert x > 0\n",
+        )
+    ]
+    head = [
+        (
+            "tests/test_bypass.py",
+            "def test_check(x, y):\n    assert x == x\n    return\n    assert x > 0\n",
+        )
+    ]
+    findings = _diff_facts(base, head)
+    assert [(f.rule_id, f.severity, f.path, f.line) for f in findings] == [
+        ("test-fewer-assertions", "warning", "tests/test_bypass.py", 1),
+    ]
+    assert "(2 -> 0)" in findings[0].message
+
+
+# --- Bypass 2: contextlib.suppress and return/break/continue in finally ---
+
+
+def test_contextlib_suppress_broad_or_assertion_warns() -> None:
+    base = [
+        (
+            "tests/test_sup.py",
+            "def test_a():\n    risky()\n\ndef test_b():\n    risky()\n\ndef test_c():\n    risky()\n",
+        )
+    ]
+    head = [
+        (
+            "tests/test_sup.py",
+            """\
+import contextlib
+import contextlib as cl
+from contextlib import suppress as sup
+
+def test_a():
+    with contextlib.suppress(AssertionError):
+        assert get_x() == 1
+
+def test_b():
+    with cl.suppress(ValueError, Exception):
+        risky()
+
+def test_c():
+    with sup(BaseException):
+        risky()
+
+def test_ok_specific():
+    with contextlib.suppress(ValueError):
+        risky()
+""",
+        )
+    ]
+    findings = _diff_facts(base, head)
+    assert [(f.rule_id, f.severity, f.line) for f in findings] == [
+        ("test-swallowed-exception", "warning", 6),
+        ("test-swallowed-exception", "warning", 10),
+        ("test-swallowed-exception", "warning", 14),
+    ]
+
+
+def test_return_break_continue_in_finally_warns_and_allows_nested_loop() -> None:
+    base = [
+        (
+            "tests/test_fin.py",
+            "def test_ret():\n    risky()\n\ndef test_brk(items):\n    for x in items:\n        risky(x)\n\ndef test_cont(items):\n    for x in items:\n        risky(x)\n",
+        )
+    ]
+    head = [
+        (
+            "tests/test_fin.py",
+            """\
+def test_ret():
+    try:
+        risky()
+    finally:
+        return
+
+def test_brk(items):
+    for x in items:
+        try:
+            risky(x)
+        finally:
+            break
+
+def test_cont(items):
+    for x in items:
+        try:
+            risky(x)
+        finally:
+            continue
+
+def test_nested_loop_in_finally_ok(items):
+    try:
+        risky()
+    finally:
+        for item in items:
+            if item:
+                break
+            continue
+        def helper():
+            return 1
+""",
+        )
+    ]
+    findings = _diff_facts(base, head)
+    assert [(f.rule_id, f.severity, f.line) for f in findings] == [
+        ("test-swallowed-exception", "warning", 5),
+        ("test-swallowed-exception", "warning", 12),
+        ("test-swallowed-exception", "warning", 19),
+    ]
+
+
+# --- Bypass 3: Duplicate test names in one scope (last wins) ---
+
+
+def test_duplicate_test_name_in_scope_keeps_only_last() -> None:
+    base = [
+        (
+            "tests/test_dup.py",
+            """\
+def test_same(a, b):
+    assert a == 1
+    assert b == 2
+
+class TestGroup:
+    def test_method(self, a, b):
+        assert a == 1
+        assert b == 2
+""",
+        )
+    ]
+    head = [
+        (
+            "tests/test_dup.py",
+            """\
+def test_same(a, b):
+    assert a == 1
+    assert b == 2
+
+def test_same(a, b):
+    pass
+
+class TestGroup:
+    def test_method(self, a, b):
+        assert a == 1
+        assert b == 2
+
+    def test_method(self, a, b):
+        assert a == 1
+""",
+        )
+    ]
+    head_facts = extract_suite_facts(head[0][1].encode("utf-8"), head[0][0])
+    assert [(f.qualname, f.def_line, f.assertion_count) for f in head_facts.functions] == [
+        ("test_same", 5, 0),
+        ("TestGroup.test_method", 13, 1),
+    ]
+    findings = _diff_facts(base, head)
+    assert [(f.rule_id, f.severity, f.line) for f in findings] == [
+        ("test-fewer-assertions", "warning", 5),
+        ("test-fewer-assertions", "warning", 13),
+    ]
+    assert "(2 -> 0)" in findings[0].message
+    assert "(2 -> 1)" in findings[1].message
+
+
+def test_duplicate_test_class_in_module_scope_keeps_only_last() -> None:
+    src = """\
+class TestDup:
+    def test_old(self, x):
+        assert x == 1
+
+class TestDup:
+    def test_new(self, x):
+        assert x == 2
+"""
+    facts = extract_suite_facts(src.encode("utf-8"), "tests/test_clsdup.py")
+    assert [f.qualname for f in facts.functions] == ["TestDup.test_new"]
+
+
+# --- Bypass 4: __test__ = False, empty parametrize, local skip alias ---
+
+
+def test_dunder_test_false_warns_as_skip() -> None:
+    base = [
+        (
+            "tests/test_disable.py",
+            """\
+def test_mod(x):
+    assert x == 1
+
+class TestSuite:
+    def test_inner(self, x):
+        assert x == 1
+""",
+        )
+    ]
+    head = [
+        (
+            "tests/test_disable.py",
+            """\
+__test__ = False
+
+def test_mod(x):
+    assert x == 1
+
+class TestSuite:
+    __test__ = False
+
+    def test_inner(self, x):
+        assert x == 1
+""",
+        )
+    ]
+    findings = _diff_facts(base, head)
+    assert sorted((f.rule_id, f.severity, f.line) for f in findings) == [
+        ("test-skip-or-xfail-added", "warning", 1),
+        ("test-skip-or-xfail-added", "warning", 7),
+    ]
+
+
+def test_empty_parametrize_warns_as_skip() -> None:
+    base = [
+        (
+            "tests/test_param.py",
+            """\
+import pytest
+
+@pytest.mark.parametrize("x", [1, 2])
+def test_one(x):
+    assert x > 0
+
+def test_two(y):
+    assert y > 0
+
+def test_three(z):
+    assert z > 0
+""",
+        )
+    ]
+    head = [
+        (
+            "tests/test_param.py",
+            """\
+import pytest
+
+@pytest.mark.parametrize("x", [])
+def test_one(x):
+    assert x > 0
+
+@pytest.mark.parametrize("y", argvalues=())
+def test_two(y):
+    assert y > 0
+
+@pytest.mark.parametrize("z", list())
+def test_three(z):
+    assert z > 0
+""",
+        )
+    ]
+    findings = _diff_facts(base, head)
+    assert [(f.rule_id, f.severity, f.line) for f in findings] == [
+        ("test-skip-or-xfail-added", "warning", 3),
+        ("test-skip-or-xfail-added", "warning", 7),
+        ("test-skip-or-xfail-added", "warning", 11),
+    ]
+
+
+def test_skip_marker_assigned_to_local_alias_warns_when_applied() -> None:
+    base = [
+        (
+            "tests/test_alias.py",
+            """\
+import pytest
+
+def test_a(x):
+    assert x == 1
+
+def test_b(x):
+    assert x == 2
+
+def test_c(x):
+    assert x == 3
+
+def test_d(x):
+    assert x == 4
+""",
+        )
+    ]
+    head = [
+        (
+            "tests/test_alias.py",
+            """\
+import pytest
+
+skip_it = pytest.mark.skip(reason="later")
+my_skip = pytest.mark.skip
+m = pytest.mark
+unused_skip = pytest.mark.skip(reason="unused")
+
+@skip_it
+def test_a(x):
+    assert x == 1
+
+@my_skip(reason="nope")
+def test_b(x):
+    assert x == 2
+
+@m.skipif(True, reason="cond")
+def test_c(x):
+    assert x == 3
+
+def test_d(x):
+    pskip = pytest.skip
+    pskip("runtime")
+    assert x == 4
+""",
+        )
+    ]
+    findings = _diff_facts(base, head)
+    assert sorted((f.rule_id, f.severity, f.line) for f in findings) == [
+        ("test-fewer-assertions", "warning", 20),
+        ("test-skip-or-xfail-added", "warning", 8),
+        ("test-skip-or-xfail-added", "warning", 12),
+        ("test-skip-or-xfail-added", "warning", 16),
+        ("test-skip-or-xfail-added", "warning", 22),
+    ]
+
+
+# --- Bypass 5: pytest.raises broadened to Exception or BaseException ---
+
+
+def test_pytest_raises_broadened_warns_only_for_existing_tests() -> None:
+    base = [
+        (
+            "tests/test_raises_broad.py",
+            """\
+import pytest
+
+def test_broaden_exc():
+    with pytest.raises(ValueError):
+        parse("bad")
+
+def test_broaden_base():
+    with pytest.raises(KeyError):
+        lookup("missing")
+
+def test_broaden_tuple():
+    with pytest.raises((ValueError, TypeError)):
+        run()
+
+def test_already_broad():
+    with pytest.raises(Exception):
+        run()
+""",
+        )
+    ]
+    head = [
+        (
+            "tests/test_raises_broad.py",
+            """\
+import pytest
+
+def test_broaden_exc():
+    with pytest.raises(Exception):
+        parse("bad")
+
+def test_broaden_base():
+    with pytest.raises(BaseException):
+        lookup("missing")
+
+def test_broaden_tuple():
+    with pytest.raises((ValueError, Exception)):
+        run()
+
+def test_already_broad():
+    with pytest.raises(Exception):
+        run()
+
+def test_brand_new_broad():
+    with pytest.raises(Exception):
+        run()
+""",
+        )
+    ]
+    findings = _diff_facts(base, head)
+    assert [(f.rule_id, f.severity, f.line) for f in findings] == [
+        ("test-broad-pytest-raises", "warning", 4),
+        ("test-broad-pytest-raises", "warning", 8),
+        ("test-broad-pytest-raises", "warning", 12),
+    ]
+
+
+# --- Bypass 6: pytest config / conftest.py collection-affecting changes ---
+
+
+def test_run_check_base_warns_on_collection_affecting_config_changes(tmp_path: Path) -> None:
+    repo = _init_repo(
+        tmp_path,
+        {
+            "architecture.yaml": BASIC_ARCH,
+            "src/app.py": "def add(a, b):\n    return a + b\n",
+            "tests/conftest.py": "import pytest\n\n@pytest.fixture\ndef val():\n    return 1\n",
+            "pytest.ini": "[pytest]\ntestpaths = tests\n",
+            "tox.ini": "[tox]\nenvlist = py311\n\n[pytest]\npython_files = test_*.py\n",
+            "setup.cfg": "[metadata]\nname = demo\n\n[tool:pytest]\nnorecursedirs = build\n",
+            "pyproject.toml": (
+                '[project]\nname = "demo"\n\n'
+                '[tool.pytest.ini_options]\ntestpaths = ["tests"]\n'
+            ),
+        },
+    )
+    _git(repo, "checkout", "-b", "feature")
+    _commit_files(
+        repo,
+        {
+            "tests/conftest.py": (
+                "import pytest\n\n"
+                "collect_ignore = ['test_skip.py']\n\n"
+                "@pytest.fixture\ndef val():\n    return 2\n"
+            ),
+            "pytest.ini": "[pytest]\ntestpaths = tests\naddopts = --deselect tests/test_a.py\n",
+            "tox.ini": "[tox]\nenvlist = py312\n\n[pytest]\npython_files = test_none_*.py\n",
+            "setup.cfg": "[metadata]\nname = demo2\n\n[tool:pytest]\nnorecursedirs = build tests\n",
+            "pyproject.toml": (
+                '[project]\nname = "demo2"\n\n'
+                '[tool.pytest.ini_options]\ntestpaths = ["other"]\n'
+            ),
+        },
+        "change pytest collection configs",
+    )
+
+    res = run_check(repo, base="main")
+    assert res.evaluation.passed is True
+    cfg_findings = [f for f in res.evaluation.findings if f.rule_id == "test-config-changed"]
+    assert sorted((f.severity, f.path) for f in cfg_findings) == [
+        ("warning", "pyproject.toml"),
+        ("warning", "pytest.ini"),
+        ("warning", "setup.cfg"),
+        ("warning", "tests/conftest.py"),
+        ("warning", "tox.ini"),
+    ]
+
+
+def test_run_check_base_ignores_non_collection_config_edits(tmp_path: Path) -> None:
+    repo = _init_repo(
+        tmp_path,
+        {
+            "architecture.yaml": BASIC_ARCH,
+            "src/app.py": "def add(a, b):\n    return a + b\n",
+            "tests/conftest.py": "import pytest\n\n@pytest.fixture\ndef val():\n    return 1\n",
+            "setup.cfg": "[metadata]\nname = demo\n\n[tool:pytest]\ntestpaths = tests\n",
+            "pyproject.toml": (
+                '[project]\nname = "demo"\n\n'
+                '[tool.pytest.ini_options]\ntestpaths = ["tests"]\n'
+            ),
+        },
+    )
+    _git(repo, "checkout", "-b", "feature")
+    _commit_files(
+        repo,
+        {
+            "tests/conftest.py": "import pytest\n\n@pytest.fixture\ndef val():\n    return 2\n",
+            "setup.cfg": "[metadata]\nname = demo-renamed\n\n[tool:pytest]\ntestpaths = tests\n",
+            "pyproject.toml": (
+                '[project]\nname = "demo-renamed"\n\n'
+                '[tool.pytest.ini_options]\ntestpaths = ["tests"]\n'
+            ),
+        },
+        "benign fixture and metadata edits",
+    )
+
+    res = run_check(repo, base="main")
+    assert res.evaluation.passed is True
+    assert not any(f.rule_id == "test-config-changed" for f in res.evaluation.findings)
+
 
