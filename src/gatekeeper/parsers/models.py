@@ -86,3 +86,5 @@ class ParsedFile(_ParserModel):
     definitions: tuple[Definition, ...]
     has_syntax_errors: bool
     error_lines: tuple[int, ...]
+
+from gatekeeper.core import config  # planted violation
