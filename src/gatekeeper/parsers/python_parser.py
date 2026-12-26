@@ -15,9 +15,11 @@ from pathlib import Path, PurePath
 import tree_sitter_python as tsp
 from tree_sitter import Language, Node, Parser, Query, QueryCursor
 
+from gatekeeper.parsers.fingerprint import fingerprint_module
 from gatekeeper.parsers.models import (
     Definition,
     DynamicImport,
+    FunctionFingerprint,
     ImportedName,
     ImportStatement,
     ParsedFile,
@@ -135,7 +137,7 @@ def parse_source(source: bytes, rel_path: PurePath) -> ParsedFile:
     )
 
     disallowed_encoding = _has_disallowed_encoding(normalized)
-    ast_failed, ast_error_line = _check_ast_syntax(normalized)
+    ast_failed, ast_error_line, parsed_ast = _check_ast_syntax(normalized)
     error_line_set = {node.start_point.row + 1 for node in error_nodes}
     if disallowed_encoding:
         error_line_set.add(1)
@@ -148,6 +150,10 @@ def parse_source(source: bytes, rel_path: PurePath) -> ParsedFile:
         or ast_failed
         or disallowed_encoding
     )
+
+    function_fingerprints: tuple[FunctionFingerprint, ...] = ()
+    if not has_syntax_errors and parsed_ast is not None:
+        function_fingerprints = fingerprint_module(parsed_ast)
 
     module = module_name_from_path(rel_path)
     is_package = rel_path.name == "__init__.py"
@@ -162,6 +168,7 @@ def parse_source(source: bytes, rel_path: PurePath) -> ParsedFile:
         definitions=definitions,
         has_syntax_errors=has_syntax_errors,
         error_lines=error_lines,
+        function_fingerprints=function_fingerprints,
     )
 
 
@@ -241,18 +248,18 @@ def _has_disallowed_encoding(normalized: bytes) -> bool:
     return canonical not in ("utf-8", "ascii")
 
 
-def _check_ast_syntax(normalized: bytes) -> tuple[bool, int | None]:
+def _check_ast_syntax(normalized: bytes) -> tuple[bool, int | None, ast.Module | None]:
     """Run ast.parse as a secondary syntax check while suppressing SyntaxWarning."""
     try:
         with warnings.catch_warnings():
             warnings.simplefilter("ignore", SyntaxWarning)
-            ast.parse(normalized)
+            parsed = ast.parse(normalized)
     except (SyntaxError, ValueError, RecursionError, MemoryError) as exc:
         lineno = getattr(exc, "lineno", None)
         if isinstance(lineno, int) and lineno >= 1:
-            return True, lineno
-        return True, None
-    return False, None
+            return True, lineno, None
+        return True, None, None
+    return False, None, parsed
 
 
 def _dotted_name_text(node: Node, source: bytes) -> str:

@@ -3,6 +3,7 @@
 from gatekeeper.parsers.models import (
     Definition,
     DynamicImport,
+    FunctionFingerprint,
     ImportedName,
     ImportStatement,
     ParsedFile,
@@ -16,6 +17,7 @@ from gatekeeper.parsers.python_parser import (
 __all__ = [
     "Definition",
     "DynamicImport",
+    "FunctionFingerprint",
     "ImportedName",
     "ImportStatement",
     "ParsedFile",
