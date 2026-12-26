@@ -10,8 +10,10 @@ from pydantic import BaseModel, ConfigDict, Field
 from gatekeeper.core.config import (
     ArchitectureConfig,
     ConfigError,
+    is_excluded,
     layer_of,
     parse_config,
+    validate_exclude_layer_overlap,
     validate_layers,
     validate_source_roots,
 )
@@ -42,18 +44,22 @@ class CheckResult(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
 
     files_checked: int = Field(ge=0)
+    files_excluded: int = Field(default=0, ge=0)
     evaluation: EvaluationResult
     warnings: tuple[str, ...] = ()
     preexisting_hidden: int | None = Field(default=None, ge=0)
     blast_radius: tuple[FileBlastRadius, ...] | None = None
 
 
-def _pyvenv_has_layered_file(
+def _inspect_pyvenv_dir(
     venv_dir: Path,
     root: Path,
     config: ArchitectureConfig,
-) -> bool:
-    """Return True if any `.py` file beneath `venv_dir` matches a configured layer."""
+) -> tuple[bool, bool, list[str]]:
+    """Inspect a `pyvenv.cfg` dir for layered, non-excluded, and excluded `.py` files."""
+    has_layered = False
+    has_non_excluded = False
+    excluded_paths: list[str] = []
     stack: list[Path] = [venv_dir]
     while stack:
         current = stack.pop()
@@ -71,8 +77,13 @@ def _pyvenv_has_layered_file(
                 if entry.name.endswith(".py"):
                     rel_path = entry.relative_to(root).as_posix()
                     try:
-                        if layer_of(rel_path, config) is not None:
-                            return True
+                        validate_exclude_layer_overlap(rel_path, config)
+                        if is_excluded(rel_path, config):
+                            excluded_paths.append(rel_path)
+                        else:
+                            has_non_excluded = True
+                            if layer_of(rel_path, config) is not None:
+                                has_layered = True
                     except ConfigError as exc:
                         raise CheckError(str(exc)) from exc
                 continue
@@ -84,20 +95,26 @@ def _pyvenv_has_layered_file(
             elif entry.is_file() and entry.name.endswith(".py"):
                 rel_path = entry.relative_to(root).as_posix()
                 try:
-                    if layer_of(rel_path, config) is not None:
-                        return True
+                    validate_exclude_layer_overlap(rel_path, config)
+                    if is_excluded(rel_path, config):
+                        excluded_paths.append(rel_path)
+                    else:
+                        has_non_excluded = True
+                        if layer_of(rel_path, config) is not None:
+                            has_layered = True
                 except ConfigError as exc:
                     raise CheckError(str(exc)) from exc
 
-    return False
+    return has_layered, has_non_excluded, excluded_paths
 
 
 def discover_python_files(
     root: Path,
     config: ArchitectureConfig,
-) -> tuple[tuple[Path, ...], tuple[str, ...]]:
+) -> tuple[tuple[Path, ...], tuple[str, ...], tuple[str, ...]]:
     """Discover `.py` files under `root` deterministically without following symlinked dirs."""
     py_files: list[Path] = []
+    excluded_paths: list[str] = []
     warnings: list[str] = []
     stack: list[Path] = [root]
 
@@ -118,27 +135,50 @@ def discover_python_files(
                     warnings.append(f"Skipped symlinked directory: {rel_dir}")
                     continue
                 if entry.name.endswith(".py"):
-                    py_files.append(entry)
+                    rel_path = entry.relative_to(root).as_posix()
+                    try:
+                        validate_exclude_layer_overlap(rel_path, config)
+                    except ConfigError as exc:
+                        raise CheckError(str(exc)) from exc
+                    if is_excluded(rel_path, config):
+                        excluded_paths.append(rel_path)
+                    else:
+                        py_files.append(entry)
                 continue
 
             if entry.is_dir():
                 if entry.name.startswith(".") or entry.name in _SKIPPED_DIR_NAMES:
                     continue
-                if (entry / "pyvenv.cfg").exists() and not _pyvenv_has_layered_file(
-                    entry, root, config
-                ):
-                    rel_dir = entry.relative_to(root).as_posix()
-                    warnings.append(f"Skipped virtualenv directory: {rel_dir}")
+                if (entry / "pyvenv.cfg").exists():
+                    has_layered, has_non_excluded, venv_excluded = _inspect_pyvenv_dir(
+                        entry, root, config
+                    )
+                    if has_layered:
+                        subdirs.append(entry)
+                    else:
+                        excluded_paths.extend(venv_excluded)
+                        if has_non_excluded:
+                            rel_dir = entry.relative_to(root).as_posix()
+                            warnings.append(f"Skipped virtualenv directory: {rel_dir}")
                     continue
                 subdirs.append(entry)
             elif entry.is_file() and entry.name.endswith(".py"):
-                py_files.append(entry)
+                rel_path = entry.relative_to(root).as_posix()
+                try:
+                    validate_exclude_layer_overlap(rel_path, config)
+                except ConfigError as exc:
+                    raise CheckError(str(exc)) from exc
+                if is_excluded(rel_path, config):
+                    excluded_paths.append(rel_path)
+                else:
+                    py_files.append(entry)
 
         stack.extend(reversed(subdirs))
 
     py_files.sort(key=lambda p: p.relative_to(root).as_posix())
+    excluded_paths.sort()
     warnings.sort()
-    return tuple(py_files), tuple(warnings)
+    return tuple(py_files), tuple(excluded_paths), tuple(warnings)
 
 
 def run_check(
@@ -166,7 +206,7 @@ def run_check(
     except ConfigError as exc:
         raise CheckError(str(exc)) from exc
 
-    py_files, discovery_warnings = discover_python_files(root, config)
+    py_files, excluded_paths, discovery_warnings = discover_python_files(root, config)
 
     parsed_files: list[ParsedFile] = []
     for py_path in py_files:
@@ -179,13 +219,18 @@ def run_check(
     try:
         validate_source_roots(config, checked_paths)
         validate_layers(config, checked_paths)
-        resolution = resolve_imports(parsed_files, config.source_roots)
+        resolution = resolve_imports(
+            parsed_files,
+            config.source_roots,
+            excluded_paths=excluded_paths,
+        )
         evaluation = evaluate(config, parsed_files, resolution)
     except ConfigError as exc:
         raise CheckError(str(exc)) from exc
 
     return CheckResult(
         files_checked=len(parsed_files),
+        files_excluded=len(excluded_paths),
         evaluation=evaluation,
         warnings=discovery_warnings,
     )
@@ -201,10 +246,11 @@ def _discover_git_tree_python_entries(
     entries: tuple[GitTreeEntry, ...],
     config: ArchitectureConfig,
     tree_label: str,
-) -> tuple[tuple[GitTreeEntry, ...], tuple[str, ...]]:
+) -> tuple[tuple[GitTreeEntry, ...], tuple[str, ...], tuple[str, ...]]:
     """Filter git tree entries using the same rules as local discovery."""
     warnings: list[str] = []
     candidate_py: list[GitTreeEntry] = []
+    excluded_paths: list[str] = []
     pyvenv_dirs: set[str] = set()
 
     for entry in entries:
@@ -230,22 +276,31 @@ def _discover_git_tree_python_entries(
         if parts[-1] == "pyvenv.cfg" and len(parts) > 1:
             pyvenv_dirs.add("/".join(parts[:-1]))
         elif entry.path.endswith(".py"):
-            candidate_py.append(entry)
+            try:
+                validate_exclude_layer_overlap(entry.path, config)
+            except ConfigError as exc:
+                raise CheckError(str(exc)) from exc
+            if is_excluded(entry.path, config):
+                excluded_paths.append(entry.path)
+            else:
+                candidate_py.append(entry)
 
     skipped_venvs: set[str] = set()
     for venv_dir in sorted(pyvenv_dirs):
         prefix = f"{venv_dir}/"
+        has_non_excluded = False
         has_layered = False
         for py_entry in candidate_py:
             if not py_entry.path.startswith(prefix):
                 continue
+            has_non_excluded = True
             try:
                 if layer_of(py_entry.path, config) is not None:
                     has_layered = True
                     break
             except ConfigError as exc:
                 raise CheckError(str(exc)) from exc
-        if not has_layered:
+        if has_non_excluded and not has_layered:
             skipped_venvs.add(venv_dir)
             warnings.append(f"Skipped virtualenv directory ({tree_label}): {venv_dir}")
 
@@ -255,8 +310,9 @@ def _discover_git_tree_python_entries(
         if not any(entry.path.startswith(f"{v}/") for v in skipped_venvs)
     ]
     kept_entries.sort(key=lambda e: e.path)
+    excluded_paths.sort()
     warnings.sort()
-    return tuple(kept_entries), tuple(warnings)
+    return tuple(kept_entries), tuple(excluded_paths), tuple(warnings)
 
 
 def _run_base_diff_check(
@@ -355,10 +411,10 @@ def _run_base_diff_check(
                 f"Cannot read external configuration file {effective_config_path}: {exc}"
             ) from exc
 
-    base_py_entries, base_warnings = _discover_git_tree_python_entries(
+    base_py_entries, base_excluded_paths, base_warnings = _discover_git_tree_python_entries(
         base_entries, config, "merge-base"
     )
-    head_py_entries, head_warnings = _discover_git_tree_python_entries(
+    head_py_entries, head_excluded_paths, head_warnings = _discover_git_tree_python_entries(
         head_entries, config, "HEAD"
     )
 
@@ -385,10 +441,18 @@ def _run_base_diff_check(
         validate_source_roots(config, head_paths)
         validate_layers(config, head_paths)
 
-        base_resolution = resolve_imports(base_files, config.source_roots)
+        base_resolution = resolve_imports(
+            base_files,
+            config.source_roots,
+            excluded_paths=base_excluded_paths,
+        )
         base_evaluation = evaluate(config, base_files, base_resolution)
 
-        head_resolution = resolve_imports(head_files, config.source_roots)
+        head_resolution = resolve_imports(
+            head_files,
+            config.source_roots,
+            excluded_paths=head_excluded_paths,
+        )
         head_evaluation = evaluate(config, head_files, head_resolution)
     except ConfigError as exc:
         raise CheckError(str(exc)) from exc
@@ -424,6 +488,7 @@ def _run_base_diff_check(
     combined_warnings = tuple(sorted({*base_warnings, *head_warnings}))
     return CheckResult(
         files_checked=len(head_files),
+        files_excluded=len(head_excluded_paths),
         evaluation=filtered_eval,
         warnings=combined_warnings,
         preexisting_hidden=hidden_count,

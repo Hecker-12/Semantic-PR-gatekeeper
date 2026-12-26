@@ -583,7 +583,21 @@ def _collect_builtin_findings(
             )
 
     for item in resolution.unresolved:
-        if item.reason == "possible_missing_source_root":
+        if item.reason == "excluded_import":
+            target_desc = item.target_path or item.requested
+            findings.append(
+                Finding(
+                    rule_id="excluded-import",
+                    severity="blocking",
+                    message=(
+                        f"Import '{item.requested}' targets excluded file '{target_desc}'"
+                    ),
+                    path=item.source,
+                    line=item.line,
+                    related=(item.target_path,) if item.target_path else (),
+                )
+            )
+        elif item.reason == "possible_missing_source_root":
             suggested = item.suggested_source_root or ""
             findings.append(
                 Finding(

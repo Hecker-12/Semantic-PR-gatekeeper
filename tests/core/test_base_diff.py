@@ -483,3 +483,144 @@ def test_base_diff_blast_radius_with_deleted_file_and_updated_importers(
     cli_without_base = runner.invoke(cli_main.app, ["check", "--path", str(repo)])
     assert cli_without_base.exit_code == 0
     assert "Blast radius" not in cli_without_base.output
+
+
+def test_base_diff_excludes_files_without_reading_or_parsing(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import gatekeeper.core.check as check_mod
+
+    arch = STANDARD_ARCH + 'exclude: ["legacy/**"]\n'
+    repo = _init_repo(
+        tmp_path,
+        {
+            "architecture.yaml": arch,
+            "routes/ok.py": "x = 1\n",
+            "services/svc.py": "y = 2\n",
+            "repositories/db.py": "z = 3\n",
+            "legacy/bad.py": "def broken(:\n",
+        },
+    )
+    _git(repo, "checkout", "-b", "feature")
+    _commit_files(repo, {"routes/ok.py": "x = 2\n"}, "update ok")
+
+    bad_sha = _git(repo, "rev-parse", "HEAD:legacy/bad.py")
+    read_sha_calls: list[str] = []
+    parsed_paths: list[str] = []
+    orig_read_blobs = check_mod.read_blobs
+    orig_parse_source = check_mod.parse_source
+
+    def spy_read_blobs(root: Path, shas):  # type: ignore[no-untyped-def]
+        sha_list = list(shas)
+        read_sha_calls.extend(sha_list)
+        return orig_read_blobs(root, sha_list)
+
+    def spy_parse_source(source: bytes, path):  # type: ignore[no-untyped-def]
+        parsed_paths.append(path.as_posix())
+        return orig_parse_source(source, path)
+
+    monkeypatch.setattr(check_mod, "read_blobs", spy_read_blobs)
+    monkeypatch.setattr(check_mod, "parse_source", spy_parse_source)
+
+    res = run_check(repo, base="main")
+    assert res.evaluation.passed is True
+    assert res.files_checked == 3
+    assert res.files_excluded == 1
+    assert bad_sha not in read_sha_calls
+    assert "legacy/bad.py" not in parsed_paths
+
+
+def test_base_diff_pr_adding_exclude_to_hide_violation_fails(tmp_path: Path) -> None:
+    base_arch = STANDARD_ARCH + 'exclude: ["legacy/**"]\n'
+    repo = _init_repo(
+        tmp_path,
+        {
+            "architecture.yaml": base_arch,
+            "routes/ok.py": "x = 1\n",
+            "repositories/db.py": "def save(): pass\n",
+            "legacy/old.py": "def broken(:\n",
+        },
+    )
+    _git(repo, "checkout", "-b", "feature")
+
+    # PR tries to add repositories/** and routes/bad.py to exclude to hide a blocking violation.
+    pr_arch = STANDARD_ARCH + 'exclude: ["legacy/**", "repositories/**", "routes/bad.py"]\n'
+    _commit_files(
+        repo,
+        {
+            "architecture.yaml": pr_arch,
+            "routes/bad.py": "from repositories import db\n",
+        },
+        "try hiding violation via exclude",
+    )
+
+    res = run_check(repo, base="main")
+    assert res.evaluation.passed is False
+    # Only merge-base exclude (legacy/old.py) applies.
+    assert res.files_excluded == 1
+    assert [(f.rule_id, f.severity, f.path) for f in res.evaluation.findings] == [
+        ("architecture-config-changed", "warning", "architecture.yaml"),
+        ("no-api-to-db", "blocking", "routes/bad.py"),
+    ]
+
+
+def test_base_diff_new_import_of_excluded_file_blocks(tmp_path: Path) -> None:
+    arch = STANDARD_ARCH + 'exclude: ["legacy/**"]\n'
+    repo = _init_repo(
+        tmp_path,
+        {
+            "architecture.yaml": arch,
+            "routes/existing.py": "import legacy.secret\n",
+            "routes/clean.py": "x = 1\n",
+            "repositories/db.py": "def save(): pass\n",
+            "legacy/secret.py": "SECRET = 1\n",
+        },
+    )
+    _git(repo, "checkout", "-b", "feature")
+    _commit_files(
+        repo,
+        {"routes/clean.py": "from legacy import secret\n"},
+        "import excluded file in PR",
+    )
+
+    res = run_check(repo, base="main")
+    assert res.evaluation.passed is False
+    assert res.files_excluded == 1
+    assert res.preexisting_hidden == 1
+    assert [(f.rule_id, f.severity, f.path, f.line, f.related) for f in res.evaluation.findings] == [
+        ("excluded-import", "blocking", "routes/clean.py", 1, ("legacy/secret.py",)),
+    ]
+
+
+def test_base_diff_layer_exclude_overlap_raises_check_error(tmp_path: Path) -> None:
+    arch = STANDARD_ARCH + 'exclude: ["routes/legacy/**"]\n'
+    repo_head_overlap = _init_repo(
+        tmp_path / "head_overlap",
+        {
+            "architecture.yaml": arch,
+            "routes/ok.py": "x = 1\n",
+            "repositories/db.py": "y = 2\n",
+        },
+    )
+    _git(repo_head_overlap, "checkout", "-b", "feature")
+    _commit_files(
+        repo_head_overlap,
+        {"routes/legacy/conflict.py": "z = 3\n"},
+        "add overlapping file",
+    )
+    with pytest.raises(CheckError, match="exclude"):
+        run_check(repo_head_overlap, base="main")
+
+    repo_base_overlap = _init_repo(
+        tmp_path / "base_overlap",
+        {
+            "architecture.yaml": arch,
+            "routes/legacy/conflict.py": "z = 3\n",
+            "repositories/db.py": "y = 2\n",
+        },
+    )
+    _git(repo_base_overlap, "checkout", "-b", "feature")
+    _commit_files(repo_base_overlap, {"routes/ok.py": "x = 1\n"}, "unrelated change")
+    with pytest.raises(CheckError, match="exclude"):
+        run_check(repo_base_overlap, base="main")

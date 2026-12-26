@@ -2,10 +2,11 @@
 
 ## 1. Environment & Verification Snapshot
 - **Last updated**: 2026-12-26
-- **Latest `python -m pytest` run**: **160 passed, 4 skipped** (`164 items` collected, `27.73s`)
+- **Latest `python -m pytest` run**: pending merged run (pre-merge: `feat/duplicate-helper-ast` **160 passed, 4 skipped**; `origin/main` **168 passed, 5 skipped**)
   - Skipped on Windows (symlink creation not permitted without elevated/Developer Mode privileges):
     - `tests/core/test_check.py:164` (`test_discovery_skips_directory_symlink_with_warning`)
     - `tests/core/test_check.py:187` (`test_discovery_collects_py_file_symlink_and_rejects_outside_root`)
+    - `tests/core/test_check.py:492` (`test_excluded_symlink_py_file_is_not_parsed`)
     - `tests/parsers/test_python_parser.py:656` (`test_parse_file_rejects_symlink_escape`)
     - `tests/parsers/test_python_parser.py:874` (`test_parse_file_preserves_in_repo_symlink_path`)
 - **OS**: Windows (`win32`)
@@ -26,8 +27,9 @@
 | Wrong `source_roots` check & Python version diagnostic | Done | `f2e0d62` | Blocking `possible-missing-source-root` finding + `(checked with Python X.Y)` on `syntax-error` |
 | `gatekeeper check --base <ref>` | Verified | `2c62f5f` | CI run #5 (`2c62f5f`) passed; `core/git_repo.py`, `diff_evaluations`, `run_check(..., base=...)`, `--base` CLI option, `tests/core/test_base_diff.py` |
 | File-level blast radius (`--base`) | Verified | `7d7f692` | CI run #6 (`7d7f692`) passed; advisory direct & transitive counts via `networkx` (`core/graph/blast_radius.py`), sorted `(-transitive_dependents, path)` |
-| Self-hosting PR check (`gatekeeper.yml`, `--format markdown`) | Verified | `9d1d63e` | Root `architecture.yaml` (`src` roots), `--format text\|markdown` (top 10 blast radius), `.github/workflows/gatekeeper.yml` installing from base SHA |
-| 2A: Deterministic `duplicate_helper` (AST fingerprinting) | Done | — (uncommitted, `feat/duplicate-helper-ast`) | `parsers/fingerprint.py`, `FunctionFingerprint` on `ParsedFile`, `core/rules/engine.py` evaluation + fingerprint-aware `--base` diffing, `tests/core/rules/test_duplicate_helper.py`; `similarity_threshold` kept valid but unused here |
+| Self-hosting PR check (`gatekeeper.yml`, `--format markdown`) | Merged | `1cb8017` | PR #1 (`9d1d63e`, merged in `1cb8017`); root `architecture.yaml` (`src` roots), `--format text\|markdown` (top 10 blast radius), `.github/workflows/gatekeeper.yml` installing from base SHA |
+| Folder exclusion (`exclude` globs) | Merged | `ae52fa3` | PR #3 (`f4037cc` + `4e7be11`, merged in `ae52fa3`); optional `exclude` globs, blocking `excluded-import`, overlap exit 2, merge-base-only `exclude` under `--base`, `Files excluded: N`, `exclude: ["fixtures/**"]` in root `architecture.yaml`, repo-root-relative module indexing |
+| 2A: Deterministic `duplicate_helper` (AST fingerprinting) | Done | `7a83c7b` | `parsers/fingerprint.py`, `FunctionFingerprint` on `ParsedFile`, `core/rules/engine.py` evaluation + nested copy suppression + fingerprint-aware `--base` diffing, `tests/core/rules/test_duplicate_helper.py`; `similarity_threshold` kept valid but unused here |
 | Later Phase 1 (SQLite cache) | Not started | — | Pending |
 | Phase 2 (semantic LLM verification / GitHub PR integration) | Not started | — | Pending |
 | Phase 3 (React + Cytoscape.js visualizer & benchmark) | Not started | — | Pending |
@@ -42,14 +44,16 @@
 - Unlayered folders containing `pyvenv.cfg` are skipped during discovery with a warning (scanned only when at least one `.py` file beneath them matches a configured layer).
 - Relative imports resolve only inside the importer's own source root (never `ambiguous_module`).
 - Absolute imports prefer the importer's own root, then configured root order, and report `"ambiguous_module"` when multiple roots contain the module.
-- `duplicate_helper` (Phase 2A) compares SHA-256 hashes of normalized Tree-sitter ASTs (`parsers/fingerprint.py`), ignoring formatting, comments, docstrings, function name, and consistently renamed parameters/locals, while normalizing unshadowed direct self-recursive calls to `<FUNC>`. Literals (via safe `ast.literal_eval`), operators, globals, nonlocals, imports, attributes, keyword argument names, called names, decorators, annotations, and `async` vs sync remain significant. Functions with `statement_count < 3`, `body_node_count < 12`, dunder names (`__x__`), or syntax errors are skipped; findings are always `warning`. `similarity_threshold` remains valid for the later embedding stage and is unused here.
+- Excluded `.py` files are never read or parsed (in both filesystem and `--base` modes). Under configured `source_roots` and repo-root-relative module names, they are indexed by path only so absolute imports matching them (when no source-root module resolves) emit blocking `excluded-import` findings (no `ImportEdge`, excluded from layer/cycle checks and blast radius). Within the same source root, Python precedence still holds (a package `__init__.py` beats a same-named `.py` module even when excluded).
+- **Limitation**: Dynamic imports and `sys.path` manipulations can still reach excluded files at runtime.
+- **Limitation**: Excluded files outside configured `source_roots` are omitted from `possible-missing-source-root` trailing-path suggestions (so excluded folders like `fixtures/**` are not suggested as source roots).
+- `duplicate_helper` (Phase 2A) compares SHA-256 hashes of normalized Tree-sitter ASTs (`parsers/fingerprint.py`), ignoring formatting, comments, docstrings, function name, and consistently renamed parameters/locals, while normalizing unshadowed direct self-recursive calls to `<FUNC>`. Literals (via safe `ast.literal_eval`), operators, globals, nonlocals, imports, attributes, keyword argument names, called names, decorators, annotations, and `async` vs sync remain significant. Functions with `statement_count < 3`, `body_node_count < 12`, dunder names (`__x__`), or syntax errors are skipped; findings are always `warning`. `similarity_threshold` remains valid for the later embedding stage and is unused here. When a whole outer function is reported as a copy, functions nested inside it are not reported again.
 - **Limitation (`duplicate_helper`)**: Identically named globals or imports from different modules compare as equal, so such matches can be false positives.
-- **Limitation (`duplicate_helper`)**: When both an enclosing function and its nested inner function are duplicated, both are reported as separate hits (observed in `networkx/algorithms/simple_paths.py`).
-- **Limitation (`duplicate_helper` under `--base`)**: After matching `(path, qualname)`, then `path`, then `qualname`, remaining unmatched base and head copies with the same fingerprint are paired 1-to-1 in sorted order; a simultaneous move+rename and a newly added distinct copy with the same fingerprint cannot be distinguished without git rename history.
-- **Real-repo verification (`duplicate_helper`, external temp configs, thresholds 3 stmts / 12 body nodes)**:
+- **Limitation (`duplicate_helper` under `--base`)**: After matching `(path, qualname)`, then `path`, then `qualname`, remaining unmatched base and head copies with the same fingerprint are paired 1-to-1 in sorted order; if one PR moves a copy and adds another, the warning may name the wrong one as new.
+- **Real-repo verification (`duplicate_helper`, external temp configs, thresholds 3 stmts / 12 body nodes, prior to nested-copy suppression)**:
   - `Semantic-PR-gatekeeper`: 36 files, `0.384s`, **0** `duplicate_helper` hits (8 other findings).
   - `fastapi/full-stack-fastapi-template`: 43 files, `0.210s`, **0** `duplicate_helper` hits (0 other findings).
-  - Installed `networkx`: 583 files, `8.633s`, **79** `duplicate_helper` hits (65 in tests, 14 non-test; 12 other findings). Of the first 20 hits inspected: 18 real duplicates (including 3 nested-function inner duplicates reported separately), 2 test boilerplate (`setup_class` and `test_null_graph`), 0 wrong matches.
+  - Installed `networkx`: 583 files, `8.633s`, **79** `duplicate_helper` hits (65 in tests, 14 non-test; 12 other findings). Of the first 20 hits inspected: 18 real duplicates (including 3 nested-function inner duplicates reported separately prior to suppression), 2 test boilerplate (`setup_class` and `test_null_graph`), 0 wrong matches.
 
 ## 4. Requirements for Later Steps
 - Fail on files with syntax errors (`has_syntax_errors=True` or disallowed source encoding; message reports `(checked with Python X.Y)`).
@@ -64,4 +68,4 @@
 ## 5. Open Items
 - ~~Symlink tests are skipped on Windows; run them in Linux CI.~~ Closed: symlink tests ran in the Ubuntu CI jobs (run #2, commit `f37f167`); they remain skipped on Windows where unprivileged symlink creation is disabled.
 - Pin the Python version used for analysis in CI.
-- `fixtures/` produces `possible-missing-source-root` findings when checking this repo without `--base`.
+- ~~`fixtures/` produces `possible-missing-source-root` findings when checking this repo without `--base`.~~ Closed by `exclude: ["fixtures/**"]` in root `architecture.yaml` (verified: `gatekeeper.cli.main check --path .` reported `PASSED: 27 files checked, 0 blocking, 0 warning.` and `Files excluded: 7`).

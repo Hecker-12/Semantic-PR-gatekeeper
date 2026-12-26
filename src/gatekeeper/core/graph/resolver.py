@@ -19,19 +19,23 @@ from gatekeeper.parsers import ImportStatement, ParsedFile, module_name_from_pat
 class _IndexedFile:
     """File paired with its most specific matching source root."""
 
-    parsed: ParsedFile
+    path: str
+    is_package: bool
     root_idx: int | None
     rel_parts: tuple[str, ...]
+    parsed: ParsedFile | None = None
+    is_excluded: bool = False
 
 
 @dataclass(frozen=True)
 class _ModuleIndex:
     """Resolved module tables per root, namespace prefixes, and missing-root candidates."""
 
-    per_root_targets: dict[str, dict[int, ParsedFile]]
+    per_root_targets: dict[str, dict[int, _IndexedFile]]
     global_namespaces: set[str]
     per_root_namespaces: dict[int, set[str]]
     missing_root_candidates: dict[str, str]
+    repo_root_excluded_targets: dict[str, _IndexedFile]
 
     def resolve_target(
         self,
@@ -39,7 +43,7 @@ class _ModuleIndex:
         source_root_idx: int | None,
         *,
         is_relative: bool,
-    ) -> tuple[ParsedFile | None, bool]:
+    ) -> tuple[_IndexedFile | None, bool]:
         """Return `(target_file, is_ambiguous)` respecting relative/absolute root rules."""
         roots_map = self.per_root_targets.get(module_name)
         if not roots_map:
@@ -88,25 +92,58 @@ class _ModuleIndex:
             return None
         return self.missing_root_candidates.get(candidate)
 
+    def find_repo_root_excluded(self, module_name: str) -> _IndexedFile | None:
+        """Return an excluded file matching a repo-root-relative module name."""
+        if not module_name:
+            return None
+        return self.repo_root_excluded_targets.get(module_name)
+
 
 def resolve_imports(
     files: Iterable[ParsedFile],
     source_roots: Sequence[str] = (".",),
+    excluded_paths: Sequence[str] = (),
 ) -> ResolutionResult:
     """Resolve static imports across parsed files without touching the filesystem.
+
+    Excluded file paths are indexed by path only (never parsed) so imports from
+    checked files targeting excluded files are reported as ``excluded_import``.
 
     Limitation: dotted ``import a.b.c`` creates an edge to ``a.b.c`` only and
     does not create edges to ancestor ``__init__.py`` files.
     """
     parsed_files = tuple(files)
     normalized_roots = _normalize_source_roots(source_roots)
-    indexed_files = [_assign_source_root(pf, normalized_roots) for pf in parsed_files]
+    checked_indexed = [
+        _assign_source_root(
+            pf.path,
+            pf.is_package,
+            normalized_roots,
+            parsed=pf,
+            is_excluded=False,
+        )
+        for pf in parsed_files
+    ]
+    checked_path_set = {pf.path for pf in parsed_files}
+    excluded_indexed = [
+        _assign_source_root(
+            ex_path,
+            PurePosixPath(ex_path).name == "__init__.py",
+            normalized_roots,
+            parsed=None,
+            is_excluded=True,
+        )
+        for ex_path in excluded_paths
+        if ex_path not in checked_path_set
+    ]
+    indexed_files = [*checked_indexed, *excluded_indexed]
     index = _build_module_index(indexed_files, normalized_roots)
 
     edges: set[ImportEdge] = set()
     unresolved: set[UnresolvedImport] = set()
 
-    for item in indexed_files:
+    for item in checked_indexed:
+        assert item.parsed is not None
         for stmt in item.parsed.imports:
             _resolve_statement(item, stmt, index, edges, unresolved)
 
@@ -132,6 +169,7 @@ def resolve_imports(
                 u.requested,
                 u.reason,
                 u.suggested_source_root or "",
+                u.target_path or "",
             ),
         )
     )
@@ -154,11 +192,15 @@ def _normalize_source_roots(source_roots: Sequence[str]) -> tuple[tuple[str, ...
 
 
 def _assign_source_root(
-    pf: ParsedFile,
+    path: str,
+    is_package: bool,
     roots: Sequence[tuple[str, ...]],
+    *,
+    parsed: ParsedFile | None = None,
+    is_excluded: bool = False,
 ) -> _IndexedFile:
-    """Assign a ParsedFile to its longest matching source root (tie-break by root order)."""
-    file_parts = PurePosixPath(pf.path).parts
+    """Assign a file path to its longest matching source root (tie-break by root order)."""
+    file_parts = PurePosixPath(path).parts
     best_root_idx: int | None = None
     best_len = -1
     best_rel_parts: tuple[str, ...] = file_parts
@@ -174,7 +216,14 @@ def _assign_source_root(
             best_root_idx = root_idx
             best_rel_parts = file_parts[root_len:]
 
-    return _IndexedFile(parsed=pf, root_idx=best_root_idx, rel_parts=best_rel_parts)
+    return _IndexedFile(
+        path=path,
+        is_package=is_package,
+        root_idx=best_root_idx,
+        rel_parts=best_rel_parts,
+        parsed=parsed,
+        is_excluded=is_excluded,
+    )
 
 
 def _build_module_index(
@@ -182,10 +231,18 @@ def _build_module_index(
     normalized_roots: Sequence[tuple[str, ...]],
 ) -> _ModuleIndex:
     """Index modules per root (package beats regular module within each root)."""
-    per_root_targets: dict[str, dict[int, ParsedFile]] = {}
+    per_root_targets: dict[str, dict[int, _IndexedFile]] = {}
     mods_by_root: dict[int, set[str]] = {}
+    repo_root_excluded_targets: dict[str, _IndexedFile] = {}
 
     for item in indexed_files:
+        if item.is_excluded:
+            repo_mod_name = module_name_from_path(PurePosixPath(item.path))
+            if repo_mod_name is not None:
+                existing_repo = repo_root_excluded_targets.get(repo_mod_name)
+                if existing_repo is None or (item.is_package and not existing_repo.is_package):
+                    repo_root_excluded_targets[repo_mod_name] = item
+
         if item.root_idx is None:
             continue
         rel_path = PurePosixPath(*item.rel_parts)
@@ -196,8 +253,8 @@ def _build_module_index(
         mods_by_root.setdefault(item.root_idx, set()).add(mod_name)
         roots_map = per_root_targets.setdefault(mod_name, {})
         existing = roots_map.get(item.root_idx)
-        if existing is None or (item.parsed.is_package and not existing.is_package):
-            roots_map[item.root_idx] = item.parsed
+        if existing is None or (item.is_package and not existing.is_package):
+            roots_map[item.root_idx] = item
 
     global_namespaces: set[str] = set()
     per_root_namespaces: dict[int, set[str]] = {}
@@ -219,6 +276,7 @@ def _build_module_index(
         global_namespaces=global_namespaces,
         per_root_namespaces=per_root_namespaces,
         missing_root_candidates=missing_root_candidates,
+        repo_root_excluded_targets=repo_root_excluded_targets,
     )
 
 
@@ -231,7 +289,9 @@ def _build_trailing_root_candidates(
     candidates_by_mod: dict[str, set[str]] = {}
 
     for item in indexed_files:
-        file_parts = PurePosixPath(item.parsed.path).parts
+        if item.is_excluded:
+            continue
+        file_parts = PurePosixPath(item.path).parts
         if not file_parts:
             continue
         if file_parts[-1] == "__init__.py":
@@ -288,7 +348,7 @@ def _resolve_statement(
         if source_item.root_idx is None:
             unresolved.add(
                 UnresolvedImport(
-                    source=source_item.parsed.path,
+                    source=source_item.path,
                     line=stmt.start_line,
                     requested="." * stmt.level + stmt.module,
                     reason="outside_source_roots",
@@ -300,7 +360,7 @@ def _resolve_statement(
         if stmt.level > len(pkg_parts):
             unresolved.add(
                 UnresolvedImport(
-                    source=source_item.parsed.path,
+                    source=source_item.path,
                     line=stmt.start_line,
                     requested="." * stmt.level + stmt.module,
                     reason="relative_above_root",
@@ -338,8 +398,8 @@ def _resolve_statement(
         )
         if sub_target is not None:
             _record_resolved_target(
-                source_path=source_item.parsed.path,
-                target_file=sub_target,
+                source_path=source_item.path,
+                target_item=sub_target,
                 stmt=stmt,
                 module_name=submod,
                 is_ambiguous=sub_ambig,
@@ -359,8 +419,8 @@ def _resolve_statement(
         )
         if base_target is not None:
             _record_resolved_target(
-                source_path=source_item.parsed.path,
-                target_file=base_target,
+                source_path=source_item.path,
+                target_item=base_target,
                 stmt=stmt,
                 module_name=base_module,
                 is_ambiguous=base_ambig,
@@ -370,6 +430,25 @@ def _resolve_statement(
             continue
 
         if not is_relative:
+            excluded_match: tuple[str, _IndexedFile] | None = None
+            for candidate in (submod, base_module):
+                excluded_target = index.find_repo_root_excluded(candidate)
+                if excluded_target is not None:
+                    excluded_match = (candidate, excluded_target)
+                    break
+            if excluded_match is not None:
+                matched_mod, excluded_target = excluded_match
+                _record_resolved_target(
+                    source_path=source_item.path,
+                    target_item=excluded_target,
+                    stmt=stmt,
+                    module_name=matched_mod,
+                    is_ambiguous=False,
+                    edges=edges,
+                    unresolved=unresolved,
+                )
+                continue
+
             matched_req: str | None = None
             suggested_root: str | None = None
             for candidate in (submod, base_module):
@@ -380,7 +459,7 @@ def _resolve_statement(
             if matched_req is not None and suggested_root is not None:
                 unresolved.add(
                     UnresolvedImport(
-                        source=source_item.parsed.path,
+                        source=source_item.path,
                         line=stmt.start_line,
                         requested=matched_req,
                         reason="possible_missing_source_root",
@@ -392,7 +471,7 @@ def _resolve_statement(
         if index.is_namespace(base_module, source_item.root_idx, is_relative=is_relative):
             unresolved.add(
                 UnresolvedImport(
-                    source=source_item.parsed.path,
+                    source=source_item.path,
                     line=stmt.start_line,
                     requested=submod,
                     reason="missing_module",
@@ -403,7 +482,7 @@ def _resolve_statement(
         if is_relative or index.is_known_top_level(base_module):
             unresolved.add(
                 UnresolvedImport(
-                    source=source_item.parsed.path,
+                    source=source_item.path,
                     line=stmt.start_line,
                     requested=base_module,
                     reason="missing_module",
@@ -428,8 +507,8 @@ def _resolve_concrete_or_ns_target(
     )
     if target_file is not None:
         _record_resolved_target(
-            source_path=source_item.parsed.path,
-            target_file=target_file,
+            source_path=source_item.path,
+            target_item=target_file,
             stmt=stmt,
             module_name=target_module,
             is_ambiguous=is_ambiguous,
@@ -443,11 +522,24 @@ def _resolve_concrete_or_ns_target(
         return
 
     if not is_relative:
+        excluded_target = index.find_repo_root_excluded(target_module)
+        if excluded_target is not None:
+            _record_resolved_target(
+                source_path=source_item.path,
+                target_item=excluded_target,
+                stmt=stmt,
+                module_name=target_module,
+                is_ambiguous=False,
+                edges=edges,
+                unresolved=unresolved,
+            )
+            return
+
         suggested_root = index.find_missing_source_root(target_module)
         if suggested_root is not None:
             unresolved.add(
                 UnresolvedImport(
-                    source=source_item.parsed.path,
+                    source=source_item.path,
                     line=stmt.start_line,
                     requested=target_module,
                     reason="possible_missing_source_root",
@@ -459,7 +551,7 @@ def _resolve_concrete_or_ns_target(
     if is_relative or index.is_known_top_level(target_module):
         unresolved.add(
             UnresolvedImport(
-                source=source_item.parsed.path,
+                source=source_item.path,
                 line=stmt.start_line,
                 requested=target_module,
                 reason="missing_module",
@@ -469,21 +561,33 @@ def _resolve_concrete_or_ns_target(
 
 def _record_resolved_target(
     source_path: str,
-    target_file: ParsedFile,
+    target_item: _IndexedFile,
     stmt: ImportStatement,
     module_name: str,
     is_ambiguous: bool,
     edges: set[ImportEdge],
     unresolved: set[UnresolvedImport],
 ) -> None:
-    """Emit an ImportEdge (dropping self-edges) and flag cross-root ambiguity."""
-    if target_file.path == source_path:
+    """Emit an ImportEdge (dropping self-edges), block excluded targets, and flag ambiguity."""
+    if target_item.path == source_path:
+        return
+
+    if target_item.is_excluded:
+        unresolved.add(
+            UnresolvedImport(
+                source=source_path,
+                line=stmt.start_line,
+                requested=module_name,
+                reason="excluded_import",
+                target_path=target_item.path,
+            )
+        )
         return
 
     edges.add(
         ImportEdge(
             source=source_path,
-            target=target_file.path,
+            target=target_item.path,
             line=stmt.start_line,
             end_line=stmt.end_line,
             type_checking_only=stmt.type_checking_only,
