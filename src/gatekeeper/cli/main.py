@@ -69,6 +69,11 @@ def _render_markdown(result: CheckResult, console: Console) -> None:
         highlight=False,
     )
     console.print(
+        f"- Files excluded: {result.files_excluded}",
+        soft_wrap=True,
+        highlight=False,
+    )
+    console.print(
         f"- Blocking findings: {blocking_count}",
         soft_wrap=True,
         highlight=False,
@@ -192,6 +197,11 @@ def _render_result(result: CheckResult, console: Console) -> None:
         summary = f"{summary} ({result.preexisting_hidden} pre-existing findings hidden)"
     console.print(
         summary,
+        soft_wrap=True,
+        highlight=False,
+    )
+    console.print(
+        f"Files excluded: {result.files_excluded}",
         soft_wrap=True,
         highlight=False,
     )

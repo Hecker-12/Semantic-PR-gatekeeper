@@ -1,6 +1,7 @@
 version: "1.0"
 language: "python"
 source_roots: ["src"]
+exclude: ["fixtures/**"]
 
 layers:
   cli:
