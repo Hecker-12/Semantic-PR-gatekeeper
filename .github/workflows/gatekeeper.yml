@@ -1,0 +1,45 @@
+name: Gatekeeper Architecture Check
+
+# Security note: PRs run on `pull_request` using the workflow definition from
+# the PR commit, so a PR can edit this file. Protect `.github/workflows/` with
+# branch protection rules and required human review.
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  gatekeeper:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository with full history
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Set up Python 3.14
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+
+      - name: Install Gatekeeper from base commit
+        shell: bash
+        run: |
+          set -euo pipefail
+          BASE_SHA="${{ github.event.pull_request.base.sha }}"
+          BASE_DIR="${{ runner.temp }}/gatekeeper-base"
+          rm -rf "$BASE_DIR"
+          mkdir -p "$BASE_DIR"
+          git archive "$BASE_SHA" | tar -x -C "$BASE_DIR"
+          # -I stops the PR checkout shadowing pip.
+          python -I -m pip install "$BASE_DIR"
+
+      - name: Run Gatekeeper against base commit
+        shell: bash
+        run: |
+          set +e
+          gatekeeper check --path . --base "${{ github.event.pull_request.base.sha }}" --format markdown 2>&1 | tee -a "$GITHUB_STEP_SUMMARY"
+          status=${PIPESTATUS[0]}
+          exit "$status"

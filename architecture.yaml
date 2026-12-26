@@ -1,0 +1,47 @@
+version: "1.0"
+language: "python"
+source_roots: ["src"]
+
+layers:
+  cli:
+    paths: ["src/gatekeeper/cli/**"]
+  core:
+    paths: ["src/gatekeeper/core/**"]
+  parsers:
+    paths: ["src/gatekeeper/parsers/**"]
+  storage:
+    paths: ["src/gatekeeper/storage/**"]
+
+rules:
+  - id: "cli-no-direct-parsers-or-storage"
+    check: "forbidden_import"
+    description: "CLI layer must go through core/ rather than importing parsers/ or storage/ directly."
+    from_layer: "cli"
+    forbid_import: ["parsers", "storage"]
+    severity: "blocking"
+
+  - id: "core-no-cli"
+    check: "forbidden_import"
+    description: "Core layer must not import CLI modules."
+    from_layer: "core"
+    forbid_import: ["cli"]
+    severity: "blocking"
+
+  - id: "parsers-no-upward-imports"
+    check: "forbidden_import"
+    description: "Parsers layer must not import core/ or cli/ modules."
+    from_layer: "parsers"
+    forbid_import: ["cli", "core"]
+    severity: "blocking"
+
+  - id: "storage-no-upward-imports"
+    check: "forbidden_import"
+    description: "Storage layer must not import core/ or cli/ modules."
+    from_layer: "storage"
+    forbid_import: ["cli", "core"]
+    severity: "blocking"
+
+  - id: "no-circular-imports"
+    check: "circular_dependency"
+    description: "Prevent circular imports across gatekeeper modules."
+    severity: "blocking"

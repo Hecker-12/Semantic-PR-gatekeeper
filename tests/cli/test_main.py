@@ -11,7 +11,9 @@ import typer
 from typer.testing import CliRunner
 
 import gatekeeper.cli.main as cli_main
-from gatekeeper.core.check import CheckError, CheckResult
+from gatekeeper.core.check import CheckResult
+from gatekeeper.core.graph import FileBlastRadius
+from gatekeeper.core.rules import EvaluationResult, Finding
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 FIXTURE_ROOT = REPO_ROOT / "fixtures" / "sample_repo"
@@ -202,3 +204,103 @@ def test_cli_two_line_format_and_long_path_at_width_80(tmp_path: Path) -> None:
     header_idx = lines.index(expected_header)
     assert lines[header_idx + 1].startswith("    Forbidden direct import")
     assert "FAILED: 2 files checked, 1 blocking, 0 warning." in lines
+
+
+def test_cli_format_markdown_escapes_and_limits_blast_radius(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    blast_items = tuple(
+        FileBlastRadius(
+            path=f"src/mod_{i:02d}_[x].py",
+            change="modified",
+            direct_dependents=i,
+            transitive_dependents=20 - i,
+        )
+        for i in range(12)
+    )
+    fake_result = CheckResult(
+        files_checked=15,
+        evaluation=EvaluationResult(
+            findings=(
+                Finding(
+                    rule_id="no-api-to-db",
+                    severity="blocking",
+                    message="Bad import `routes/[x]*|test.py` -> repositories/db.py",
+                    path="routes/[x]_a*b|c.py",
+                    line=4,
+                    related=("repositories/db.py",),
+                ),
+            ),
+            passed=False,
+        ),
+        warnings=("Skipped *dir* [weird]",),
+        preexisting_hidden=3,
+        blast_radius=blast_items,
+    )
+
+    monkeypatch.setattr(cli_main, "run_check", lambda *args, **kwargs: fake_result)
+
+    md_res = runner.invoke(
+        cli_main.app,
+        ["check", "--path", str(tmp_path), "--format", "markdown"],
+    )
+    assert md_res.exit_code == 1
+    assert "## Gatekeeper Check: FAILED" in md_res.output
+    assert "- Pre-existing findings hidden: 3" in md_res.output
+    assert r"- Skipped \*dir\* \[weird\]" in md_res.output
+    assert r"routes/\[x\]\_a\*b\|c.py:4" in md_res.output
+    assert r"Bad import \`routes/\[x\]\*\|test.py\`" in md_res.output
+    assert r"src/mod\_00\_\[x\].py" in md_res.output
+    assert r"src/mod\_09\_\[x\].py" in md_res.output
+    assert "mod\\_10" not in md_res.output
+    assert "Showing top 10 of 12 changed Python files." in md_res.output
+
+    bad_fmt = runner.invoke(
+        cli_main.app,
+        ["check", "--path", str(tmp_path), "--format", "invalid"],
+    )
+    assert bad_fmt.exit_code == 2
+
+
+def test_cli_disables_emoji_shortcodes_in_output(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    fake_result = CheckResult(
+        files_checked=1,
+        evaluation=EvaluationResult(
+            findings=(
+                Finding(
+                    rule_id="no-api-to-db",
+                    severity="blocking",
+                    message="Bad import in a:smile:b.py",
+                    path="a:smile:b.py",
+                    line=1,
+                    related=(),
+                ),
+            ),
+            passed=False,
+        ),
+        warnings=(),
+        preexisting_hidden=None,
+        blast_radius=None,
+    )
+
+    monkeypatch.setattr(cli_main, "run_check", lambda *args, **kwargs: fake_result)
+
+    text_res = runner.invoke(
+        cli_main.app,
+        ["check", "--path", str(tmp_path)],
+    )
+    assert text_res.exit_code == 1
+    assert "a:smile:b.py:1" in text_res.output
+    assert "Bad import in a:smile:b.py" in text_res.output
+
+    md_res = runner.invoke(
+        cli_main.app,
+        ["check", "--path", str(tmp_path), "--format", "markdown"],
+    )
+    assert md_res.exit_code == 1
+    assert "a:smile:b.py:1" in md_res.output
+    assert "Bad import in a:smile:b.py" in md_res.output

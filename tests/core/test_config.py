@@ -90,6 +90,27 @@ def test_sample_repo_fixture_config_validates() -> None:
     assert layer_of("utils/pricing.py", cfg) == "utils"
 
 
+def test_repo_root_architecture_config_validates_against_src() -> None:
+    from gatekeeper.core.graph import resolve_imports
+    from gatekeeper.core.rules import evaluate
+    from gatekeeper.parsers import parse_file
+
+    config_text = (REPO_ROOT / "architecture.yaml").read_text(encoding="utf-8")
+    cfg = parse_config(config_text)
+    src_py = sorted((REPO_ROOT / "src").rglob("*.py"))
+    src_rel_paths = [p.relative_to(REPO_ROOT).as_posix() for p in src_py]
+
+    validate_source_roots(cfg, src_rel_paths)
+    validate_layers(cfg, src_rel_paths)
+
+    parsed_files = [parse_file(p, REPO_ROOT) for p in src_py]
+    resolution = resolve_imports(parsed_files, cfg.source_roots)
+    evaluation = evaluate(cfg, parsed_files, resolution)
+
+    assert evaluation.passed is True
+    assert evaluation.findings == ()
+
+
 @pytest.mark.parametrize(
     "bad_yaml",
     [
