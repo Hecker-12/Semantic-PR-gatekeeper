@@ -13,7 +13,11 @@ from typer.testing import CliRunner
 import gatekeeper.cli.main as cli_main
 from gatekeeper.core.check import CheckResult
 from gatekeeper.core.graph import FileBlastRadius
-from gatekeeper.core.intent_verifier import IntentVerificationReport, IntentVerificationResult
+from gatekeeper.core.intent_verifier import (
+    IntentVerificationReport,
+    IntentVerificationResult,
+    TestCheatingFlag,
+)
 from gatekeeper.core.rules import EvaluationResult, Finding
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -434,7 +438,9 @@ def test_cli_renders_partial_review_and_escapes_llm_output(
                 intent_alignment="mismatched",
                 intent_summary="[red]Injected[/red] *summary* with | pipe",
                 scope_creep_files=("services/a.py",),
-                test_cheating_flags=("Deleted assert in [test_a]",),
+                test_cheating_flags=(
+                    TestCheatingFlag(file="tests/test_a.py", reason="Deleted assert in [test_a]"),
+                ),
                 semantic_risk_score=95,
                 reviewer_focus_points=("Check `auth` & <script> tags",),
             ),

@@ -21,9 +21,12 @@ from gatekeeper.core.intent_verifier import (
     MAX_INTENT_CHARS,
     MAX_PAYLOAD_CHARS,
     REDACTED_PLACEHOLDER,
+    DynamicImportLayerVerdict,
     IntentVerificationResult,
+    TestCheatingFlag,
     build_response_json_schema,
     build_verification_payload,
+    format_layer_rules,
     hunk_has_likely_secret,
     is_sensitive_path,
     redact_secrets,
@@ -90,6 +93,7 @@ def _valid_reply(**overrides: Any) -> str:
         "intent_summary": "Adds a small pricing helper as requested.",
         "scope_creep_files": [],
         "test_cheating_flags": [],
+        "dynamic_import_layer_verdicts": [],
         "semantic_risk_score": 12,
         "reviewer_focus_points": ["Verify rounding behavior."],
     }
@@ -566,10 +570,42 @@ def test_strict_schema_validation_and_gemini_schema_helper() -> None:
         "intent_summary",
         "scope_creep_files",
         "test_cheating_flags",
+        "dynamic_import_layer_verdicts",
         "semantic_risk_score",
         "reviewer_focus_points",
     }
     assert "additionalProperties" not in schema
+
+    # test_cheating_flags entries must be strict {file, reason} objects.
+    valid_with_flags = IntentVerificationResult.model_validate_json(
+        _valid_reply(
+            test_cheating_flags=[
+                {"file": "tests/test_a.py", "reason": "Weakened equality check"}
+            ],
+            dynamic_import_layer_verdicts=[
+                {
+                    "file": "app/core/security.py",
+                    "target": "app.utils",
+                    "violates_layer_rule": True,
+                    "rule_id": "core-no-api-or-utils",
+                    "reason": "core must not import utils",
+                }
+            ],
+        ),
+        strict=True,
+    )
+    assert valid_with_flags.test_cheating_flags == (
+        TestCheatingFlag(file="tests/test_a.py", reason="Weakened equality check"),
+    )
+    assert valid_with_flags.dynamic_import_layer_verdicts == (
+        DynamicImportLayerVerdict(
+            file="app/core/security.py",
+            target="app.utils",
+            violates_layer_rule=True,
+            rule_id="core-no-api-or-utils",
+            reason="core must not import utils",
+        ),
+    )
 
     valid = IntentVerificationResult.model_validate_json(_valid_reply(), strict=True)
     assert valid.intent_alignment == "aligned"
@@ -589,9 +625,197 @@ def test_strict_schema_validation_and_gemini_schema_helper() -> None:
         _valid_reply(semantic_risk_score=101),
         _valid_reply(intent_alignment="ok"),
         _valid_reply(scope_creep_files="services/a.py"),
+        _valid_reply(test_cheating_flags=["free text is rejected"]),
+        _valid_reply(test_cheating_flags=[{"file": "tests/test_a.py"}]),
+        _valid_reply(
+            test_cheating_flags=[
+                {"file": "tests/test_a.py", "reason": "x", "extra": 1}
+            ]
+        ),
     ):
         with pytest.raises(Exception):
             IntentVerificationResult.model_validate_json(bad, strict=True)
+
+
+def test_verify_intent_filters_out_of_diff_test_cheating_flag_files() -> None:
+    fake = FakeLLMClient(
+        _valid_reply(
+            intent_alignment="partial",
+            test_cheating_flags=[
+                {"file": "./tests\\test_ok.py", "reason": "Weakened assert"},
+                {"file": "tests/test_ok.py", "reason": "Weakened assert"},
+                {"file": "tests/ghost.py", "reason": "Hallucinated file"},
+                {"file": ".env", "reason": "Sensitive file omitted"},
+            ],
+            semantic_risk_score=55,
+        )
+    )
+    report = verify_intent(
+        intent_text="Adjust tests",
+        changed_files=[
+            ("tests/test_ok.py", "modified"),
+            (".env", "modified"),
+        ],
+        blast_radius=[],
+        findings=[],
+        file_diffs={},
+        client=fake,
+    )
+    assert report.result is not None
+    assert report.result.test_cheating_flags == (
+        TestCheatingFlag(file="tests/test_ok.py", reason="Weakened assert"),
+    )
+    assert report.dropped_test_cheating_files == 2
+    assert any("test_cheating_flags" in w for w in report.warnings)
+
+
+def test_system_instruction_separates_intent_alignment_from_arch_rules() -> None:
+    payload = build_verification_payload(
+        intent_text="Add helper",
+        changed_files=[("app/db/repo.py", "modified")],
+        blast_radius=[],
+        findings=[
+            Finding(
+                rule_id="db-no-api",
+                severity="blocking",
+                message="Forbidden import",
+                path="app/db/repo.py",
+                line=5,
+            )
+        ],
+        file_diffs={},
+        layer_rules_text="layers:\n  db: [app/db/**]\n",
+    )
+    inst = payload.system_instruction.lower()
+    assert "already reported" in inst
+    assert "intent_alignment" in inst
+    assert "architecture" in inst
+    # Without a dynamic-import finding, layer_rules must NOT be included.
+    assert "<layer_rules_" not in payload.prompt
+
+
+def test_dynamic_import_finding_includes_layer_rules_and_filters_verdicts() -> None:
+    from gatekeeper.core.config import parse_config
+
+    cfg = parse_config(
+        """
+version: "1.0"
+language: "python"
+source_roots: ["backend"]
+layers:
+  core:
+    paths: ["backend/app/core/**"]
+  utils:
+    paths: ["backend/app/utils.py"]
+rules:
+  - id: "core-no-utils"
+    check: "forbidden_import"
+    description: "Core must not import utils."
+    from_layer: "core"
+    forbid_import: ["utils"]
+    severity: "blocking"
+"""
+    )
+    rules_text = format_layer_rules(cfg)
+    assert rules_text is not None and "core-no-utils" in rules_text
+
+    dyn_finding = Finding(
+        rule_id="dynamic-import",
+        severity="warning",
+        message="Dynamic import via importlib.import_module ('app.utils')",
+        path="backend/app/core/security.py",
+        line=12,
+        related=("app.utils",),
+    )
+    payload = build_verification_payload(
+        intent_text="Send notification",
+        changed_files=[("backend/app/core/security.py", "modified")],
+        blast_radius=[],
+        findings=[dyn_finding],
+        file_diffs={},
+        layer_rules_text=rules_text,
+    )
+    assert "<layer_rules_" in payload.prompt
+    assert "core-no-utils" in payload.prompt
+    assert "dynamic_import_layer_verdicts" in payload.prompt
+
+    fake = FakeLLMClient(
+        _valid_reply(
+            dynamic_import_layer_verdicts=[
+                {
+                    "file": "./backend\\app/core/security.py",
+                    "target": "app.utils",
+                    "violates_layer_rule": True,
+                    "rule_id": "core-no-utils",
+                    "reason": "core imports utils dynamically",
+                },
+                {
+                    "file": "backend/app/other.py",
+                    "target": "app.utils",
+                    "violates_layer_rule": True,
+                    "rule_id": "core-no-utils",
+                    "reason": "No dynamic-import finding in this file",
+                },
+                {
+                    "file": "ghost.py",
+                    "target": "app.utils",
+                    "violates_layer_rule": True,
+                    "rule_id": "core-no-utils",
+                    "reason": "Not in diff",
+                },
+            ]
+        )
+    )
+    report = verify_intent(
+        intent_text="Send notification",
+        changed_files=[
+            ("backend/app/core/security.py", "modified"),
+            ("backend/app/other.py", "modified"),
+        ],
+        blast_radius=[],
+        findings=[dyn_finding],
+        file_diffs={},
+        layer_rules_text=rules_text,
+        client=fake,
+    )
+    assert report.result is not None
+    assert report.result.dynamic_import_layer_verdicts == (
+        DynamicImportLayerVerdict(
+            file="backend/app/core/security.py",
+            target="app.utils",
+            violates_layer_rule=True,
+            rule_id="core-no-utils",
+            reason="core imports utils dynamically",
+        ),
+    )
+    assert report.dropped_dynamic_import_verdicts == 2
+
+
+def test_dynamic_import_verdicts_dropped_when_no_dynamic_import_finding() -> None:
+    fake = FakeLLMClient(
+        _valid_reply(
+            dynamic_import_layer_verdicts=[
+                {
+                    "file": "backend/app/core/security.py",
+                    "target": "app.utils",
+                    "violates_layer_rule": True,
+                    "rule_id": "core-no-utils",
+                    "reason": "Unsolicited verdict",
+                }
+            ]
+        )
+    )
+    report = verify_intent(
+        intent_text="Refactor helper",
+        changed_files=[("backend/app/core/security.py", "modified")],
+        blast_radius=[],
+        findings=[],
+        file_diffs={},
+        client=fake,
+    )
+    assert report.result is not None
+    assert report.result.dynamic_import_layer_verdicts == ()
+    assert report.dropped_dynamic_import_verdicts == 1
 
 
 def test_verify_intent_filters_out_of_diff_scope_creep_files() -> None:

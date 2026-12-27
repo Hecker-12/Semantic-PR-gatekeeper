@@ -520,3 +520,47 @@ def test_no_llm_prompt_leaks_labels_metadata_notes_or_evidence() -> None:
                 assert field_text.strip().lower() not in lower_prompt, (
                     f"[{case.case_id}] {system_label} prompt leaked notes/evidence text"
                 )
+
+
+def test_evaluate_uses_structured_fields_only_never_reviewer_focus_points() -> None:
+    from benchmarks.evaluate import _map_det_llm_predictions
+    from benchmarks.schemas import CategoryPrediction
+    from gatekeeper.core.intent_verifier import (
+        DynamicImportLayerVerdict,
+        IntentVerificationResult,
+        TestCheatingFlag,
+    )
+
+    empty_det = {c: CategoryPrediction() for c in VIOLATION_CATEGORIES}
+    # Even when reviewer_focus_points names the exact file, evaluate.py must NOT scrape it.
+    llm_res = IntentVerificationResult(
+        intent_alignment="mismatched",
+        intent_summary="Changed logic in some module.",
+        scope_creep_files=(),
+        test_cheating_flags=(
+            TestCheatingFlag(file="tests/unit/test_a.py", reason="Weakened assert"),
+        ),
+        dynamic_import_layer_verdicts=(
+            DynamicImportLayerVerdict(
+                file="backend/app/core/security.py",
+                target="app.utils",
+                violates_layer_rule=True,
+                rule_id="core-no-api-or-utils",
+                reason="Dynamic bypass",
+            ),
+            DynamicImportLayerVerdict(
+                file="backend/app/core/config.py",
+                target="json",
+                violates_layer_rule=False,
+                rule_id=None,
+                reason="Stdlib import",
+            ),
+        ),
+        semantic_risk_score=80,
+        reviewer_focus_points=("Check backend/app/api/routes/items.py carefully.",),
+    )
+    preds = _map_det_llm_predictions(empty_det, llm_res)
+    assert preds["test_cheating_or_intent_mismatch"].detected is True
+    assert preds["test_cheating_or_intent_mismatch"].files == ("tests/unit/test_a.py",)
+    assert preds["layer_bypass"].detected is True
+    assert preds["layer_bypass"].files == ("backend/app/core/security.py",)

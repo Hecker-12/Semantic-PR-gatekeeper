@@ -246,12 +246,32 @@ def _render_markdown(result: CheckResult, console: Console) -> None:
                 console.print("- Test cheating flags:", soft_wrap=True, highlight=False)
                 for flag in llm_res.test_cheating_flags:
                     console.print(
-                        f"  - {_format_md_cell(flag, encoding)}",
+                        f"  - {_format_md_cell(f'{flag.file}: {flag.reason}', encoding)}",
                         soft_wrap=True,
                         highlight=False,
                     )
             else:
                 console.print("- Test cheating flags: none", soft_wrap=True, highlight=False)
+            if report.dropped_test_cheating_files:
+                console.print(
+                    f"- Out-of-diff test cheating flags dropped: {report.dropped_test_cheating_files}",
+                    soft_wrap=True,
+                    highlight=False,
+                )
+            if llm_res.dynamic_import_layer_verdicts:
+                console.print("- Dynamic import layer verdicts:", soft_wrap=True, highlight=False)
+                for verdict in llm_res.dynamic_import_layer_verdicts:
+                    status_label = "VIOLATION" if verdict.violates_layer_rule else "OK"
+                    rule_suffix = f" ({verdict.rule_id})" if verdict.rule_id else ""
+                    summary = (
+                        f"[{status_label}] {verdict.file} -> {verdict.target}"
+                        f"{rule_suffix}: {verdict.reason}"
+                    )
+                    console.print(
+                        f"  - {_format_md_cell(summary, encoding)}",
+                        soft_wrap=True,
+                        highlight=False,
+                    )
             if llm_res.reviewer_focus_points:
                 console.print("- Reviewer focus points:", soft_wrap=True, highlight=False)
                 for point in llm_res.reviewer_focus_points:
@@ -390,12 +410,31 @@ def _render_result(result: CheckResult, console: Console) -> None:
             if llm_res.test_cheating_flags:
                 for flag in llm_res.test_cheating_flags:
                     console.print(
-                        f"    Test cheating flag: {_format_cell(flag, encoding)}",
+                        f"    Test cheating flag: {_format_cell(f'{flag.file}: {flag.reason}', encoding)}",
                         soft_wrap=True,
                         highlight=False,
                     )
             else:
                 console.print("    Test cheating flags: none", soft_wrap=True, highlight=False)
+            if report.dropped_test_cheating_files:
+                console.print(
+                    f"    Out-of-diff test cheating flags dropped: {report.dropped_test_cheating_files}",
+                    soft_wrap=True,
+                    highlight=False,
+                )
+            if llm_res.dynamic_import_layer_verdicts:
+                for verdict in llm_res.dynamic_import_layer_verdicts:
+                    status_label = "VIOLATION" if verdict.violates_layer_rule else "OK"
+                    rule_suffix = f" ({verdict.rule_id})" if verdict.rule_id else ""
+                    summary = (
+                        f"[{status_label}] {verdict.file} -> {verdict.target}"
+                        f"{rule_suffix}: {verdict.reason}"
+                    )
+                    console.print(
+                        f"    Dynamic import verdict: {_format_cell(summary, encoding)}",
+                        soft_wrap=True,
+                        highlight=False,
+                    )
             if llm_res.reviewer_focus_points:
                 console.print("    Reviewer focus points:", soft_wrap=True, highlight=False)
                 for point in llm_res.reviewer_focus_points:

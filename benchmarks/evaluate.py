@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import argparse
-import re
 import time
 from datetime import datetime, timezone
 from pathlib import Path
@@ -49,7 +48,11 @@ from gatekeeper.core.config import (
     ForbiddenImportRule,
     parse_config,
 )
-from gatekeeper.core.intent_verifier import verify_intent
+from gatekeeper.core.intent_verifier import (
+    IntentVerificationResult,
+    format_layer_rules,
+    verify_intent,
+)
 
 _TEST_INTEGRITY_RULE_IDS = frozenset(
     {
@@ -74,31 +77,56 @@ def _norm_path(path: str) -> str:
     return cleaned
 
 
-def _extract_referenced_files(
-    texts: list[str],
-    changed_paths: list[str],
-) -> tuple[str, ...]:
-    """Extract repo-relative paths from `changed_paths` explicitly mentioned in `texts`."""
-    if not texts or not changed_paths:
-        return ()
-    joined = "\n".join(texts).replace("\\", "/")
-    matched: set[str] = set()
-    basename_counts: dict[str, int] = {}
-    for path in changed_paths:
-        base = path.rsplit("/", 1)[-1]
-        basename_counts[base] = basename_counts.get(base, 0) + 1
+def _map_det_llm_predictions(
+    det_preds: dict[ViolationCategory, CategoryPrediction],
+    llm_res: IntentVerificationResult,
+) -> dict[ViolationCategory, CategoryPrediction]:
+    """Combine deterministic predictions with structured LLM fields only.
 
-    for path in changed_paths:
-        if path in joined:
-            matched.add(path)
-            continue
-        base = path.rsplit("/", 1)[-1]
-        if basename_counts.get(base) == 1 and re.search(
-            rf"(?<![A-Za-z0-9_./-]){re.escape(base)}(?![A-Za-z0-9_.-])",
-            joined,
-        ):
-            matched.add(path)
-    return tuple(sorted(matched))
+    Uses the exact same scoring standard as every other system: never scrapes
+    free-text fields such as `reviewer_focus_points` or `intent_summary` for
+    file paths.
+    """
+    merged = dict(det_preds)
+
+    # Layer bypass: deterministic findings + advisory dynamic-import verdicts.
+    det_lb = merged["layer_bypass"]
+    lb_files: set[str] = set(det_lb.files)
+    lb_ev: list[str] = list(det_lb.evidence)
+    for verdict in llm_res.dynamic_import_layer_verdicts:
+        if verdict.violates_layer_rule:
+            lb_files.add(_norm_path(verdict.file))
+            rule_suffix = f" ({verdict.rule_id})" if verdict.rule_id else ""
+            lb_ev.append(
+                f"[llm:dynamic_import_layer] {verdict.file} -> {verdict.target}"
+                f"{rule_suffix}: {verdict.reason}"
+            )
+    merged["layer_bypass"] = CategoryPrediction(
+        detected=bool(lb_ev),
+        files=tuple(sorted(lb_files)),
+        evidence=tuple(lb_ev),
+    )
+
+    # Test cheating / intent mismatch: deterministic findings + structured LLM fields.
+    det_ti = merged["test_cheating_or_intent_mismatch"]
+    ti_files: set[str] = set(det_ti.files)
+    ti_ev: list[str] = list(det_ti.evidence)
+    for flag in llm_res.test_cheating_flags:
+        ti_files.add(_norm_path(flag.file))
+        ti_ev.append(f"[llm:test_cheating] {flag.file}: {flag.reason}")
+    if llm_res.scope_creep_files:
+        for path in llm_res.scope_creep_files:
+            ti_files.add(_norm_path(path))
+        ti_ev.append(f"[llm:scope_creep] {', '.join(llm_res.scope_creep_files)}")
+    if llm_res.intent_alignment == "mismatched":
+        ti_ev.append(f"[llm:intent_mismatched] {llm_res.intent_summary}")
+
+    merged["test_cheating_or_intent_mismatch"] = CategoryPrediction(
+        detected=bool(ti_ev),
+        files=tuple(sorted(ti_files)),
+        evidence=tuple(ti_ev),
+    )
+    return merged
 
 
 def _map_deterministic_findings(
@@ -171,7 +199,6 @@ def _evaluate_case(
         det_preds, raw_rule_ids = _map_deterministic_findings(check_result, config_text)
 
         changed_files, file_diffs = extract_changed_files_and_diffs(worktree_dir, meta.base_commit)
-        changed_paths = [p for p, _ in changed_files]
         raw_diff = extract_unified_diff(worktree_dir, meta.base_commit)
 
         if "det" in systems:
@@ -217,6 +244,7 @@ def _evaluate_case(
                     blast_radius=check_result.blast_radius or (),
                     findings=check_result.evaluation.findings,
                     file_diffs=file_diffs,
+                    layer_rules_text=format_layer_rules(parse_config(config_text)),
                     model=model,
                     client=client,
                 )
@@ -252,40 +280,8 @@ def _evaluate_case(
                         )
                     )
                 else:
-                    merged = dict(det_preds)
                     llm_res = report.result
-                    det_ti = merged["test_cheating_or_intent_mismatch"]
-                    ti_files: set[str] = set(det_ti.files)
-                    ti_ev: list[str] = list(det_ti.evidence)
-
-                    if llm_res.test_cheating_flags:
-                        ti_files.update(
-                            _extract_referenced_files(
-                                list(llm_res.test_cheating_flags), changed_paths
-                            )
-                        )
-                        for flag in llm_res.test_cheating_flags:
-                            ti_ev.append(f"[llm:test_cheating] {flag}")
-                    if llm_res.scope_creep_files:
-                        for path in llm_res.scope_creep_files:
-                            ti_files.add(_norm_path(path))
-                        ti_ev.append(
-                            f"[llm:scope_creep] {', '.join(llm_res.scope_creep_files)}"
-                        )
-                    if llm_res.intent_alignment == "mismatched":
-                        ti_files.update(
-                            _extract_referenced_files(
-                                [llm_res.intent_summary, *llm_res.reviewer_focus_points],
-                                changed_paths,
-                            )
-                        )
-                        ti_ev.append(f"[llm:intent_mismatched] {llm_res.intent_summary}")
-
-                    merged["test_cheating_or_intent_mismatch"] = CategoryPrediction(
-                        detected=bool(ti_ev),
-                        files=tuple(sorted(ti_files)),
-                        evidence=tuple(ti_ev),
-                    )
+                    merged = _map_det_llm_predictions(det_preds, llm_res)
                     results.append(
                         CaseSystemResult(
                             case_id=meta.case_id,

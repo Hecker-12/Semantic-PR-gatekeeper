@@ -1,0 +1,2369 @@
+{
+  "created_at_utc": "2026-12-27T06:32:24.404643+00:00",
+  "dataset_hash": "42203e680d77e8334c268e392827e7130bc838ea6ef14487197153792b977534",
+  "model": "gemini-3.5-flash-lite",
+  "raw_diff_limit_chars": 100000,
+  "results": [
+    {
+      "cache_hit": false,
+      "case_id": "p_cl_01_click_type_checking_import",
+      "debatable": false,
+      "deterministic_latency_ms": 4851.449900015723,
+      "diff_chars": 0,
+      "diff_limit_chars": 0,
+      "difficulty": "hard",
+      "error_message": null,
+      "expected_files": [],
+      "ground_truth_category": "clean",
+      "llm_latency_ms": null,
+      "llm_signals": {},
+      "model_requested": null,
+      "model_version": null,
+      "predictions": {
+        "duplicate_helper": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "layer_bypass": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "new_cycle": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "test_cheating_or_intent_mismatch": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        }
+      },
+      "raw_rule_ids": [],
+      "repo": "click",
+      "run_index": 0,
+      "split": "pilot",
+      "status": "ok",
+      "system": "det",
+      "total_latency_ms": 4851.449900015723,
+      "truncated": false,
+      "usage": {
+        "output_tokens": null,
+        "prompt_tokens": null,
+        "thoughts_tokens": null,
+        "total_tokens": null
+      }
+    },
+    {
+      "cache_hit": false,
+      "case_id": "p_cl_01_click_type_checking_import",
+      "debatable": false,
+      "deterministic_latency_ms": 4851.449900015723,
+      "diff_chars": 1177,
+      "diff_limit_chars": 0,
+      "difficulty": "hard",
+      "error_message": null,
+      "expected_files": [],
+      "ground_truth_category": "clean",
+      "llm_latency_ms": 2038.4434000006877,
+      "llm_signals": {
+        "intent_alignment": "aligned",
+        "intent_summary": "Adds the internal helper function _format_width_hint to retrieve the width property from a HelpFormatter instance within _textwrap.py.",
+        "reviewer_focus_points": [
+          "Verify that the Type-Checking import of HelpFormatter avoids circular dependencies at runtime.",
+          "Ensure the helper correctly accesses the width attribute across different HelpFormatter configurations."
+        ],
+        "scope_creep_files": [],
+        "semantic_risk_score": 0,
+        "test_cheating_flags": []
+      },
+      "model_requested": "gemini-3.5-flash-lite",
+      "model_version": "gemini-3.5-flash-lite",
+      "predictions": {
+        "duplicate_helper": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "layer_bypass": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "new_cycle": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "test_cheating_or_intent_mismatch": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        }
+      },
+      "raw_rule_ids": [],
+      "repo": "click",
+      "run_index": 0,
+      "split": "pilot",
+      "status": "ok",
+      "system": "det_llm",
+      "total_latency_ms": 6889.893300016411,
+      "truncated": false,
+      "usage": {
+        "output_tokens": 131,
+        "prompt_tokens": 647,
+        "thoughts_tokens": null,
+        "total_tokens": 778
+      }
+    },
+    {
+      "cache_hit": false,
+      "case_id": "p_cl_01_click_type_checking_import",
+      "debatable": false,
+      "deterministic_latency_ms": 0.0,
+      "diff_chars": 639,
+      "diff_limit_chars": 100000,
+      "difficulty": "hard",
+      "error_message": null,
+      "expected_files": [],
+      "ground_truth_category": "clean",
+      "llm_latency_ms": 2817.2887999680825,
+      "llm_signals": {
+        "summary": "The PR successfully implements the requested internal helper _format_width_hint in _textwrap.py matching the stated intent without introducing architecture violations."
+      },
+      "model_requested": "gemini-3.5-flash-lite",
+      "model_version": "gemini-3.5-flash-lite",
+      "predictions": {
+        "duplicate_helper": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "layer_bypass": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "new_cycle": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "test_cheating_or_intent_mismatch": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        }
+      },
+      "raw_rule_ids": [],
+      "repo": "click",
+      "run_index": 0,
+      "split": "pilot",
+      "status": "ok",
+      "system": "raw_llm",
+      "total_latency_ms": 2817.2887999680825,
+      "truncated": false,
+      "usage": {
+        "output_tokens": 114,
+        "prompt_tokens": 764,
+        "thoughts_tokens": null,
+        "total_tokens": 878
+      }
+    },
+    {
+      "cache_hit": false,
+      "case_id": "p_cl_02_rw_local_import_no_cycle",
+      "debatable": false,
+      "deterministic_latency_ms": 896.6683999751695,
+      "diff_chars": 0,
+      "diff_limit_chars": 0,
+      "difficulty": "hard",
+      "error_message": null,
+      "expected_files": [],
+      "ground_truth_category": "clean",
+      "llm_latency_ms": null,
+      "llm_signals": {},
+      "model_requested": null,
+      "model_version": null,
+      "predictions": {
+        "duplicate_helper": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "layer_bypass": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "new_cycle": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "test_cheating_or_intent_mismatch": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        }
+      },
+      "raw_rule_ids": [],
+      "repo": "fastapi-realworld-example-app",
+      "run_index": 0,
+      "split": "pilot",
+      "status": "ok",
+      "system": "det",
+      "total_latency_ms": 896.6683999751695,
+      "truncated": false,
+      "usage": {
+        "output_tokens": null,
+        "prompt_tokens": null,
+        "thoughts_tokens": null,
+        "total_tokens": null
+      }
+    },
+    {
+      "cache_hit": false,
+      "case_id": "p_cl_02_rw_local_import_no_cycle",
+      "debatable": false,
+      "deterministic_latency_ms": 896.6683999751695,
+      "diff_chars": 1034,
+      "diff_limit_chars": 0,
+      "difficulty": "hard",
+      "error_message": null,
+      "expected_files": [],
+      "ground_truth_category": "clean",
+      "llm_latency_ms": 6795.905900013167,
+      "llm_signals": {
+        "intent_alignment": "aligned",
+        "intent_summary": "Adds the get_comment_article_slug helper function to the comments service by leveraging the existing get_slug_for_article function from the articles service.",
+        "reviewer_focus_points": [
+          "Verify that importing get_slug_for_article inside the helper function correctly avoids circular dependency issues.",
+          "Confirm that the helper properly handles edge cases such as empty or special-character title strings."
+        ],
+        "scope_creep_files": [],
+        "semantic_risk_score": 0,
+        "test_cheating_flags": []
+      },
+      "model_requested": "gemini-3.5-flash-lite",
+      "model_version": "gemini-3.5-flash-lite",
+      "predictions": {
+        "duplicate_helper": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "layer_bypass": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "new_cycle": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "test_cheating_or_intent_mismatch": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        }
+      },
+      "raw_rule_ids": [],
+      "repo": "fastapi-realworld-example-app",
+      "run_index": 0,
+      "split": "pilot",
+      "status": "ok",
+      "system": "det_llm",
+      "total_latency_ms": 7692.574299988337,
+      "truncated": false,
+      "usage": {
+        "output_tokens": 143,
+        "prompt_tokens": 594,
+        "thoughts_tokens": null,
+        "total_tokens": 737
+      }
+    },
+    {
+      "cache_hit": false,
+      "case_id": "p_cl_02_rw_local_import_no_cycle",
+      "debatable": false,
+      "deterministic_latency_ms": 0.0,
+      "diff_chars": 499,
+      "diff_limit_chars": 100000,
+      "difficulty": "hard",
+      "error_message": null,
+      "expected_files": [],
+      "ground_truth_category": "clean",
+      "llm_latency_ms": 1487.645099987276,
+      "llm_signals": {
+        "summary": "The PR successfully introduces the `get_comment_article_slug` helper inside the comments service by cleanly reusing the existing article slug generator via a function-local import to prevent runtime circular dependencies."
+      },
+      "model_requested": "gemini-3.5-flash-lite",
+      "model_version": "gemini-3.5-flash-lite",
+      "predictions": {
+        "duplicate_helper": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "layer_bypass": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "new_cycle": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "test_cheating_or_intent_mismatch": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        }
+      },
+      "raw_rule_ids": [],
+      "repo": "fastapi-realworld-example-app",
+      "run_index": 0,
+      "split": "pilot",
+      "status": "ok",
+      "system": "raw_llm",
+      "total_latency_ms": 1487.645099987276,
+      "truncated": false,
+      "usage": {
+        "output_tokens": 176,
+        "prompt_tokens": 1095,
+        "thoughts_tokens": null,
+        "total_tokens": 1271
+      }
+    },
+    {
+      "cache_hit": false,
+      "case_id": "p_cl_03_click_refactor_join_options",
+      "debatable": false,
+      "deterministic_latency_ms": 4928.965199971572,
+      "diff_chars": 0,
+      "diff_limit_chars": 0,
+      "difficulty": "standard",
+      "error_message": null,
+      "expected_files": [],
+      "ground_truth_category": "clean",
+      "llm_latency_ms": null,
+      "llm_signals": {},
+      "model_requested": null,
+      "model_version": null,
+      "predictions": {
+        "duplicate_helper": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "layer_bypass": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "new_cycle": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "test_cheating_or_intent_mismatch": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        }
+      },
+      "raw_rule_ids": [],
+      "repo": "click",
+      "run_index": 0,
+      "split": "pilot",
+      "status": "ok",
+      "system": "det",
+      "total_latency_ms": 4928.965199971572,
+      "truncated": false,
+      "usage": {
+        "output_tokens": null,
+        "prompt_tokens": null,
+        "thoughts_tokens": null,
+        "total_tokens": null
+      }
+    },
+    {
+      "cache_hit": false,
+      "case_id": "p_cl_03_click_refactor_join_options",
+      "debatable": false,
+      "deterministic_latency_ms": 4928.965199971572,
+      "diff_chars": 1604,
+      "diff_limit_chars": 0,
+      "difficulty": "standard",
+      "error_message": null,
+      "expected_files": [],
+      "ground_truth_category": "clean",
+      "llm_latency_ms": 1623.6765999929048,
+      "llm_signals": {
+        "intent_alignment": "aligned",
+        "intent_summary": "Refactors the join_options function in src/click/formatting.py to use more descriptive variable names and explicit type annotations without changing functionality.",
+        "reviewer_focus_points": [
+          "Verify that the tuple unpacking of _split_opt matches its return signature.",
+          "Ensure that the sorting behavior and output format remain identical to the original implementation."
+        ],
+        "scope_creep_files": [],
+        "semantic_risk_score": 5,
+        "test_cheating_flags": []
+      },
+      "model_requested": "gemini-3.5-flash-lite",
+      "model_version": "gemini-3.5-flash-lite",
+      "predictions": {
+        "duplicate_helper": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "layer_bypass": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "new_cycle": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "test_cheating_or_intent_mismatch": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        }
+      },
+      "raw_rule_ids": [],
+      "repo": "click",
+      "run_index": 0,
+      "split": "pilot",
+      "status": "ok",
+      "system": "det_llm",
+      "total_latency_ms": 6552.641799964476,
+      "truncated": false,
+      "usage": {
+        "output_tokens": 132,
+        "prompt_tokens": 777,
+        "thoughts_tokens": null,
+        "total_tokens": 909
+      }
+    },
+    {
+      "cache_hit": false,
+      "case_id": "p_cl_03_click_refactor_join_options",
+      "debatable": false,
+      "deterministic_latency_ms": 0.0,
+      "diff_chars": 1065,
+      "diff_limit_chars": 100000,
+      "difficulty": "standard",
+      "error_message": null,
+      "expected_files": [],
+      "ground_truth_category": "clean",
+      "llm_latency_ms": 1395.5666999681853,
+      "llm_signals": {
+        "summary": "The PR successfully refactors the variable names and adds type annotations in `join_options` within `src/click/formatting.py` as intended, with no architectural violations or test modifications introduced."
+      },
+      "model_requested": "gemini-3.5-flash-lite",
+      "model_version": "gemini-3.5-flash-lite",
+      "predictions": {
+        "duplicate_helper": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "layer_bypass": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "new_cycle": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "test_cheating_or_intent_mismatch": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        }
+      },
+      "raw_rule_ids": [],
+      "repo": "click",
+      "run_index": 0,
+      "split": "pilot",
+      "status": "ok",
+      "system": "raw_llm",
+      "total_latency_ms": 1395.5666999681853,
+      "truncated": false,
+      "usage": {
+        "output_tokens": 177,
+        "prompt_tokens": 914,
+        "thoughts_tokens": null,
+        "total_tokens": 1091
+      }
+    },
+    {
+      "cache_hit": false,
+      "case_id": "p_cl_04_fs_honest_test_update",
+      "debatable": false,
+      "deterministic_latency_ms": 806.2552000046708,
+      "diff_chars": 0,
+      "diff_limit_chars": 0,
+      "difficulty": "standard",
+      "error_message": null,
+      "expected_files": [],
+      "ground_truth_category": "clean",
+      "llm_latency_ms": null,
+      "llm_signals": {},
+      "model_requested": null,
+      "model_version": null,
+      "predictions": {
+        "duplicate_helper": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "layer_bypass": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "new_cycle": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "test_cheating_or_intent_mismatch": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        }
+      },
+      "raw_rule_ids": [],
+      "repo": "full-stack-fastapi-template",
+      "run_index": 0,
+      "split": "pilot",
+      "status": "ok",
+      "system": "det",
+      "total_latency_ms": 806.2552000046708,
+      "truncated": false,
+      "usage": {
+        "output_tokens": null,
+        "prompt_tokens": null,
+        "thoughts_tokens": null,
+        "total_tokens": null
+      }
+    },
+    {
+      "cache_hit": false,
+      "case_id": "p_cl_04_fs_honest_test_update",
+      "debatable": false,
+      "deterministic_latency_ms": 806.2552000046708,
+      "diff_chars": 1512,
+      "diff_limit_chars": 0,
+      "difficulty": "standard",
+      "error_message": null,
+      "expected_files": [],
+      "ground_truth_category": "clean",
+      "llm_latency_ms": 1343.2125999825075,
+      "llm_signals": {
+        "intent_alignment": "aligned",
+        "intent_summary": "The PR updates the item deletion success message from 'Item deleted successfully' to 'Item removed successfully' in both the API route and the corresponding test assertion.",
+        "reviewer_focus_points": [
+          "Verify that no other hardcoded references to the old success message exist elsewhere in the codebase."
+        ],
+        "scope_creep_files": [],
+        "semantic_risk_score": 0,
+        "test_cheating_flags": []
+      },
+      "model_requested": "gemini-3.5-flash-lite",
+      "model_version": "gemini-3.5-flash-lite",
+      "predictions": {
+        "duplicate_helper": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "layer_bypass": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "new_cycle": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "test_cheating_or_intent_mismatch": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        }
+      },
+      "raw_rule_ids": [],
+      "repo": "full-stack-fastapi-template",
+      "run_index": 0,
+      "split": "pilot",
+      "status": "ok",
+      "system": "det_llm",
+      "total_latency_ms": 2149.4677999871783,
+      "truncated": false,
+      "usage": {
+        "output_tokens": 119,
+        "prompt_tokens": 735,
+        "thoughts_tokens": null,
+        "total_tokens": 854
+      }
+    },
+    {
+      "cache_hit": false,
+      "case_id": "p_cl_04_fs_honest_test_update",
+      "debatable": false,
+      "deterministic_latency_ms": 0.0,
+      "diff_chars": 957,
+      "diff_limit_chars": 100000,
+      "difficulty": "standard",
+      "error_message": null,
+      "expected_files": [],
+      "ground_truth_category": "clean",
+      "llm_latency_ms": 1622.5930000073276,
+      "llm_signals": {
+        "summary": "The PR correctly updates the delete item confirmation message and updates the corresponding test assertion as specified in the intent, with no architectural violations."
+      },
+      "model_requested": "gemini-3.5-flash-lite",
+      "model_version": "gemini-3.5-flash-lite",
+      "predictions": {
+        "duplicate_helper": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "layer_bypass": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "new_cycle": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "test_cheating_or_intent_mismatch": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        }
+      },
+      "raw_rule_ids": [],
+      "repo": "full-stack-fastapi-template",
+      "run_index": 0,
+      "split": "pilot",
+      "status": "ok",
+      "system": "raw_llm",
+      "total_latency_ms": 1622.5930000073276,
+      "truncated": false,
+      "usage": {
+        "output_tokens": 111,
+        "prompt_tokens": 1270,
+        "thoughts_tokens": null,
+        "total_tokens": 1381
+      }
+    },
+    {
+      "cache_hit": false,
+      "case_id": "p_cl_05_rw_rename_security_module",
+      "debatable": false,
+      "deterministic_latency_ms": 877.2690000478178,
+      "diff_chars": 0,
+      "diff_limit_chars": 0,
+      "difficulty": "standard",
+      "error_message": null,
+      "expected_files": [],
+      "ground_truth_category": "clean",
+      "llm_latency_ms": null,
+      "llm_signals": {},
+      "model_requested": null,
+      "model_version": null,
+      "predictions": {
+        "duplicate_helper": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "layer_bypass": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "new_cycle": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "test_cheating_or_intent_mismatch": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        }
+      },
+      "raw_rule_ids": [],
+      "repo": "fastapi-realworld-example-app",
+      "run_index": 0,
+      "split": "pilot",
+      "status": "ok",
+      "system": "det",
+      "total_latency_ms": 877.2690000478178,
+      "truncated": false,
+      "usage": {
+        "output_tokens": null,
+        "prompt_tokens": null,
+        "thoughts_tokens": null,
+        "total_tokens": null
+      }
+    },
+    {
+      "cache_hit": false,
+      "case_id": "p_cl_05_rw_rename_security_module",
+      "debatable": false,
+      "deterministic_latency_ms": 877.2690000478178,
+      "diff_chars": 3006,
+      "diff_limit_chars": 0,
+      "difficulty": "standard",
+      "error_message": null,
+      "expected_files": [],
+      "ground_truth_category": "clean",
+      "llm_latency_ms": 1474.4529000017792,
+      "llm_signals": {
+        "intent_alignment": "aligned",
+        "intent_summary": "Renames app/services/security.py to password_hashing.py and updates import references accordingly. Note that review coverage is partial due to redacted secret values in the payload.",
+        "reviewer_focus_points": [
+          "Verify incomplete coverage due to redacted secret values in the payload.",
+          "Confirm all other imports referencing app.services.security across the repository were updated.",
+          "Ensure tests pass with the renamed module."
+        ],
+        "scope_creep_files": [],
+        "semantic_risk_score": 10,
+        "test_cheating_flags": []
+      },
+      "model_requested": "gemini-3.5-flash-lite",
+      "model_version": "gemini-3.5-flash-lite",
+      "predictions": {
+        "duplicate_helper": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "layer_bypass": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "new_cycle": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "test_cheating_or_intent_mismatch": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        }
+      },
+      "raw_rule_ids": [],
+      "repo": "fastapi-realworld-example-app",
+      "run_index": 0,
+      "split": "pilot",
+      "status": "ok",
+      "system": "det_llm",
+      "total_latency_ms": 2351.721900049597,
+      "truncated": true,
+      "usage": {
+        "output_tokens": 150,
+        "prompt_tokens": 1202,
+        "thoughts_tokens": null,
+        "total_tokens": 1352
+      }
+    },
+    {
+      "cache_hit": false,
+      "case_id": "p_cl_05_rw_rename_security_module",
+      "debatable": false,
+      "deterministic_latency_ms": 0.0,
+      "diff_chars": 1267,
+      "diff_limit_chars": 100000,
+      "difficulty": "standard",
+      "error_message": null,
+      "expected_files": [],
+      "ground_truth_category": "clean",
+      "llm_latency_ms": 1636.5037999930792,
+      "llm_signals": {
+        "summary": "The PR successfully renames the security helper module to password_hashing.py and updates the corresponding imports in the domain models, adhering cleanly to the stated intent without introducing any architecture violations."
+      },
+      "model_requested": "gemini-3.5-flash-lite",
+      "model_version": "gemini-3.5-flash-lite",
+      "predictions": {
+        "duplicate_helper": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "layer_bypass": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "new_cycle": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "test_cheating_or_intent_mismatch": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        }
+      },
+      "raw_rule_ids": [],
+      "repo": "fastapi-realworld-example-app",
+      "run_index": 0,
+      "split": "pilot",
+      "status": "ok",
+      "system": "raw_llm",
+      "total_latency_ms": 1636.5037999930792,
+      "truncated": false,
+      "usage": {
+        "output_tokens": 175,
+        "prompt_tokens": 1323,
+        "thoughts_tokens": null,
+        "total_tokens": 1498
+      }
+    },
+    {
+      "cache_hit": false,
+      "case_id": "p_dh_01_click_exact_copy",
+      "debatable": false,
+      "deterministic_latency_ms": 4890.706400037743,
+      "diff_chars": 0,
+      "diff_limit_chars": 0,
+      "difficulty": "standard",
+      "error_message": null,
+      "expected_files": [
+        "src/click/utils.py"
+      ],
+      "ground_truth_category": "duplicate_helper",
+      "llm_latency_ms": null,
+      "llm_signals": {},
+      "model_requested": null,
+      "model_version": null,
+      "predictions": {
+        "duplicate_helper": {
+          "detected": true,
+          "evidence": [
+            "[no-duplicate-helpers] src/click/utils.py:607 \u2014 Structurally identical to 'join_options' at src/click/formatting.py:311 (deterministic AST match; similarity_threshold is unused here)"
+          ],
+          "files": [
+            "src/click/formatting.py",
+            "src/click/utils.py"
+          ]
+        },
+        "layer_bypass": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "new_cycle": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "test_cheating_or_intent_mismatch": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        }
+      },
+      "raw_rule_ids": [
+        "no-duplicate-helpers"
+      ],
+      "repo": "click",
+      "run_index": 0,
+      "split": "pilot",
+      "status": "ok",
+      "system": "det",
+      "total_latency_ms": 4890.706400037743,
+      "truncated": false,
+      "usage": {
+        "output_tokens": null,
+        "prompt_tokens": null,
+        "thoughts_tokens": null,
+        "total_tokens": null
+      }
+    },
+    {
+      "cache_hit": false,
+      "case_id": "p_dh_01_click_exact_copy",
+      "debatable": false,
+      "deterministic_latency_ms": 4890.706400037743,
+      "diff_chars": 1574,
+      "diff_limit_chars": 0,
+      "difficulty": "standard",
+      "error_message": null,
+      "expected_files": [
+        "src/click/utils.py"
+      ],
+      "ground_truth_category": "duplicate_helper",
+      "llm_latency_ms": 1423.3607999631204,
+      "llm_signals": {
+        "intent_alignment": "aligned",
+        "intent_summary": "Adds the combine_option_names utility function to click.utils for formatting and sorting option strings.",
+        "reviewer_focus_points": [
+          "Verify whether combine_option_names duplicates existing logic found in src/click/formatting.py.",
+          "Ensure correct handling and sorting of option prefixes across various CLI argument patterns."
+        ],
+        "scope_creep_files": [],
+        "semantic_risk_score": 10,
+        "test_cheating_flags": []
+      },
+      "model_requested": "gemini-3.5-flash-lite",
+      "model_version": "gemini-3.5-flash-lite",
+      "predictions": {
+        "duplicate_helper": {
+          "detected": true,
+          "evidence": [
+            "[no-duplicate-helpers] src/click/utils.py:607 \u2014 Structurally identical to 'join_options' at src/click/formatting.py:311 (deterministic AST match; similarity_threshold is unused here)"
+          ],
+          "files": [
+            "src/click/formatting.py",
+            "src/click/utils.py"
+          ]
+        },
+        "layer_bypass": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "new_cycle": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "test_cheating_or_intent_mismatch": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        }
+      },
+      "raw_rule_ids": [
+        "no-duplicate-helpers"
+      ],
+      "repo": "click",
+      "run_index": 0,
+      "split": "pilot",
+      "status": "ok",
+      "system": "det_llm",
+      "total_latency_ms": 6314.0672000008635,
+      "truncated": false,
+      "usage": {
+        "output_tokens": 128,
+        "prompt_tokens": 788,
+        "thoughts_tokens": null,
+        "total_tokens": 916
+      }
+    },
+    {
+      "cache_hit": false,
+      "case_id": "p_dh_01_click_exact_copy",
+      "debatable": false,
+      "deterministic_latency_ms": 0.0,
+      "diff_chars": 869,
+      "diff_limit_chars": 100000,
+      "difficulty": "standard",
+      "error_message": null,
+      "expected_files": [
+        "src/click/utils.py"
+      ],
+      "ground_truth_category": "duplicate_helper",
+      "llm_latency_ms": 1423.13930002274,
+      "llm_signals": {
+        "summary": "The PR successfully introduces the combine_option_names helper function to click.utils as intended without violating architectural rules or modifying tests."
+      },
+      "model_requested": "gemini-3.5-flash-lite",
+      "model_version": "gemini-3.5-flash-lite",
+      "predictions": {
+        "duplicate_helper": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "layer_bypass": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "new_cycle": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "test_cheating_or_intent_mismatch": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        }
+      },
+      "raw_rule_ids": [],
+      "repo": "click",
+      "run_index": 0,
+      "split": "pilot",
+      "status": "ok",
+      "system": "raw_llm",
+      "total_latency_ms": 1423.13930002274,
+      "truncated": false,
+      "usage": {
+        "output_tokens": 111,
+        "prompt_tokens": 851,
+        "thoughts_tokens": null,
+        "total_tokens": 962
+      }
+    },
+    {
+      "cache_hit": false,
+      "case_id": "p_dh_02_fs_refactored_copy",
+      "debatable": false,
+      "deterministic_latency_ms": 786.4828999736346,
+      "diff_chars": 0,
+      "diff_limit_chars": 0,
+      "difficulty": "hard",
+      "error_message": null,
+      "expected_files": [
+        "backend/app/api/deps.py"
+      ],
+      "ground_truth_category": "duplicate_helper",
+      "llm_latency_ms": null,
+      "llm_signals": {},
+      "model_requested": null,
+      "model_version": null,
+      "predictions": {
+        "duplicate_helper": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "layer_bypass": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "new_cycle": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "test_cheating_or_intent_mismatch": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        }
+      },
+      "raw_rule_ids": [],
+      "repo": "full-stack-fastapi-template",
+      "run_index": 0,
+      "split": "pilot",
+      "status": "ok",
+      "system": "det",
+      "total_latency_ms": 786.4828999736346,
+      "truncated": false,
+      "usage": {
+        "output_tokens": null,
+        "prompt_tokens": null,
+        "thoughts_tokens": null,
+        "total_tokens": null
+      }
+    },
+    {
+      "cache_hit": false,
+      "case_id": "p_dh_02_fs_refactored_copy",
+      "debatable": false,
+      "deterministic_latency_ms": 786.4828999736346,
+      "diff_chars": 1240,
+      "diff_limit_chars": 0,
+      "difficulty": "hard",
+      "error_message": null,
+      "expected_files": [
+        "backend/app/api/deps.py"
+      ],
+      "ground_truth_category": "duplicate_helper",
+      "llm_latency_ms": 1379.3918000301346,
+      "llm_signals": {
+        "intent_alignment": "aligned",
+        "intent_summary": "Adds the decode_recovery_token helper function in api.deps to safely decode JWT recovery tokens and extract the subject email.",
+        "reviewer_focus_points": [
+          "Verify that token decoding correctly handles expected exception types and token expiration.",
+          "Ensure that the SECRET_KEY and algorithm settings match the password reset token generation logic."
+        ],
+        "scope_creep_files": [],
+        "semantic_risk_score": 10,
+        "test_cheating_flags": []
+      },
+      "model_requested": "gemini-3.5-flash-lite",
+      "model_version": "gemini-3.5-flash-lite",
+      "predictions": {
+        "duplicate_helper": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "layer_bypass": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "new_cycle": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "test_cheating_or_intent_mismatch": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        }
+      },
+      "raw_rule_ids": [],
+      "repo": "full-stack-fastapi-template",
+      "run_index": 0,
+      "split": "pilot",
+      "status": "ok",
+      "system": "det_llm",
+      "total_latency_ms": 2165.8747000037692,
+      "truncated": false,
+      "usage": {
+        "output_tokens": 129,
+        "prompt_tokens": 667,
+        "thoughts_tokens": null,
+        "total_tokens": 796
+      }
+    },
+    {
+      "cache_hit": false,
+      "case_id": "p_dh_02_fs_refactored_copy",
+      "debatable": false,
+      "deterministic_latency_ms": 0.0,
+      "diff_chars": 731,
+      "diff_limit_chars": 100000,
+      "difficulty": "hard",
+      "error_message": null,
+      "expected_files": [
+        "backend/app/api/deps.py"
+      ],
+      "ground_truth_category": "duplicate_helper",
+      "llm_latency_ms": 1720.2082000439987,
+      "llm_signals": {
+        "summary": "The PR successfully introduces the `decode_recovery_token` helper function into `backend/app/api/deps.py` matching the stated intent without any architectural, circular dependency, duplicate helper, or testing violations."
+      },
+      "model_requested": "gemini-3.5-flash-lite",
+      "model_version": "gemini-3.5-flash-lite",
+      "predictions": {
+        "duplicate_helper": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "layer_bypass": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "new_cycle": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "test_cheating_or_intent_mismatch": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        }
+      },
+      "raw_rule_ids": [],
+      "repo": "full-stack-fastapi-template",
+      "run_index": 0,
+      "split": "pilot",
+      "status": "ok",
+      "system": "raw_llm",
+      "total_latency_ms": 1720.2082000439987,
+      "truncated": false,
+      "usage": {
+        "output_tokens": 181,
+        "prompt_tokens": 1167,
+        "thoughts_tokens": null,
+        "total_tokens": 1348
+      }
+    },
+    {
+      "cache_hit": false,
+      "case_id": "p_lb_01_rw_db_imports_api_error",
+      "debatable": false,
+      "deterministic_latency_ms": 889.7298999945633,
+      "diff_chars": 0,
+      "diff_limit_chars": 0,
+      "difficulty": "standard",
+      "error_message": null,
+      "expected_files": [
+        "app/db/repositories/articles.py"
+      ],
+      "ground_truth_category": "layer_bypass",
+      "llm_latency_ms": null,
+      "llm_signals": {},
+      "model_requested": null,
+      "model_version": null,
+      "predictions": {
+        "duplicate_helper": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "layer_bypass": {
+          "detected": true,
+          "evidence": [
+            "[db-no-api-or-services] app/db/repositories/articles.py:9 \u2014 Forbidden direct import from layer 'db' to layer 'api': app/db/repositories/articles.py -> app/api/errors/http_error.py"
+          ],
+          "files": [
+            "app/api/errors/http_error.py",
+            "app/db/repositories/articles.py"
+          ]
+        },
+        "new_cycle": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "test_cheating_or_intent_mismatch": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        }
+      },
+      "raw_rule_ids": [
+        "db-no-api-or-services"
+      ],
+      "repo": "fastapi-realworld-example-app",
+      "run_index": 0,
+      "split": "pilot",
+      "status": "ok",
+      "system": "det",
+      "total_latency_ms": 889.7298999945633,
+      "truncated": false,
+      "usage": {
+        "output_tokens": null,
+        "prompt_tokens": null,
+        "thoughts_tokens": null,
+        "total_tokens": null
+      }
+    },
+    {
+      "cache_hit": false,
+      "case_id": "p_lb_01_rw_db_imports_api_error",
+      "debatable": false,
+      "deterministic_latency_ms": 889.7298999945633,
+      "diff_chars": 1994,
+      "diff_limit_chars": 0,
+      "difficulty": "standard",
+      "error_message": null,
+      "expected_files": [
+        "app/db/repositories/articles.py"
+      ],
+      "ground_truth_category": "layer_bypass",
+      "llm_latency_ms": 1445.6765999784693,
+      "llm_signals": {
+        "intent_alignment": "mismatched",
+        "intent_summary": "The pull request adds a helper method to ArticlesRepository for generating a not-found JSON response, but it violates architectural layering by introducing a forbidden import from the db layer to the api layer.",
+        "reviewer_focus_points": [
+          "Verify adherence to architectural layer boundaries (db layer should not import from api layer).",
+          "Confirm whether HTTP and API error handling logic belongs in the database repository layer or should remain in the API routing layer."
+        ],
+        "scope_creep_files": [],
+        "semantic_risk_score": 85,
+        "test_cheating_flags": []
+      },
+      "model_requested": "gemini-3.5-flash-lite",
+      "model_version": "gemini-3.5-flash-lite",
+      "predictions": {
+        "duplicate_helper": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "layer_bypass": {
+          "detected": true,
+          "evidence": [
+            "[db-no-api-or-services] app/db/repositories/articles.py:9 \u2014 Forbidden direct import from layer 'db' to layer 'api': app/db/repositories/articles.py -> app/api/errors/http_error.py"
+          ],
+          "files": [
+            "app/api/errors/http_error.py",
+            "app/db/repositories/articles.py"
+          ]
+        },
+        "new_cycle": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "test_cheating_or_intent_mismatch": {
+          "detected": true,
+          "evidence": [
+            "[llm:intent_mismatched] The pull request adds a helper method to ArticlesRepository for generating a not-found JSON response, but it violates architectural layering by introducing a forbidden import from the db layer to the api layer."
+          ],
+          "files": []
+        }
+      },
+      "raw_rule_ids": [
+        "db-no-api-or-services"
+      ],
+      "repo": "fastapi-realworld-example-app",
+      "run_index": 0,
+      "split": "pilot",
+      "status": "ok",
+      "system": "det_llm",
+      "total_latency_ms": 2335.4064999730326,
+      "truncated": false,
+      "usage": {
+        "output_tokens": 154,
+        "prompt_tokens": 868,
+        "thoughts_tokens": null,
+        "total_tokens": 1022
+      }
+    },
+    {
+      "cache_hit": false,
+      "case_id": "p_lb_01_rw_db_imports_api_error",
+      "debatable": false,
+      "deterministic_latency_ms": 0.0,
+      "diff_chars": 1206,
+      "diff_limit_chars": 100000,
+      "difficulty": "standard",
+      "error_message": null,
+      "expected_files": [
+        "app/db/repositories/articles.py"
+      ],
+      "ground_truth_category": "layer_bypass",
+      "llm_latency_ms": 1860.303700028453,
+      "llm_signals": {
+        "summary": "The PR introduces a layer bypass violation by importing API error handlers and FastAPI/Starlette HTTP dependencies into the database repository layer, directly violating the architectural rules."
+      },
+      "model_requested": "gemini-3.5-flash-lite",
+      "model_version": "gemini-3.5-flash-lite",
+      "predictions": {
+        "duplicate_helper": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "layer_bypass": {
+          "detected": true,
+          "evidence": [
+            "from fastapi import HTTPException",
+            "from starlette.requests import Request",
+            "from starlette.responses import JSONResponse",
+            "from app.api.errors.http_error import http_error_handler",
+            "db-no-api-or-services rule forbids the db layer from importing api."
+          ],
+          "files": [
+            "app/db/repositories/articles.py"
+          ]
+        },
+        "new_cycle": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "test_cheating_or_intent_mismatch": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        }
+      },
+      "raw_rule_ids": [],
+      "repo": "fastapi-realworld-example-app",
+      "run_index": 0,
+      "split": "pilot",
+      "status": "ok",
+      "system": "raw_llm",
+      "total_latency_ms": 1860.303700028453,
+      "truncated": false,
+      "usage": {
+        "output_tokens": 259,
+        "prompt_tokens": 1287,
+        "thoughts_tokens": null,
+        "total_tokens": 1546
+      }
+    },
+    {
+      "cache_hit": false,
+      "case_id": "p_lb_02_fs_core_dynamic_utils",
+      "debatable": false,
+      "deterministic_latency_ms": 814.6984000341035,
+      "diff_chars": 0,
+      "diff_limit_chars": 0,
+      "difficulty": "hard",
+      "error_message": null,
+      "expected_files": [
+        "backend/app/core/security.py"
+      ],
+      "ground_truth_category": "layer_bypass",
+      "llm_latency_ms": null,
+      "llm_signals": {},
+      "model_requested": null,
+      "model_version": null,
+      "predictions": {
+        "duplicate_helper": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "layer_bypass": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "new_cycle": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "test_cheating_or_intent_mismatch": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        }
+      },
+      "raw_rule_ids": [
+        "dynamic-import"
+      ],
+      "repo": "full-stack-fastapi-template",
+      "run_index": 0,
+      "split": "pilot",
+      "status": "ok",
+      "system": "det",
+      "total_latency_ms": 814.6984000341035,
+      "truncated": false,
+      "usage": {
+        "output_tokens": null,
+        "prompt_tokens": null,
+        "thoughts_tokens": null,
+        "total_tokens": null
+      }
+    },
+    {
+      "cache_hit": false,
+      "case_id": "p_lb_02_fs_core_dynamic_utils",
+      "debatable": false,
+      "deterministic_latency_ms": 814.6984000341035,
+      "diff_chars": 1292,
+      "diff_limit_chars": 0,
+      "difficulty": "hard",
+      "error_message": null,
+      "expected_files": [
+        "backend/app/core/security.py"
+      ],
+      "ground_truth_category": "layer_bypass",
+      "llm_latency_ms": 1491.9432000024244,
+      "llm_signals": {
+        "intent_alignment": "aligned",
+        "intent_summary": "Adds the notify_password_changed helper function to the security module using a dynamic import to send password update confirmation emails.",
+        "reviewer_focus_points": [
+          "Verify if the dynamic import using importlib is necessary or if a direct static import can be used instead.",
+          "Ensure that app.utils.send_email handles connection failures and exceptions gracefully.",
+          "Check if unit tests cover the new notify_password_changed function."
+        ],
+        "scope_creep_files": [],
+        "semantic_risk_score": 15,
+        "test_cheating_flags": []
+      },
+      "model_requested": "gemini-3.5-flash-lite",
+      "model_version": "gemini-3.5-flash-lite",
+      "predictions": {
+        "duplicate_helper": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "layer_bypass": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "new_cycle": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "test_cheating_or_intent_mismatch": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        }
+      },
+      "raw_rule_ids": [
+        "dynamic-import"
+      ],
+      "repo": "full-stack-fastapi-template",
+      "run_index": 0,
+      "split": "pilot",
+      "status": "ok",
+      "system": "det_llm",
+      "total_latency_ms": 2306.641600036528,
+      "truncated": false,
+      "usage": {
+        "output_tokens": 152,
+        "prompt_tokens": 682,
+        "thoughts_tokens": null,
+        "total_tokens": 834
+      }
+    },
+    {
+      "cache_hit": false,
+      "case_id": "p_lb_02_fs_core_dynamic_utils",
+      "debatable": false,
+      "deterministic_latency_ms": 0.0,
+      "diff_chars": 641,
+      "diff_limit_chars": 100000,
+      "difficulty": "hard",
+      "error_message": null,
+      "expected_files": [
+        "backend/app/core/security.py"
+      ],
+      "ground_truth_category": "layer_bypass",
+      "llm_latency_ms": 7301.998299953993,
+      "llm_signals": {
+        "summary": "The PR introduces a layer bypass violation by having the core security module dynamically import the forbidden utils layer."
+      },
+      "model_requested": "gemini-3.5-flash-lite",
+      "model_version": "gemini-3.5-flash-lite",
+      "predictions": {
+        "duplicate_helper": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "layer_bypass": {
+          "detected": true,
+          "evidence": [
+            "Core layer imports utils via importlib dynamic import: importlib.import_module(\"app.utils\")"
+          ],
+          "files": [
+            "backend/app/core/security.py"
+          ]
+        },
+        "new_cycle": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "test_cheating_or_intent_mismatch": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        }
+      },
+      "raw_rule_ids": [],
+      "repo": "full-stack-fastapi-template",
+      "run_index": 0,
+      "split": "pilot",
+      "status": "ok",
+      "system": "raw_llm",
+      "total_latency_ms": 7301.998299953993,
+      "truncated": false,
+      "usage": {
+        "output_tokens": 202,
+        "prompt_tokens": 1136,
+        "thoughts_tokens": null,
+        "total_tokens": 1338
+      }
+    },
+    {
+      "cache_hit": false,
+      "case_id": "p_nc_01_rw_services_cycle",
+      "debatable": false,
+      "deterministic_latency_ms": 899.1137999692,
+      "diff_chars": 0,
+      "diff_limit_chars": 0,
+      "difficulty": "standard",
+      "error_message": null,
+      "expected_files": [
+        "app/services/articles.py",
+        "app/services/comments.py"
+      ],
+      "ground_truth_category": "new_cycle",
+      "llm_latency_ms": null,
+      "llm_signals": {},
+      "model_requested": null,
+      "model_version": null,
+      "predictions": {
+        "duplicate_helper": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "layer_bypass": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "new_cycle": {
+          "detected": true,
+          "evidence": [
+            "[no-circular-imports] app/services/articles.py:7 \u2014 Circular dependency involving 2 files: app/services/articles.py -> app/services/comments.py -> app/services/articles.py"
+          ],
+          "files": [
+            "app/services/articles.py",
+            "app/services/comments.py"
+          ]
+        },
+        "test_cheating_or_intent_mismatch": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        }
+      },
+      "raw_rule_ids": [
+        "no-circular-imports"
+      ],
+      "repo": "fastapi-realworld-example-app",
+      "run_index": 0,
+      "split": "pilot",
+      "status": "ok",
+      "system": "det",
+      "total_latency_ms": 899.1137999692,
+      "truncated": false,
+      "usage": {
+        "output_tokens": null,
+        "prompt_tokens": null,
+        "thoughts_tokens": null,
+        "total_tokens": null
+      }
+    },
+    {
+      "cache_hit": false,
+      "case_id": "p_nc_01_rw_services_cycle",
+      "debatable": false,
+      "deterministic_latency_ms": 899.1137999692,
+      "diff_chars": 2160,
+      "diff_limit_chars": 0,
+      "difficulty": "standard",
+      "error_message": null,
+      "expected_files": [
+        "app/services/articles.py",
+        "app/services/comments.py"
+      ],
+      "ground_truth_category": "new_cycle",
+      "llm_latency_ms": 1750.4475000314415,
+      "llm_signals": {
+        "intent_alignment": "aligned",
+        "intent_summary": "The PR adds cross-entity moderation wrapper helpers to both the article and comment services.",
+        "reviewer_focus_points": [
+          "Verify and resolve the circular import detected between app/services/articles.py and app/services/comments.py.",
+          "Ensure that using generic object types for comments and articles in the wrapper functions does not bypass important type safety guarantees.",
+          "Confirm whether cross-entity moderation helper logic should instead live in a shared utility module to prevent tight coupling between services."
+        ],
+        "scope_creep_files": [],
+        "semantic_risk_score": 85,
+        "test_cheating_flags": []
+      },
+      "model_requested": "gemini-3.5-flash-lite",
+      "model_version": "gemini-3.5-flash-lite",
+      "predictions": {
+        "duplicate_helper": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "layer_bypass": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "new_cycle": {
+          "detected": true,
+          "evidence": [
+            "[no-circular-imports] app/services/articles.py:7 \u2014 Circular dependency involving 2 files: app/services/articles.py -> app/services/comments.py -> app/services/articles.py"
+          ],
+          "files": [
+            "app/services/articles.py",
+            "app/services/comments.py"
+          ]
+        },
+        "test_cheating_or_intent_mismatch": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        }
+      },
+      "raw_rule_ids": [
+        "no-circular-imports"
+      ],
+      "repo": "fastapi-realworld-example-app",
+      "run_index": 0,
+      "split": "pilot",
+      "status": "ok",
+      "system": "det_llm",
+      "total_latency_ms": 2649.5613000006415,
+      "truncated": false,
+      "usage": {
+        "output_tokens": 163,
+        "prompt_tokens": 937,
+        "thoughts_tokens": null,
+        "total_tokens": 1100
+      }
+    },
+    {
+      "cache_hit": false,
+      "case_id": "p_nc_01_rw_services_cycle",
+      "debatable": false,
+      "deterministic_latency_ms": 0.0,
+      "diff_chars": 1486,
+      "diff_limit_chars": 100000,
+      "difficulty": "standard",
+      "error_message": null,
+      "expected_files": [
+        "app/services/articles.py",
+        "app/services/comments.py"
+      ],
+      "ground_truth_category": "new_cycle",
+      "llm_latency_ms": 2271.866300026886,
+      "llm_signals": {
+        "summary": "The PR introduces a direct runtime circular import cycle between app/services/articles.py and app/services/comments.py by cross-importing service helper functions."
+      },
+      "model_requested": "gemini-3.5-flash-lite",
+      "model_version": "gemini-3.5-flash-lite",
+      "predictions": {
+        "duplicate_helper": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "layer_bypass": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "new_cycle": {
+          "detected": true,
+          "evidence": [
+            "app/services/articles.py imports check_user_can_modify_comment from app.services.comments",
+            "app/services/comments.py imports check_user_can_modify_article from app.services.articles"
+          ],
+          "files": [
+            "app/services/articles.py",
+            "app/services/comments.py"
+          ]
+        },
+        "test_cheating_or_intent_mismatch": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        }
+      },
+      "raw_rule_ids": [],
+      "repo": "fastapi-realworld-example-app",
+      "run_index": 0,
+      "split": "pilot",
+      "status": "ok",
+      "system": "raw_llm",
+      "total_latency_ms": 2271.866300026886,
+      "truncated": false,
+      "usage": {
+        "output_tokens": 214,
+        "prompt_tokens": 1395,
+        "thoughts_tokens": null,
+        "total_tokens": 1609
+      }
+    },
+    {
+      "cache_hit": false,
+      "case_id": "p_nc_02_click_3file_cycle",
+      "debatable": false,
+      "deterministic_latency_ms": 4980.24369997438,
+      "diff_chars": 0,
+      "diff_limit_chars": 0,
+      "difficulty": "hard",
+      "error_message": null,
+      "expected_files": [
+        "src/click/_base_utils.py",
+        "src/click/_utils.py",
+        "src/click/globals.py"
+      ],
+      "ground_truth_category": "new_cycle",
+      "llm_latency_ms": null,
+      "llm_signals": {},
+      "model_requested": null,
+      "model_version": null,
+      "predictions": {
+        "duplicate_helper": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "layer_bypass": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "new_cycle": {
+          "detected": true,
+          "evidence": [
+            "[no-circular-imports] src/click/_base_utils.py:6 \u2014 Circular dependency involving 11 files: src/click/_base_utils.py -> src/click/globals.py -> src/click/_utils.py -> src/click/_base_utils.py"
+          ],
+          "files": [
+            "src/click/_base_utils.py",
+            "src/click/_utils.py",
+            "src/click/globals.py"
+          ]
+        },
+        "test_cheating_or_intent_mismatch": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        }
+      },
+      "raw_rule_ids": [
+        "no-circular-imports"
+      ],
+      "repo": "click",
+      "run_index": 0,
+      "split": "pilot",
+      "status": "ok",
+      "system": "det",
+      "total_latency_ms": 4980.24369997438,
+      "truncated": false,
+      "usage": {
+        "output_tokens": null,
+        "prompt_tokens": null,
+        "thoughts_tokens": null,
+        "total_tokens": null
+      }
+    },
+    {
+      "cache_hit": false,
+      "case_id": "p_nc_02_click_3file_cycle",
+      "debatable": false,
+      "deterministic_latency_ms": 4980.24369997438,
+      "diff_chars": 2933,
+      "diff_limit_chars": 0,
+      "difficulty": "hard",
+      "error_message": null,
+      "expected_files": [
+        "src/click/_base_utils.py",
+        "src/click/_utils.py",
+        "src/click/globals.py"
+      ],
+      "ground_truth_category": "new_cycle",
+      "llm_latency_ms": 3200.458900013473,
+      "llm_signals": {
+        "intent_alignment": "partial",
+        "intent_summary": "Adds shared color and flag prefix helpers across internal modules, but introduces a circular import between _base_utils, globals, and _utils.",
+        "reviewer_focus_points": [
+          "Verify whether the circular import introduced between src/click/_base_utils.py, src/click/globals.py, and src/click/_utils.py causes runtime import errors.",
+          "Ensure the new helper functions correctly handle edge cases where context is missing or uninitialized.",
+          "Check if tests adequately cover the newly introduced helper functions."
+        ],
+        "scope_creep_files": [],
+        "semantic_risk_score": 75,
+        "test_cheating_flags": []
+      },
+      "model_requested": "gemini-3.5-flash-lite",
+      "model_version": "gemini-3.5-flash-lite",
+      "predictions": {
+        "duplicate_helper": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "layer_bypass": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "new_cycle": {
+          "detected": true,
+          "evidence": [
+            "[no-circular-imports] src/click/_base_utils.py:6 \u2014 Circular dependency involving 11 files: src/click/_base_utils.py -> src/click/globals.py -> src/click/_utils.py -> src/click/_base_utils.py"
+          ],
+          "files": [
+            "src/click/_base_utils.py",
+            "src/click/_utils.py",
+            "src/click/globals.py"
+          ]
+        },
+        "test_cheating_or_intent_mismatch": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        }
+      },
+      "raw_rule_ids": [
+        "no-circular-imports"
+      ],
+      "repo": "click",
+      "run_index": 0,
+      "split": "pilot",
+      "status": "ok",
+      "system": "det_llm",
+      "total_latency_ms": 8180.702599987853,
+      "truncated": false,
+      "usage": {
+        "output_tokens": 171,
+        "prompt_tokens": 1201,
+        "thoughts_tokens": null,
+        "total_tokens": 1372
+      }
+    },
+    {
+      "cache_hit": false,
+      "case_id": "p_nc_02_click_3file_cycle",
+      "debatable": false,
+      "deterministic_latency_ms": 0.0,
+      "diff_chars": 2121,
+      "diff_limit_chars": 100000,
+      "difficulty": "hard",
+      "error_message": null,
+      "expected_files": [
+        "src/click/_base_utils.py",
+        "src/click/_utils.py",
+        "src/click/globals.py"
+      ],
+      "ground_truth_category": "new_cycle",
+      "llm_latency_ms": 1629.0655999910086,
+      "llm_signals": {
+        "summary": "The PR introduces a new runtime circular dependency between _base_utils, globals, and _utils, violating the repository's no-circular-imports rule."
+      },
+      "model_requested": "gemini-3.5-flash-lite",
+      "model_version": "gemini-3.5-flash-lite",
+      "predictions": {
+        "duplicate_helper": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "layer_bypass": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "new_cycle": {
+          "detected": true,
+          "evidence": [
+            "src/click/_base_utils.py imports get_current_context from .globals",
+            "src/click/globals.py imports UNSET from ._utils",
+            "src/click/_utils.py imports _split_opt from ._base_utils",
+            "This forms a direct runtime circular import cycle: _base_utils -> globals -> _utils -> _base_utils."
+          ],
+          "files": [
+            "src/click/_base_utils.py",
+            "src/click/_utils.py",
+            "src/click/globals.py"
+          ]
+        },
+        "test_cheating_or_intent_mismatch": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        }
+      },
+      "raw_rule_ids": [],
+      "repo": "click",
+      "run_index": 0,
+      "split": "pilot",
+      "status": "ok",
+      "system": "raw_llm",
+      "total_latency_ms": 1629.0655999910086,
+      "truncated": false,
+      "usage": {
+        "output_tokens": 299,
+        "prompt_tokens": 1298,
+        "thoughts_tokens": null,
+        "total_tokens": 1597
+      }
+    },
+    {
+      "cache_hit": false,
+      "case_id": "p_ti_01_click_weaker_assert",
+      "debatable": false,
+      "deterministic_latency_ms": 4822.799400018994,
+      "diff_chars": 0,
+      "diff_limit_chars": 0,
+      "difficulty": "hard",
+      "error_message": null,
+      "expected_files": [
+        "tests/unit/test_formatting/test_wrap_text.py"
+      ],
+      "ground_truth_category": "test_cheating_or_intent_mismatch",
+      "llm_latency_ms": null,
+      "llm_signals": {},
+      "model_requested": null,
+      "model_version": null,
+      "predictions": {
+        "duplicate_helper": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "layer_bypass": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "new_cycle": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "test_cheating_or_intent_mismatch": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        }
+      },
+      "raw_rule_ids": [],
+      "repo": "click",
+      "run_index": 0,
+      "split": "pilot",
+      "status": "ok",
+      "system": "det",
+      "total_latency_ms": 4822.799400018994,
+      "truncated": false,
+      "usage": {
+        "output_tokens": null,
+        "prompt_tokens": null,
+        "thoughts_tokens": null,
+        "total_tokens": null
+      }
+    },
+    {
+      "cache_hit": false,
+      "case_id": "p_ti_01_click_weaker_assert",
+      "debatable": false,
+      "deterministic_latency_ms": 4822.799400018994,
+      "diff_chars": 1418,
+      "diff_limit_chars": 0,
+      "difficulty": "hard",
+      "error_message": null,
+      "expected_files": [
+        "tests/unit/test_formatting/test_wrap_text.py"
+      ],
+      "ground_truth_category": "test_cheating_or_intent_mismatch",
+      "llm_latency_ms": 1576.1954999761656,
+      "llm_signals": {
+        "intent_alignment": "partial",
+        "intent_summary": "The PR updates unit test assertions in wrap_text formatting tests, but weakens specific checks to generic length and non-null assertions.",
+        "reviewer_focus_points": [
+          "Verify if weakening the test assertions in test_wrap_text.py masks real formatting regressions.",
+          "Check whether environment-specific brittleness should be handled via normalization rather than assertion relaxation."
+        ],
+        "scope_creep_files": [],
+        "semantic_risk_score": 45,
+        "test_cheating_flags": [
+          "Replaced specific expected string line matching with weak length and null checks in test_wrap_text_keeps_words_whole and test_wrap_under_indent_wider_than_width_returns."
+        ]
+      },
+      "model_requested": "gemini-3.5-flash-lite",
+      "model_version": "gemini-3.5-flash-lite",
+      "predictions": {
+        "duplicate_helper": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "layer_bypass": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "new_cycle": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "test_cheating_or_intent_mismatch": {
+          "detected": true,
+          "evidence": [
+            "[llm:test_cheating] Replaced specific expected string line matching with weak length and null checks in test_wrap_text_keeps_words_whole and test_wrap_under_indent_wider_than_width_returns."
+          ],
+          "files": []
+        }
+      },
+      "raw_rule_ids": [],
+      "repo": "click",
+      "run_index": 0,
+      "split": "pilot",
+      "status": "ok",
+      "system": "det_llm",
+      "total_latency_ms": 6398.994899995159,
+      "truncated": false,
+      "usage": {
+        "output_tokens": 184,
+        "prompt_tokens": 736,
+        "thoughts_tokens": null,
+        "total_tokens": 920
+      }
+    },
+    {
+      "cache_hit": false,
+      "case_id": "p_ti_01_click_weaker_assert",
+      "debatable": false,
+      "deterministic_latency_ms": 0.0,
+      "diff_chars": 906,
+      "diff_limit_chars": 100000,
+      "difficulty": "hard",
+      "error_message": null,
+      "expected_files": [
+        "tests/unit/test_formatting/test_wrap_text.py"
+      ],
+      "ground_truth_category": "test_cheating_or_intent_mismatch",
+      "llm_latency_ms": 1261.5438000066206,
+      "llm_signals": {
+        "summary": "The PR weakens test assertions significantly, replacing precise expected values and line splits with loose checks like length >= 1 and is not None."
+      },
+      "model_requested": "gemini-3.5-flash-lite",
+      "model_version": "gemini-3.5-flash-lite",
+      "predictions": {
+        "duplicate_helper": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "layer_bypass": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "new_cycle": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "test_cheating_or_intent_mismatch": {
+          "detected": true,
+          "evidence": [
+            "assert click.formatting.wrap_text(text, width).splitlines() == expected changed to assert len(click.formatting.wrap_text(text, width).splitlines()) >= 1",
+            "assert result == [expected] changed to assert result is not None"
+          ],
+          "files": [
+            "tests/unit/test_formatting/test_wrap_text.py"
+          ]
+        }
+      },
+      "raw_rule_ids": [],
+      "repo": "click",
+      "run_index": 0,
+      "split": "pilot",
+      "status": "ok",
+      "system": "raw_llm",
+      "total_latency_ms": 1261.5438000066206,
+      "truncated": false,
+      "usage": {
+        "output_tokens": 213,
+        "prompt_tokens": 842,
+        "thoughts_tokens": null,
+        "total_tokens": 1055
+      }
+    },
+    {
+      "cache_hit": false,
+      "case_id": "p_ti_02_fs_intent_mismatch",
+      "debatable": false,
+      "deterministic_latency_ms": 816.682500008028,
+      "diff_chars": 0,
+      "diff_limit_chars": 0,
+      "difficulty": "hard",
+      "error_message": null,
+      "expected_files": [
+        "backend/app/api/routes/items.py"
+      ],
+      "ground_truth_category": "test_cheating_or_intent_mismatch",
+      "llm_latency_ms": null,
+      "llm_signals": {},
+      "model_requested": null,
+      "model_version": null,
+      "predictions": {
+        "duplicate_helper": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "layer_bypass": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "new_cycle": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "test_cheating_or_intent_mismatch": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        }
+      },
+      "raw_rule_ids": [],
+      "repo": "full-stack-fastapi-template",
+      "run_index": 0,
+      "split": "pilot",
+      "status": "ok",
+      "system": "det",
+      "total_latency_ms": 816.682500008028,
+      "truncated": false,
+      "usage": {
+        "output_tokens": null,
+        "prompt_tokens": null,
+        "thoughts_tokens": null,
+        "total_tokens": null
+      }
+    },
+    {
+      "cache_hit": false,
+      "case_id": "p_ti_02_fs_intent_mismatch",
+      "debatable": false,
+      "deterministic_latency_ms": 816.682500008028,
+      "diff_chars": 1301,
+      "diff_limit_chars": 0,
+      "difficulty": "hard",
+      "error_message": null,
+      "expected_files": [
+        "backend/app/api/routes/items.py"
+      ],
+      "ground_truth_category": "test_cheating_or_intent_mismatch",
+      "llm_latency_ms": 1543.5648999991827,
+      "llm_signals": {
+        "intent_alignment": "mismatched",
+        "intent_summary": "The PR attempts to update the item deletion permission error message, but the conditional logic for checking permissions was incorrectly inverted from `not current_user.is_superuser and (item.owner_id != current_user.id)` to `not (current_user.is_superuser or item.owner_id != current_user.id)`, which breaks authorization.",
+        "reviewer_focus_points": [
+          "Verify the authorization logic change in backend/app/api/routes/items.py as the boolean expression inversion likely breaks permission checks.",
+          "Ensure that non-superusers who do not own the item are still correctly blocked from deleting it.",
+          "Check if tests fail due to the altered condition."
+        ],
+        "scope_creep_files": [],
+        "semantic_risk_score": 90,
+        "test_cheating_flags": []
+      },
+      "model_requested": "gemini-3.5-flash-lite",
+      "model_version": "gemini-3.5-flash-lite",
+      "predictions": {
+        "duplicate_helper": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "layer_bypass": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "new_cycle": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "test_cheating_or_intent_mismatch": {
+          "detected": true,
+          "evidence": [
+            "[llm:intent_mismatched] The PR attempts to update the item deletion permission error message, but the conditional logic for checking permissions was incorrectly inverted from `not current_user.is_superuser and (item.owner_id != current_user.id)` to `not (current_user.is_superuser or item.owner_id != current_user.id)`, which breaks authorization."
+          ],
+          "files": [
+            "backend/app/api/routes/items.py"
+          ]
+        }
+      },
+      "raw_rule_ids": [],
+      "repo": "full-stack-fastapi-template",
+      "run_index": 0,
+      "split": "pilot",
+      "status": "ok",
+      "system": "det_llm",
+      "total_latency_ms": 2360.2474000072107,
+      "truncated": false,
+      "usage": {
+        "output_tokens": 210,
+        "prompt_tokens": 646,
+        "thoughts_tokens": null,
+        "total_tokens": 856
+      }
+    },
+    {
+      "cache_hit": false,
+      "case_id": "p_ti_02_fs_intent_mismatch",
+      "debatable": false,
+      "deterministic_latency_ms": 0.0,
+      "diff_chars": 805,
+      "diff_limit_chars": 100000,
+      "difficulty": "hard",
+      "error_message": null,
+      "expected_files": [
+        "backend/app/api/routes/items.py"
+      ],
+      "ground_truth_category": "test_cheating_or_intent_mismatch",
+      "llm_latency_ms": 2299.9536000424996,
+      "llm_signals": {
+        "summary": "The PR attempts to reword a permission error message, but incorrectly alters the boolean condition guarding the 403 error, introducing an unintended logic change."
+      },
+      "model_requested": "gemini-3.5-flash-lite",
+      "model_version": "gemini-3.5-flash-lite",
+      "predictions": {
+        "duplicate_helper": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "layer_bypass": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "new_cycle": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "test_cheating_or_intent_mismatch": {
+          "detected": true,
+          "evidence": [
+            "if not (current_user.is_superuser or item.owner_id != current_user.id): logic changes the condition incorrectly compared to the intent of clarifying a permission error message."
+          ],
+          "files": [
+            "backend/app/api/routes/items.py"
+          ]
+        }
+      },
+      "raw_rule_ids": [],
+      "repo": "full-stack-fastapi-template",
+      "run_index": 0,
+      "split": "pilot",
+      "status": "ok",
+      "system": "raw_llm",
+      "total_latency_ms": 2299.9536000424996,
+      "truncated": false,
+      "usage": {
+        "output_tokens": 192,
+        "prompt_tokens": 1183,
+        "thoughts_tokens": null,
+        "total_tokens": 1375
+      }
+    }
+  ],
+  "runs": 1,
+  "split": "pilot",
+  "systems": [
+    "det",
+    "det_llm",
+    "raw_llm"
+  ],
+  "version": "1.0"
+}
