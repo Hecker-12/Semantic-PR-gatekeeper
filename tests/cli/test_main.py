@@ -357,6 +357,8 @@ def test_cli_llm_help_and_flag_validation(tmp_path: Path) -> None:
     assert "--intent-file" in help_text
     assert "--llm-model" in help_text
     assert "--llm-timeout" in help_text
+    assert "pattern-based" in help_text.lower()
+    assert "miss secrets" in help_text.lower()
 
     intent = tmp_path / "intent.txt"
     intent.write_text("Fix bug.\n", encoding="utf-8")

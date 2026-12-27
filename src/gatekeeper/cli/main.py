@@ -460,7 +460,10 @@ def check(
         bool,
         typer.Option(
             "--llm",
-            help="Run advisory LLM Intent vs. Diff verifier (requires --base and --intent-file).",
+            help=(
+                "Run advisory LLM Intent vs. Diff verifier (requires --base and --intent-file). "
+                "Secret redaction is pattern-based and can miss secrets."
+            ),
         ),
     ] = False,
     intent_file: Annotated[

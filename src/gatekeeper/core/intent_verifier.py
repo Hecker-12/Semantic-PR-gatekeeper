@@ -109,16 +109,25 @@ _TOKEN_PATTERNS: tuple[re.Pattern[str], ...] = (
     re.compile(r"\b(?:gh[pousr]_[0-9A-Za-z]{20,}|github_pat_[0-9A-Za-z_]{20,})\b"),
     re.compile(r"\b(?:AKIA|ASIA)[0-9A-Z]{16}\b"),
     re.compile(r"\bsk-(?:ant-)?[0-9A-Za-z_-]{20,}\b"),
-    re.compile(r"\b(?:rk|pk)_live_[0-9A-Za-z]{20,}\b"),
+    re.compile(r"\b(?:(?:sk|rk)_(?:live|test)|pk_live|rk)_[0-9A-Za-z_]{12,}\b"),
     re.compile(r"\bxox[baprs]-[0-9A-Za-z-]{10,}\b"),
     re.compile(r"\beyJ[0-9A-Za-z_-]{8,}\.eyJ[0-9A-Za-z_-]{8,}\.[0-9A-Za-z_-]{8,}\b"),
 )
+_URL_CREDENTIAL_RE = re.compile(
+    r"""(?P<prefix>[A-Za-z][A-Za-z0-9+.\-]*://[^:/?#\s"'<>]*:)(?P<password>[^/\s"'<>]+)(?P<at>@)"""
+)
 _BEARER_RE = re.compile(r"(?i)(\bBearer\s+)([A-Za-z0-9._~+/=-]{16,})")
+_TYPE_ANNOTATION = r"""[A-Za-z_][A-Za-z0-9_.\[\],'"?]*(?:\s*\|\s*[A-Za-z_][A-Za-z0-9_.\[\],'"?]*)*"""
 _ASSIGNMENT_RE = re.compile(
-    r"""(?i)(?P<prefix>\b(?:api[_-]?key|apikey|secret[_-]?key|client[_-]?secret|"""
-    r"""access[_-]?key|access[_-]?token|auth[_-]?token|private[_-]?key|"""
-    r"""password|passwd|pwd|secret|token)["']?\s*[:=]\s*)(?P<quote>["']?)"""
-    r"""(?P<value>[^\s"'`,;)}\]]{8,})(?P=quote)"""
+    r"""(?i)(?P<prefix>["']?[A-Za-z0-9_.-]*(?:api[_-]?key|apikey|secret|password|passwd|pwd|"""
+    r"""token|private[_-]?key|access[_-]?key|client[_-]?secret|credential|auth[_-]?key)"""
+    r"""[A-Za-z0-9_.-]*["']?\s*(?:[:]\s*"""
+    + _TYPE_ANNOTATION
+    + r"""\s*=|[:=])\s*)(?:"""
+    r""""(?P<dq_val>(?:\\.|[^"\\\r\n])+)"|"""
+    r"""'(?P<sq_val>(?:\\.|[^'\\\r\n])+)'|"""
+    r"""(?P<unquoted>[^\s"'`,;)}\](\[]{6,}+)(?!\s*[\(\[])"""
+    r""")"""
 )
 _PLACEHOLDER_PREFIXES = (
     "your_",
@@ -141,9 +150,28 @@ _PLACEHOLDER_PREFIXES = (
     "environ[",
     "settings.",
     "config.",
+    "self.",
+    "cls.",
     "${",
+    "$",
     "<",
-    "[redacted",
+)
+_URL_PLACEHOLDER_PREFIXES = (
+    "your_",
+    "your-",
+    "replace_",
+    "replace-",
+    "example",
+    "changeme",
+    "dummy",
+    "fake_",
+    "fake-",
+    "placeholder",
+    "redacted",
+    "sample",
+    "${",
+    "$",
+    "<",
 )
 _PLACEHOLDER_EXACT = frozenset(
     {
@@ -261,12 +289,33 @@ def is_sensitive_path(rel_path: str) -> bool:
 
 
 def _looks_like_placeholder(value: str) -> bool:
-    lowered = value.strip().lower()
+    stripped = value.strip()
+    if not stripped:
+        return True
+    lowered = stripped.lower()
+    if lowered == REDACTED_PLACEHOLDER.lower():
+        return True
     if lowered in _PLACEHOLDER_EXACT:
         return True
     if any(lowered.startswith(prefix) for prefix in _PLACEHOLDER_PREFIXES):
         return True
-    if value.startswith("{") and value.endswith("}"):
+    if stripped.startswith("{") and stripped.endswith("}"):
+        return True
+    if len(set(lowered)) <= 1:
+        return True
+    return False
+
+
+def _looks_like_url_placeholder(value: str) -> bool:
+    stripped = value.strip()
+    if not stripped:
+        return True
+    lowered = stripped.lower()
+    if lowered == REDACTED_PLACEHOLDER.lower():
+        return True
+    if any(lowered.startswith(prefix) for prefix in _URL_PLACEHOLDER_PREFIXES):
+        return True
+    if stripped.startswith("{") and stripped.endswith("}"):
         return True
     if len(set(lowered)) <= 1:
         return True
@@ -303,6 +352,16 @@ def redact_secrets(
         out, n = pattern.subn(REDACTED_PLACEHOLDER, out)
         count += n
 
+    def _url_sub(match: re.Match[str]) -> str:
+        nonlocal count
+        password = match.group("password")
+        if _looks_like_url_placeholder(password):
+            return match.group(0)
+        count += 1
+        return f"{match.group('prefix')}{REDACTED_PLACEHOLDER}{match.group('at')}"
+
+    out = _URL_CREDENTIAL_RE.sub(_url_sub, out)
+
     def _bearer_sub(match: re.Match[str]) -> str:
         nonlocal count
         token = match.group(2)
@@ -315,12 +374,23 @@ def redact_secrets(
 
     def _assignment_sub(match: re.Match[str]) -> str:
         nonlocal count
-        value = match.group("value")
-        if value == REDACTED_PLACEHOLDER or _looks_like_placeholder(value):
+        dq_val = match.group("dq_val")
+        sq_val = match.group("sq_val")
+        if dq_val is not None:
+            if _looks_like_placeholder(dq_val):
+                return match.group(0)
+            count += 1
+            return f'{match.group("prefix")}"{REDACTED_PLACEHOLDER}"'
+        if sq_val is not None:
+            if _looks_like_placeholder(sq_val):
+                return match.group(0)
+            count += 1
+            return f"{match.group('prefix')}'{REDACTED_PLACEHOLDER}'"
+        unquoted = match.group("unquoted")
+        if unquoted is None or _looks_like_placeholder(unquoted):
             return match.group(0)
         count += 1
-        quote = match.group("quote")
-        return f"{match.group('prefix')}{quote}{REDACTED_PLACEHOLDER}{quote}"
+        return f"{match.group('prefix')}{REDACTED_PLACEHOLDER}"
 
     out = _ASSIGNMENT_RE.sub(_assignment_sub, out)
     return out, count

@@ -857,3 +857,115 @@ def test_run_check_llm_is_advisory_and_never_sends_sensitive_files(tmp_path: Pat
     bad_intent.write_text("SECRET=1234567890\n", encoding="utf-8")
     with pytest.raises(CheckError, match="sensitive file"):
         run_check(repo, base="main", llm=True, intent_file=bad_intent, llm_client=fake)
+
+
+def test_secret_redaction_extended_patterns_and_formats() -> None:
+    # Fake values only.
+    db_pw = "FakeDbPass99!"
+    aws_secret = "FakeAwsSecretKey0123456789abcdef"
+    stripe_live = "sk_live_" + "a1b2c3d4e5f6g7h8i9j0"
+    stripe_test = "sk_test_" + "z9y8x7w6v5u4t3s2r1q0"
+    stripe_rk = "rk_live_" + "m1n2o3p4q5r6s7t8u9v0"
+    stripe_rk_generic = "rk_fake_" + "k1l2m3n4o5p6q7r8s9t0"
+    gemini_fake = "FakeGeminiKeyValue987654"
+    spaced_pw = "fake horse battery staple"
+    url_pw = "FakeUrlPass77"
+
+    # 1. Keywords anywhere in name, type annotations, spaced quoted values,
+    #    URL credentials, and Stripe keys across .env, YAML, and JSON forms.
+    cases: list[tuple[str, tuple[str, ...]]] = [
+        # .env style
+        (f"DB_PASSWORD={db_pw}", (db_pw,)),
+        (f"AWS_SECRET_ACCESS_KEY={aws_secret}", (aws_secret,)),
+        (f"STRIPE_SECRET_KEY={stripe_live}", (stripe_live,)),
+        (f"GEMINI_API_KEY={gemini_fake}", (gemini_fake,)),
+        (f'DB_PASSWORD="{spaced_pw}"', (spaced_pw, "horse", "staple")),
+        (f"DATABASE_URL=postgres://appuser:{url_pw}@db.example.com:5432/app", (url_pw,)),
+        (f"REDIS_URL=redis://:{url_pw}@cache.example.com:6379/0", (url_pw,)),
+        # YAML style
+        (f"db_password: {db_pw}", (db_pw,)),
+        (f'aws_secret_access_key: "{aws_secret}"', (aws_secret,)),
+        (f"stripe_secret_key: '{stripe_test}'", (stripe_test,)),
+        (f"gemini_api_key: {gemini_fake}", (gemini_fake,)),
+        (f'app_password: "{spaced_pw}"', (spaced_pw, "battery")),
+        (f"broker_url: amqps://svc:{url_pw}@mq.example.com/vhost", (url_pw,)),
+        # JSON style
+        (f'{{"DB_PASSWORD": "{db_pw}"}}', (db_pw,)),
+        (f'{{"AWS_SECRET_ACCESS_KEY": "{aws_secret}"}}', (aws_secret,)),
+        (f'{{"STRIPE_SECRET_KEY": "{stripe_rk}"}}', (stripe_rk,)),
+        (f'{{"GEMINI_API_KEY": "{gemini_fake}"}}', (gemini_fake,)),
+        (f'{{"user_password": "{spaced_pw}"}}', (spaced_pw, "horse")),
+        (f'{{"dsn": "https://bot:{url_pw}@git.example.com/repo.git"}}', (url_pw,)),
+        # Type-annotated assignments
+        (f'password: str = "{spaced_pw}"', (spaced_pw, "horse")),
+        (f"api_key: str | None = '{gemini_fake}'", (gemini_fake,)),
+        (f"DB_PASSWORD: Optional[str] = '{db_pw}'", (db_pw,)),
+        # Standalone Stripe keys (sk_live_, sk_test_, rk_)
+        (f"Using {stripe_live} in billing", (stripe_live,)),
+        (f"Using {stripe_test} in staging", (stripe_test,)),
+        (f"Using {stripe_rk} for webhook", (stripe_rk,)),
+        (f"Using {stripe_rk_generic} for reader", (stripe_rk_generic,)),
+        # Quoted value containing an already-matched token plus trailing text
+        (f'STRIPE_SECRET_KEY = "{stripe_test} extra secret tail"', (stripe_test, "extra secret tail")),
+    ]
+
+    for raw_text, forbidden in cases:
+        redacted, count = redact_secrets(raw_text)
+        assert count >= 1, f"Expected redaction for: {raw_text!r}"
+        assert REDACTED_PLACEHOLDER in redacted, f"Missing placeholder for: {raw_text!r}"
+        for secret_part in forbidden:
+            assert secret_part not in redacted, f"Leaked {secret_part!r} in {redacted!r}"
+
+    # Verify redaction inside BOTH intent text AND diff hunks.
+    intent_text = (
+        f"DB_PASSWORD=\"{spaced_pw}\"\n"
+        f"url: postgres://user:{url_pw}@db.internal/main\n"
+        f"key: {stripe_test}\n"
+        f"rk: {stripe_rk_generic}\n"
+    )
+    diff_text = (
+        "diff --git a/services/settings.py b/services/settings.py\n"
+        "@@ -1,2 +1,9 @@\n"
+        " keep_me = 1\n"
+        f"+AWS_SECRET_ACCESS_KEY={aws_secret}\n"
+        f'+password: str = "{spaced_pw}"\n'
+        f'+{{"GEMINI_API_KEY": "{gemini_fake}"}}\n'
+        f"+stripe_secret_key: {stripe_live}\n"
+        f"+dsn = 'https://admin:{url_pw}@api.example.com/v1'\n"
+        "+token = get_token()\n"
+        '+api_key = os.getenv("API_KEY")\n'
+        '+db_password = os.environ["DB_PASSWORD"]\n'
+    )
+    payload = build_verification_payload(
+        intent_text=intent_text,
+        changed_files=[("services/settings.py", "modified")],
+        blast_radius=[],
+        findings=[],
+        file_diffs={"services/settings.py": diff_text},
+    )
+    for leaked in (db_pw, aws_secret, stripe_live, stripe_test, stripe_rk_generic, gemini_fake, spaced_pw, url_pw):
+        assert leaked not in payload.prompt, f"Leaked {leaked!r} in payload"
+    assert "keep_me = 1" in payload.prompt
+    assert "token = get_token()" in payload.prompt
+    assert 'os.getenv("API_KEY")' in payload.prompt
+    assert 'os.environ["DB_PASSWORD"]' in payload.prompt
+    assert payload.is_partial is True
+
+    # Non-secrets / placeholders / unquoted code must stay unredacted.
+    safe_cases = [
+        'api_key = os.getenv("API_KEY")',
+        'DB_PASSWORD = os.environ["DB_PASSWORD"]',
+        'AWS_SECRET_ACCESS_KEY = os.environ.get("AWS_SECRET_ACCESS_KEY")',
+        "token = get_token()",
+        "password: str = get_password()",
+        "api_key = self.api_key",
+        'DB_PASSWORD = "YOUR_DB_PASSWORD_HERE"',
+        'STRIPE_SECRET_KEY = "<insert-stripe-key>"',
+        'password = "changeme"',
+        "GEMINI_API_KEY=${GEMINI_API_KEY}",
+        "DB_PASSWORD=$EXISTING_DB_PASSWORD",
+    ]
+    for safe_text in safe_cases:
+        redacted, count = redact_secrets(safe_text)
+        assert count == 0, f"False positive redaction for: {safe_text!r} -> {redacted!r}"
+        assert redacted == safe_text
