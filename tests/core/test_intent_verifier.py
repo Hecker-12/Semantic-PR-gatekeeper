@@ -994,10 +994,10 @@ def test_backstop_high_entropy_and_secret_line_literals_and_basic_auth() -> None
         assert secret_val not in redacted, f"Leaked {secret_val!r} in {redacted!r}"
         assert REDACTED_PLACEHOLDER in redacted
 
-    # 2. On a line mentioning a secret keyword, redact all string literals
+    # 2. When a secret keyword is in the receiver, redact all string literals
     #    including f-, b-, and triple-quoted ones.
     line_cases = [
-        ('msg = f"sent password value {pw}"', "sent password value"),
+        ('password_msg = f"sent password value {pw}"', "sent password value"),
         ('raw_secret = b"demo_bytes_value_99"', "demo_bytes_value_99"),
         ('token_blob = """alpha beta\ngamma delta"""', "alpha beta"),
         ("auth_secret = '''one two\nthree four'''", "three four"),
@@ -1079,3 +1079,36 @@ def test_backstop_high_entropy_and_secret_line_literals_and_basic_auth() -> None
         redacted, count = redact_secrets(safe_text)
         assert count == 0, f"False positive redaction for: {safe_text!r} -> {redacted!r}"
         assert redacted == safe_text
+
+
+def test_keyword_rule_triggers_only_on_value_receivers() -> None:
+    # Must be sent completely unchanged (keyword not in a value receiver).
+    unchanged_lines = [
+        'assert parse_token("abc") == "expected-result"',
+        'mode = tokens[0].decode("utf-8")',
+        'if token.type == "identifier": raise ValueError("bad token")',
+        'assert get_password_policy() == "strict"',
+        'log.info("secret rotation finished")',
+    ]
+    for line in unchanged_lines:
+        redacted, count = redact_secrets(line)
+        assert count == 0, f"Unexpected redaction for: {line!r} -> {redacted!r}"
+        assert redacted == line
+
+    # Must redact literals when keyword IS part of the value receiver:
+    # assignment target, subscript key, dict key, keyword arg, or os.getenv/environ env-var name.
+    receiver_cases: list[tuple[str, tuple[str, ...], tuple[str, ...]]] = [
+        ('headers["x-auth-token"] = "demo_header_val"', ("demo_header_val",), ('headers["x-auth-token"]',)),
+        ('cfg = {"db_password": "demo_dict_val", "host": "db.local"}', ("demo_dict_val",), ('"db_password"', '"host": "db.local"')),
+        ('connect(password=f"pw-{user}", host="db.local")', ("pw-{user}",), ('host="db.local"',)),
+        ('x = os.getenv("MY_PASSWORD", "fallback_val_99")', ("fallback_val_99",), ('os.getenv("MY_PASSWORD"',)),
+        ('x = os.environ.get("API_KEY", b"fallback_bytes")', ("fallback_bytes",), ('os.environ.get("API_KEY"',)),
+        ('password_msg = f"sent value {pw}"', ("sent value",), ("password_msg =",)),
+    ]
+    for raw_text, must_hide, must_keep in receiver_cases:
+        redacted, count = redact_secrets(raw_text)
+        assert count >= 1, f"Expected redaction for: {raw_text!r}"
+        for hidden in must_hide:
+            assert hidden not in redacted, f"Leaked {hidden!r} in {redacted!r}"
+        for kept in must_keep:
+            assert kept in redacted, f"Over-redacted {kept!r} in {redacted!r}"

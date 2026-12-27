@@ -120,9 +120,10 @@ _URL_CREDENTIAL_RE = re.compile(
 )
 _BEARER_RE = re.compile(r"(?i)(\bBearer\s+)([A-Za-z0-9._~+/=-]{16,})")
 _BASIC_AUTH_RE = re.compile(r"(?i)(\bBasic\s+)([A-Za-z0-9+/=]{8,})")
-_SECRET_KEYWORD_RE = re.compile(
-    r"(?i)(?:api[_-]?key|apikey|secret|password|passwd|pwd|token|"
-    r"private[_-]?key|access[_-]?key|client[_-]?secret|credential|auth[_-]?key)"
+_SECRET_KEY_PART_RE = re.compile(
+    r"(?i)(?:api[_-]?key|apikey|secret|password|passwd|pwd|"
+    r"private[_-]?key|access[_-]?key|client[_-]?secret|credential|auth[_-]?key|"
+    r"(?<![a-z])token(?![a-z]))"
 )
 _STRING_LITERAL_RE = re.compile(
     r"""(?<![A-Za-z0-9_])(?P<prefix>[rubfRUBF]{0,2})(?P<quote>\"\"\"|'''|"|')(?P<value>(?:\\.|(?!\2)[\s\S])*?)(?P=quote)"""
@@ -135,6 +136,30 @@ _TRIPLE_QUOTE_OPEN_RE = re.compile(
 )
 _ENV_LOOKUP_PREFIX_RE = re.compile(
     r"""(?i)(?:os\.getenv|os\.environ\.get|getenv)\(\s*$|os\.environ\[\s*$|environ\[\s*$"""
+)
+_TYPE_ANNOTATION = r"""[A-Za-z_][A-Za-z0-9_.\[\],'"?]*(?:\s*\|\s*[A-Za-z_][A-Za-z0-9_.\[\],'"?]*)*"""
+_RECEIVER_ASSIGN_RE = re.compile(
+    r"""(?<![=!<>A-Za-z0-9_.])(?P<name>[A-Za-z_][A-Za-z0-9_.]*)\s*(?::\s*"""
+    + _TYPE_ANNOTATION
+    + r"""\s*)?(?<![=!<>])=(?!=)\s*"""
+)
+_RECEIVER_SUBSCRIPT_RE = re.compile(
+    r"""\[\s*(?P<quote>["'])(?P<key>[^"'\r\n]+)(?P=quote)\s*\]\s*(?<![=!<>])=(?!=)\s*"""
+)
+_RECEIVER_DICT_KEY_RE = re.compile(
+    r"""(?P<quote>["'])(?P<key>[^"'\r\n]+)(?P=quote)\s*:\s*"""
+)
+_RECEIVER_YAML_KEY_RE = re.compile(
+    r"""^\s*[+\- ]?(?P<key>[A-Za-z0-9_.-]+)\s*:\s*"""
+)
+_RECEIVER_GETENV_FALLBACK_RE = re.compile(
+    r"""(?i)(?:os\.getenv|os\.environ\.get|getenv)\(\s*(?P<quote>["'])(?P<key>[^"'\r\n]+)(?P=quote)\s*,\s*"""
+)
+_RECEIVER_ENVIRON_OR_RE = re.compile(
+    r"""(?i)(?:os\.environ|environ)\[\s*(?P<quote>["'])(?P<key>[^"'\r\n]+)(?P=quote)\s*\]\s*or\s+"""
+)
+_PYTHON_CONTROL_KEYWORDS = frozenset(
+    {"if", "elif", "for", "while", "def", "class", "with", "except", "try", "else", "finally", "match", "case"}
 )
 _UNQUOTED_VALUE_RE = re.compile(
     r"""(?m)^(?P<prefix>\s*[+\- ]?(?:export\s+)?["']?[A-Za-z0-9_.-]+["']?\s*[:=]\s*)(?P<value>[^\s"'`,;)}\](\[]{12,}+)(?!\s*[\(\[])"""
@@ -156,7 +181,6 @@ _FILE_PATH_EXTENSIONS = frozenset(
     }
 )
 _HIGH_ENTROPY_THRESHOLD = 3.5
-_TYPE_ANNOTATION = r"""[A-Za-z_][A-Za-z0-9_.\[\],'"?]*(?:\s*\|\s*[A-Za-z_][A-Za-z0-9_.\[\],'"?]*)*"""
 _ASSIGNMENT_RE = re.compile(
     r"""(?i)(?P<prefix>["']?[A-Za-z0-9_.-]*(?:api[_-]?key|apikey|secret|password|passwd|pwd|"""
     r"""token|private[_-]?key|access[_-]?key|client[_-]?secret|credential|auth[_-]?key)"""
@@ -425,17 +449,159 @@ def _looks_random_secret(value: str) -> bool:
     return _shannon_entropy(value) >= _HIGH_ENTROPY_THRESHOLD
 
 
+def _name_has_secret_keyword(name: str) -> bool:
+    """Return True if an identifier/key name contains a secret keyword.
+
+    Inspects only the final segment of dotted names (so `token.type` -> `type`
+    is False) and excludes plural `tokens`.
+    """
+    last_segment = name.rsplit(".", 1)[-1]
+    if not last_segment:
+        return False
+    split_camel = re.sub(r"([a-z0-9])([A-Z])", r"\1_\2", last_segment)
+    return _SECRET_KEY_PART_RE.search(split_camel) is not None
+
+
+def _string_spans(line: str) -> list[tuple[int, int]]:
+    return [(m.start(), m.end()) for m in _SINGLE_LINE_STRING_RE.finditer(line)]
+
+
+def _pos_in_spans(pos: int, spans: Sequence[tuple[int, int]]) -> bool:
+    return any(start <= pos < end for start, end in spans)
+
+
+def _paren_depth_at(line: str, pos: int, str_spans: Sequence[tuple[int, int]]) -> int:
+    depth = 0
+    for idx in range(pos):
+        if _pos_in_spans(idx, str_spans):
+            continue
+        ch = line[idx]
+        if ch in "([{":
+            depth += 1
+        elif ch in ")]}" and depth > 0:
+            depth -= 1
+    return depth
+
+
+def _find_value_span_end(line: str, start: int, *, stop_on_comma: bool) -> int:
+    """Find the end offset of a receiver's value expression on a single line."""
+    length = len(line)
+    idx = start
+    depth = 0
+    active_quote: str | None = None
+
+    while idx < length:
+        ch = line[idx]
+        if active_quote is not None:
+            if ch == "\\" and idx + 1 < length:
+                idx += 2
+                continue
+            if line.startswith(active_quote, idx):
+                idx += len(active_quote)
+                active_quote = None
+                continue
+            idx += 1
+            continue
+
+        if ch in ("\r", "\n"):
+            break
+        if line.startswith('"""', idx) or line.startswith("'''", idx):
+            active_quote = line[idx : idx + 3]
+            idx += 3
+            continue
+        if ch in ('"', "'"):
+            active_quote = ch
+            idx += 1
+            continue
+        if ch in "([{":
+            depth += 1
+        elif ch in ")]}":
+            if depth == 0:
+                break
+            depth -= 1
+        elif depth == 0 and ch == ";":
+            break
+        elif depth == 0 and stop_on_comma and ch == ",":
+            break
+        idx += 1
+
+    return idx
+
+
+def _collect_secret_value_spans(line: str) -> list[tuple[int, int]]:
+    """Return merged `(start, end)` value spans whose receiver has a secret keyword."""
+    str_spans = _string_spans(line)
+    raw_spans: list[tuple[int, int]] = []
+
+    for m in _RECEIVER_ASSIGN_RE.finditer(line):
+        if _pos_in_spans(m.start(), str_spans):
+            continue
+        if not _name_has_secret_keyword(m.group("name")):
+            continue
+        stop_comma = _paren_depth_at(line, m.start(), str_spans) > 0
+        raw_spans.append((m.end(), _find_value_span_end(line, m.end(), stop_on_comma=stop_comma)))
+
+    for m in _RECEIVER_SUBSCRIPT_RE.finditer(line):
+        if _pos_in_spans(m.start(), str_spans):
+            continue
+        if not _name_has_secret_keyword(m.group("key")):
+            continue
+        raw_spans.append((m.end(), _find_value_span_end(line, m.end(), stop_on_comma=False)))
+
+    for m in _RECEIVER_DICT_KEY_RE.finditer(line):
+        if not _name_has_secret_keyword(m.group("key")):
+            continue
+        raw_spans.append((m.end(), _find_value_span_end(line, m.end(), stop_on_comma=True)))
+
+    yaml_m = _RECEIVER_YAML_KEY_RE.match(line)
+    if yaml_m is not None:
+        key = yaml_m.group("key")
+        if key.lower() not in _PYTHON_CONTROL_KEYWORDS and _name_has_secret_keyword(key):
+            # Ignore Python type annotations already handled by `_RECEIVER_ASSIGN_RE`.
+            rest = line[yaml_m.end() :]
+            if not re.match(r"^" + _TYPE_ANNOTATION + r"\s*=", rest):
+                raw_spans.append((yaml_m.end(), _find_value_span_end(line, yaml_m.end(), stop_on_comma=False)))
+
+    for m in _RECEIVER_GETENV_FALLBACK_RE.finditer(line):
+        if _pos_in_spans(m.start(), str_spans):
+            continue
+        if not _name_has_secret_keyword(m.group("key")):
+            continue
+        raw_spans.append((m.end(), _find_value_span_end(line, m.end(), stop_on_comma=True)))
+
+    for m in _RECEIVER_ENVIRON_OR_RE.finditer(line):
+        if _pos_in_spans(m.start(), str_spans):
+            continue
+        if not _name_has_secret_keyword(m.group("key")):
+            continue
+        raw_spans.append((m.end(), _find_value_span_end(line, m.end(), stop_on_comma=False)))
+
+    if not raw_spans:
+        return []
+
+    raw_spans.sort()
+    merged: list[tuple[int, int]] = [raw_spans[0]]
+    for start, end in raw_spans[1:]:
+        prev_start, prev_end = merged[-1]
+        if start <= prev_end:
+            merged[-1] = (prev_start, max(prev_end, end))
+        else:
+            merged.append((start, end))
+    return merged
+
+
 def _redact_secret_keyword_literals(
     text: str,
     *,
     redact_unclosed_triple: bool = False,
 ) -> tuple[str, int]:
-    """Redact all string literals on lines mentioning a secret keyword.
+    """Redact string literals assigned to a secret-named receiver.
 
-    Preserves `os.getenv(...)` / `os.environ[...]` env-var names, dict/JSON keys
-    immediately followed by `:`, and obvious placeholders.
+    Triggers only when a secret keyword is in an assignment target, subscript
+    key, dict/YAML key, keyword argument, or `os.getenv`/`os.environ` env-var
+    name (keeping the env-var name itself unredacted and redacting fallbacks).
     """
-    if not _SECRET_KEYWORD_RE.search(text):
+    if not _SECRET_KEY_PART_RE.search(re.sub(r"([a-z0-9])([A-Z])", r"\1_\2", text)):
         return text, 0
 
     count = 0
@@ -445,24 +611,25 @@ def _redact_secret_keyword_literals(
 
     while idx < len(lines):
         line = lines[idx]
-        if not _SECRET_KEYWORD_RE.search(line):
+        value_spans = _collect_secret_value_spans(line)
+        if not value_spans:
             out_parts.append(line)
             idx += 1
             continue
 
-        # Check for multi-line triple-quoted string starting on this line.
+        # Check for multi-line triple-quoted string starting in a secret value span.
         triple_handled = False
         for m_open in _TRIPLE_QUOTE_OPEN_RE.finditer(line):
+            if not _pos_in_spans(m_open.start(), value_spans):
+                continue
             quote = m_open.group("quote")
             after_open_in_line = line[m_open.end() :]
-            # If closing quote is already on the same line, let single-line pass handle it.
             if quote in after_open_in_line:
                 continue
             prefix_ctx = line[: m_open.start()]
             if _ENV_LOOKUP_PREFIX_RE.search(prefix_ctx):
                 continue
 
-            # Search subsequent lines for the closing triple quote.
             close_line_idx: int | None = None
             close_pos = -1
             for scan_idx in range(idx + 1, len(lines)):
@@ -493,6 +660,8 @@ def _redact_secret_keyword_literals(
 
         def _lit_sub(match: re.Match[str]) -> str:
             nonlocal count
+            if not _pos_in_spans(match.start(), value_spans):
+                return match.group(0)
             val = match.group("value")
             if _looks_like_placeholder(val):
                 return match.group(0)
