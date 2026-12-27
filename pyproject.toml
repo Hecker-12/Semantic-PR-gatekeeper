@@ -21,6 +21,9 @@ dependencies = [
 dev = [
     "pytest",
 ]
+llm = [
+    "google-genai>=3.12,<4.0",
+]
 
 [project.scripts]
 gatekeeper = "gatekeeper.cli.main:app"

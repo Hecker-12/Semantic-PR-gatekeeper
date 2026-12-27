@@ -13,6 +13,7 @@ from rich.console import Console
 from rich.markup import escape
 
 from gatekeeper.core.check import CheckResult, run_check
+from gatekeeper.core.intent_verifier import DEFAULT_LLM_MODEL, DEFAULT_LLM_TIMEOUT_S
 
 app = typer.Typer(help="Semantic PR Risk & Architecture Gatekeeper.")
 
@@ -156,6 +157,110 @@ def _render_markdown(result: CheckResult, console: Console) -> None:
         else:
             console.print("No changed Python files.", soft_wrap=True, highlight=False)
 
+    if result.intent_verification is not None:
+        report = result.intent_verification
+        heading = (
+            "### Intent vs. Diff (Advisory) - PARTIAL REVIEW"
+            if report.is_partial
+            else "### Intent vs. Diff (Advisory)"
+        )
+        console.print("", soft_wrap=True, highlight=False)
+        console.print(heading, soft_wrap=True, highlight=False)
+        if report.is_partial:
+            console.print(
+                "**PARTIAL REVIEW**: Some PR content was omitted or truncated "
+                "and was NOT reviewed by the LLM.",
+                soft_wrap=True,
+                highlight=False,
+            )
+        console.print(
+            f"- Model: {_format_md_cell(report.model, encoding)}",
+            soft_wrap=True,
+            highlight=False,
+        )
+        console.print(
+            f"- Payload chars: {report.payload_chars}",
+            soft_wrap=True,
+            highlight=False,
+        )
+        if report.secrets_redacted:
+            console.print(
+                f"- Secrets redacted from payload: {report.secrets_redacted}",
+                soft_wrap=True,
+                highlight=False,
+            )
+        if report.truncated:
+            console.print("- Omitted/truncated:", soft_wrap=True, highlight=False)
+            for item in report.truncated:
+                console.print(
+                    f"  - {_format_md_cell(item, encoding)}",
+                    soft_wrap=True,
+                    highlight=False,
+                )
+        non_banner_warnings = [
+            w for w in report.warnings if not w.startswith("PARTIAL REVIEW:")
+        ]
+        if non_banner_warnings:
+            console.print("- Warnings:", soft_wrap=True, highlight=False)
+            for warning in non_banner_warnings:
+                console.print(
+                    f"  - {_format_md_cell(warning, encoding)}",
+                    soft_wrap=True,
+                    highlight=False,
+                )
+        if report.result is not None:
+            llm_res = report.result
+            console.print(
+                f"- Alignment: {_format_md_cell(llm_res.intent_alignment, encoding)}",
+                soft_wrap=True,
+                highlight=False,
+            )
+            console.print(
+                f"- Semantic risk score: {llm_res.semantic_risk_score}/100",
+                soft_wrap=True,
+                highlight=False,
+            )
+            console.print(
+                f"- Summary: {_format_md_cell(llm_res.intent_summary, encoding)}",
+                soft_wrap=True,
+                highlight=False,
+            )
+            if llm_res.scope_creep_files:
+                files_str = ", ".join(
+                    _format_md_cell(p, encoding) for p in llm_res.scope_creep_files
+                )
+                console.print(
+                    f"- Scope creep files: {files_str}",
+                    soft_wrap=True,
+                    highlight=False,
+                )
+            else:
+                console.print("- Scope creep files: none", soft_wrap=True, highlight=False)
+            if report.dropped_scope_creep_files:
+                console.print(
+                    f"- Out-of-diff scope creep paths dropped: {report.dropped_scope_creep_files}",
+                    soft_wrap=True,
+                    highlight=False,
+                )
+            if llm_res.test_cheating_flags:
+                console.print("- Test cheating flags:", soft_wrap=True, highlight=False)
+                for flag in llm_res.test_cheating_flags:
+                    console.print(
+                        f"  - {_format_md_cell(flag, encoding)}",
+                        soft_wrap=True,
+                        highlight=False,
+                    )
+            else:
+                console.print("- Test cheating flags: none", soft_wrap=True, highlight=False)
+            if llm_res.reviewer_focus_points:
+                console.print("- Reviewer focus points:", soft_wrap=True, highlight=False)
+                for point in llm_res.reviewer_focus_points:
+                    console.print(
+                        f"  - {_format_md_cell(point, encoding)}",
+                        soft_wrap=True,
+                        highlight=False,
+                    )
+
 
 def _render_result(result: CheckResult, console: Console) -> None:
     """Render discovery warnings, two-line findings, and summary."""
@@ -219,6 +324,87 @@ def _render_result(result: CheckResult, console: Console) -> None:
                 highlight=False,
             )
 
+    if result.intent_verification is not None:
+        report = result.intent_verification
+        header = (
+            "Intent vs. Diff (Advisory) - PARTIAL REVIEW"
+            if report.is_partial
+            else "Intent vs. Diff (Advisory)"
+        )
+        console.print(header, soft_wrap=True, highlight=False)
+        if report.is_partial:
+            console.print(
+                "    PARTIAL REVIEW: Some PR content was omitted or truncated "
+                "and was NOT reviewed by the LLM.",
+                soft_wrap=True,
+                highlight=False,
+            )
+        meta = f"    Model: {_format_cell(report.model, encoding)} | Payload: {report.payload_chars} chars"
+        if report.secrets_redacted:
+            meta = f"{meta} | Secrets redacted: {report.secrets_redacted}"
+        console.print(meta, soft_wrap=True, highlight=False)
+        for item in report.truncated:
+            console.print(
+                f"    Omitted/truncated: {_format_cell(item, encoding)}",
+                soft_wrap=True,
+                highlight=False,
+            )
+        for warning in report.warnings:
+            if warning.startswith("PARTIAL REVIEW:"):
+                continue
+            console.print(
+                f"    Warning: {_format_cell(warning, encoding)}",
+                soft_wrap=True,
+                highlight=False,
+            )
+        if report.result is not None:
+            llm_res = report.result
+            console.print(
+                f"    Alignment: {_format_cell(llm_res.intent_alignment, encoding)} | "
+                f"Semantic risk score: {llm_res.semantic_risk_score}/100",
+                soft_wrap=True,
+                highlight=False,
+            )
+            console.print(
+                f"    Summary: {_format_cell(llm_res.intent_summary, encoding)}",
+                soft_wrap=True,
+                highlight=False,
+            )
+            if llm_res.scope_creep_files:
+                files_str = ", ".join(
+                    _format_cell(p, encoding) for p in llm_res.scope_creep_files
+                )
+                console.print(
+                    f"    Scope creep files: {files_str}",
+                    soft_wrap=True,
+                    highlight=False,
+                )
+            else:
+                console.print("    Scope creep files: none", soft_wrap=True, highlight=False)
+            if report.dropped_scope_creep_files:
+                console.print(
+                    f"    Out-of-diff scope creep paths dropped: {report.dropped_scope_creep_files}",
+                    soft_wrap=True,
+                    highlight=False,
+                )
+            if llm_res.test_cheating_flags:
+                for flag in llm_res.test_cheating_flags:
+                    console.print(
+                        f"    Test cheating flag: {_format_cell(flag, encoding)}",
+                        soft_wrap=True,
+                        highlight=False,
+                    )
+            else:
+                console.print("    Test cheating flags: none", soft_wrap=True, highlight=False)
+            if llm_res.reviewer_focus_points:
+                console.print("    Reviewer focus points:", soft_wrap=True, highlight=False)
+                for point in llm_res.reviewer_focus_points:
+                    console.print(
+                        f"      - {_format_cell(point, encoding)}",
+                        soft_wrap=True,
+                        highlight=False,
+                    )
+
 
 def _render_error(exc: Exception, console: Console) -> None:
     """Render an execution failure message safely for any console encoding."""
@@ -270,13 +456,69 @@ def check(
             help="Output format (text or markdown).",
         ),
     ] = OutputFormat.TEXT,
+    llm: Annotated[
+        bool,
+        typer.Option(
+            "--llm",
+            help=(
+                "Run advisory LLM Intent vs. Diff verifier (requires --base and --intent-file). "
+                "Secret redaction is pattern-based and can miss secrets."
+            ),
+        ),
+    ] = False,
+    intent_file: Annotated[
+        Path | None,
+        typer.Option(
+            "--intent-file",
+            help="Path to UTF-8 text file describing the PR intent (used with --llm).",
+        ),
+    ] = None,
+    llm_model: Annotated[
+        str,
+        typer.Option(
+            "--llm-model",
+            help="Gemini model name for --llm.",
+        ),
+    ] = DEFAULT_LLM_MODEL,
+    llm_timeout: Annotated[
+        float,
+        typer.Option(
+            "--llm-timeout",
+            help="Request timeout in seconds for --llm.",
+        ),
+    ] = DEFAULT_LLM_TIMEOUT_S,
 ) -> None:
     """Analyze a Python repository against architecture rules."""
     out_console = Console(soft_wrap=True, emoji=False)
     err_console = Console(stderr=True, soft_wrap=True)
 
     try:
-        result = run_check(path, config, base=base)
+        if llm:
+            if base is None:
+                raise ValueError("--llm requires --base <ref>.")
+            if intent_file is None:
+                raise ValueError("--llm requires --intent-file <path>.")
+            if not llm_model or not llm_model.strip():
+                raise ValueError("--llm-model must be a non-empty string.")
+            if llm_timeout <= 0:
+                raise ValueError("--llm-timeout must be greater than 0.")
+            result = run_check(
+                path,
+                config,
+                base=base,
+                llm=True,
+                intent_file=intent_file,
+                llm_model=llm_model,
+                llm_timeout_s=llm_timeout,
+            )
+        else:
+            if intent_file is not None:
+                raise ValueError("--intent-file requires --llm.")
+            if llm_model != DEFAULT_LLM_MODEL:
+                raise ValueError("--llm-model requires --llm.")
+            if llm_timeout != DEFAULT_LLM_TIMEOUT_S:
+                raise ValueError("--llm-timeout requires --llm.")
+            result = run_check(path, config, base=base)
         if output_format == OutputFormat.MARKDOWN:
             _render_markdown(result, out_console)
         else:
