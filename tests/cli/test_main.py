@@ -13,6 +13,7 @@ from typer.testing import CliRunner
 import gatekeeper.cli.main as cli_main
 from gatekeeper.core.check import CheckResult
 from gatekeeper.core.graph import FileBlastRadius
+from gatekeeper.core.intent_verifier import IntentVerificationReport, IntentVerificationResult
 from gatekeeper.core.rules import EvaluationResult, Finding
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -346,3 +347,192 @@ def test_cli_reports_excluded_count_and_exit_codes(tmp_path: Path) -> None:
     overlap_res = runner.invoke(cli_main.app, ["check", "--path", str(tmp_path)])
     assert overlap_res.exit_code == 2
     assert "Error:" in overlap_res.output
+
+
+def test_cli_llm_help_and_flag_validation(tmp_path: Path) -> None:
+    help_res = runner.invoke(cli_main.app, ["check", "--help"])
+    assert help_res.exit_code == 0
+    help_text = re.sub(r"\x1b\[[0-9;]*m", "", help_res.output)
+    assert "--llm" in help_text
+    assert "--intent-file" in help_text
+    assert "--llm-model" in help_text
+    assert "--llm-timeout" in help_text
+
+    intent = tmp_path / "intent.txt"
+    intent.write_text("Fix bug.\n", encoding="utf-8")
+
+    # --llm without --base
+    r1 = runner.invoke(
+        cli_main.app,
+        ["check", "--path", str(tmp_path), "--llm", "--intent-file", str(intent)],
+    )
+    assert r1.exit_code == 2
+    assert "--base" in r1.output
+
+    # --llm without --intent-file
+    r2 = runner.invoke(
+        cli_main.app,
+        ["check", "--path", str(tmp_path), "--base", "main", "--llm"],
+    )
+    assert r2.exit_code == 2
+    assert "--intent-file" in r2.output
+
+    # --intent-file without --llm
+    r3 = runner.invoke(
+        cli_main.app,
+        ["check", "--path", str(tmp_path), "--intent-file", str(intent)],
+    )
+    assert r3.exit_code == 2
+    assert "--llm" in r3.output
+
+    # --llm-model without --llm
+    r4 = runner.invoke(
+        cli_main.app,
+        ["check", "--path", str(tmp_path), "--llm-model", "gemini-2.5-flash"],
+    )
+    assert r4.exit_code == 2
+    assert "--llm" in r4.output
+
+    # --llm-timeout <= 0
+    r5 = runner.invoke(
+        cli_main.app,
+        [
+            "check",
+            "--path",
+            str(tmp_path),
+            "--base",
+            "main",
+            "--llm",
+            "--intent-file",
+            str(intent),
+            "--llm-timeout",
+            "0",
+        ],
+    )
+    assert r5.exit_code == 2
+    assert "--llm-timeout" in r5.output
+
+
+def test_cli_renders_partial_review_and_escapes_llm_output(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    intent = tmp_path / "intent.txt"
+    intent.write_text("Small update.", encoding="utf-8")
+
+    fake_result = CheckResult(
+        files_checked=1,
+        files_excluded=0,
+        evaluation=EvaluationResult(findings=(), passed=True),
+        preexisting_hidden=0,
+        blast_radius=(),
+        intent_verification=IntentVerificationReport(
+            model="gemini-3.5-flash-lite",
+            result=IntentVerificationResult(
+                intent_alignment="mismatched",
+                intent_summary="[red]Injected[/red] *summary* with | pipe",
+                scope_creep_files=("services/a.py",),
+                test_cheating_flags=("Deleted assert in [test_a]",),
+                semantic_risk_score=95,
+                reviewer_focus_points=("Check `auth` & <script> tags",),
+            ),
+            warnings=(
+                "PARTIAL REVIEW: Some PR content was omitted or truncated and was not reviewed by the LLM.",
+                "Dropped 1 path(s) from scope_creep_files not present in the diff.",
+            ),
+            truncated=("omitted 3 diff hunk(s) due to size limit (20000 -> 12000 chars)",),
+            is_partial=True,
+            payload_chars=15000,
+            sensitive_files_skipped=1,
+            secret_hunks_skipped=0,
+            secrets_redacted=2,
+            dropped_scope_creep_files=1,
+        ),
+    )
+    monkeypatch.setattr(cli_main, "run_check", lambda *args, **kwargs: fake_result)
+
+    text_res = runner.invoke(
+        cli_main.app,
+        [
+            "check",
+            "--path",
+            str(tmp_path),
+            "--base",
+            "main",
+            "--llm",
+            "--intent-file",
+            str(intent),
+        ],
+    )
+    assert text_res.exit_code == 0
+    assert "Intent vs. Diff (Advisory) - PARTIAL REVIEW" in text_res.output
+    assert "PARTIAL REVIEW: Some PR content was omitted or truncated" in text_res.output
+    assert "omitted 3 diff hunk(s) due to size limit" in text_res.output
+    assert "Secrets redacted: 2" in text_res.output
+    assert "[red]Injected[/red]" in text_res.output
+    assert "Semantic risk score: 95/100" in text_res.output
+    assert "Dropped 1 path(s) from scope_creep_files" in text_res.output
+
+    md_res = runner.invoke(
+        cli_main.app,
+        [
+            "check",
+            "--path",
+            str(tmp_path),
+            "--base",
+            "main",
+            "--llm",
+            "--intent-file",
+            str(intent),
+            "--format",
+            "markdown",
+        ],
+    )
+    assert md_res.exit_code == 0
+    assert "### Intent vs. Diff (Advisory) - PARTIAL REVIEW" in md_res.output
+    assert "**PARTIAL REVIEW**:" in md_res.output
+    assert "omitted 3 diff hunk(s) due to size limit" in md_res.output
+    assert r"\[red\]Injected\[/red\]" in md_res.output
+    assert r"\<script\>" in md_res.output
+    assert "PASSED" in md_res.output or "Files checked: 1" in md_res.output
+
+
+def test_cli_llm_warning_does_not_change_exit_code(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    intent = tmp_path / "intent.txt"
+    intent.write_text("Small update.", encoding="utf-8")
+
+    fake_result = CheckResult(
+        files_checked=1,
+        files_excluded=0,
+        evaluation=EvaluationResult(findings=(), passed=True),
+        preexisting_hidden=0,
+        blast_radius=(),
+        intent_verification=IntentVerificationReport(
+            model="gemini-3.5-flash-lite",
+            result=None,
+            warnings=("LLM verification timed out after 30s: deadline exceeded",),
+            is_partial=False,
+            payload_chars=400,
+        ),
+    )
+    monkeypatch.setattr(cli_main, "run_check", lambda *args, **kwargs: fake_result)
+
+    res = runner.invoke(
+        cli_main.app,
+        [
+            "check",
+            "--path",
+            str(tmp_path),
+            "--base",
+            "main",
+            "--llm",
+            "--intent-file",
+            str(intent),
+        ],
+    )
+    assert res.exit_code == 0
+    assert "PARTIAL REVIEW" not in res.output
+    assert "LLM verification timed out after 30s" in res.output

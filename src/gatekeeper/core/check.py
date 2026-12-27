@@ -22,12 +22,23 @@ from gatekeeper.core.git_repo import (
     GitTreeEntry,
     ensure_repo_top_level,
     find_merge_base,
+    list_changed_files,
     list_tree_entries,
     read_blobs,
+    read_unified_diff,
     resolve_commit,
     validate_git_ref,
 )
 from gatekeeper.core.graph import FileBlastRadius, compute_blast_radius, resolve_imports
+from gatekeeper.core.intent_verifier import (
+    DEFAULT_LLM_MODEL,
+    DEFAULT_LLM_TIMEOUT_S,
+    MAX_INTENT_FILE_BYTES,
+    IntentVerificationReport,
+    LLMClient,
+    is_sensitive_path,
+    verify_intent,
+)
 from gatekeeper.core.rules import EvaluationResult, Finding, diff_evaluations, evaluate
 from gatekeeper.parsers import ParsedFile, parse_file, parse_source
 
@@ -49,6 +60,7 @@ class CheckResult(BaseModel):
     warnings: tuple[str, ...] = ()
     preexisting_hidden: int | None = Field(default=None, ge=0)
     blast_radius: tuple[FileBlastRadius, ...] | None = None
+    intent_verification: IntentVerificationReport | None = None
 
 
 def _inspect_pyvenv_dir(
@@ -181,17 +193,74 @@ def discover_python_files(
     return tuple(py_files), tuple(excluded_paths), tuple(warnings)
 
 
+def _read_intent_file(intent_file: Path) -> str:
+    """Safely read a bounded UTF-8 intent file, refusing sensitive paths."""
+    if is_sensitive_path(intent_file.name):
+        raise CheckError(
+            f"Refusing to read sensitive file as --intent-file: {intent_file.name}"
+        )
+    if not intent_file.exists() or not intent_file.is_file():
+        raise CheckError(f"Intent file does not exist or is not a file: {intent_file}")
+    try:
+        with intent_file.open("rb") as fh:
+            raw = fh.read(MAX_INTENT_FILE_BYTES + 1)
+    except OSError as exc:
+        raise CheckError(f"Cannot read intent file {intent_file}: {exc}") from exc
+    if len(raw) > MAX_INTENT_FILE_BYTES:
+        raise CheckError(
+            f"Intent file exceeds maximum size of {MAX_INTENT_FILE_BYTES} bytes: {intent_file}"
+        )
+    try:
+        return raw.decode("utf-8")
+    except UnicodeDecodeError as exc:
+        raise CheckError(f"Intent file is not valid UTF-8: {intent_file}: {exc}") from exc
+
+
 def run_check(
     root: Path,
     config_path: Path | None = None,
     base: str | None = None,
+    *,
+    llm: bool = False,
+    intent_file: Path | None = None,
+    llm_model: str = DEFAULT_LLM_MODEL,
+    llm_timeout_s: float = DEFAULT_LLM_TIMEOUT_S,
+    llm_client: LLMClient | None = None,
 ) -> CheckResult:
     """Run config loading, discovery, parsing, import resolution, and rule evaluation."""
+    if llm:
+        if base is None:
+            raise CheckError("--llm requires --base <ref>.")
+        if intent_file is None:
+            raise CheckError("--llm requires --intent-file <path>.")
+        if not llm_model or not llm_model.strip():
+            raise CheckError("--llm-model must be a non-empty string.")
+        if llm_timeout_s <= 0:
+            raise CheckError("--llm-timeout must be greater than 0.")
+    else:
+        if intent_file is not None:
+            raise CheckError("--intent-file requires --llm.")
+        if llm_model != DEFAULT_LLM_MODEL:
+            raise CheckError("--llm-model requires --llm.")
+        if llm_timeout_s != DEFAULT_LLM_TIMEOUT_S:
+            raise CheckError("--llm-timeout requires --llm.")
+        if llm_client is not None:
+            raise CheckError("llm_client requires llm=True.")
+
     if not root.exists() or not root.is_dir():
         raise CheckError(f"Target path is not an existing directory: {root}")
 
     if base is not None:
-        return _run_base_diff_check(root, config_path, base)
+        return _run_base_diff_check(
+            root,
+            config_path,
+            base,
+            llm=llm,
+            intent_file=intent_file,
+            llm_model=llm_model,
+            llm_timeout_s=llm_timeout_s,
+            llm_client=llm_client,
+        )
 
     effective_config_path = config_path if config_path is not None else root / "architecture.yaml"
     try:
@@ -319,8 +388,19 @@ def _run_base_diff_check(
     root: Path,
     config_path: Path | None,
     base: str,
+    *,
+    llm: bool = False,
+    intent_file: Path | None = None,
+    llm_model: str = DEFAULT_LLM_MODEL,
+    llm_timeout_s: float = DEFAULT_LLM_TIMEOUT_S,
+    llm_client: LLMClient | None = None,
 ) -> CheckResult:
     """Analyze merge-base(<base>, HEAD) vs HEAD strictly from git objects."""
+    intent_text: str | None = None
+    if llm:
+        assert intent_file is not None
+        intent_text = _read_intent_file(intent_file)
+
     try:
         validate_git_ref(base)
         ensure_repo_top_level(root)
@@ -485,6 +565,31 @@ def _run_base_diff_check(
         base_edges=base_resolution.edges,
     )
 
+    intent_report: IntentVerificationReport | None = None
+    if llm:
+        assert intent_text is not None
+        try:
+            all_changed = list_changed_files(root, merge_base_sha, head_sha)
+            safe_diff_paths = [p for p, _ in all_changed if not is_sensitive_path(p)]
+            file_diffs = read_unified_diff(
+                root,
+                merge_base_sha,
+                head_sha,
+                safe_diff_paths,
+            )
+        except GitRepoError as exc:
+            raise CheckError(str(exc)) from exc
+        intent_report = verify_intent(
+            intent_text=intent_text,
+            changed_files=all_changed,
+            blast_radius=blast_radius,
+            findings=filtered_eval.findings,
+            file_diffs=file_diffs,
+            model=llm_model,
+            timeout_s=llm_timeout_s,
+            client=llm_client,
+        )
+
     combined_warnings = tuple(sorted({*base_warnings, *head_warnings}))
     return CheckResult(
         files_checked=len(head_files),
@@ -493,4 +598,5 @@ def _run_base_diff_check(
         warnings=combined_warnings,
         preexisting_hidden=hidden_count,
         blast_radius=blast_radius,
+        intent_verification=intent_report,
     )
