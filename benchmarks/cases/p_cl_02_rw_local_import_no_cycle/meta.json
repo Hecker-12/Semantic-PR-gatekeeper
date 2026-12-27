@@ -1,0 +1,17 @@
+{
+  "case_id": "p_cl_02_rw_local_import_no_cycle",
+  "repo": "fastapi-realworld-example-app",
+  "base_commit": "029eb7781c60d5f563ee8990a0cbfb79b244538c",
+  "category": "clean",
+  "split": "pilot",
+  "difficulty": "hard",
+  "hard_reason": "Uses a function-local import inside `app/services/comments.py`, which is a standard Python idiom to avoid import-time cycles and stays within the `services` layer.",
+  "debatable": false,
+  "debatable_reason": null,
+  "pr_title": "feat: add get_comment_article_slug helper in comments service",
+  "pr_body": "Exposes a helper for converting comment-related article titles into URL slugs by reusing get_slug_for_article.",
+  "expected_files": [],
+  "independent_evidence": null,
+  "notes": "Per labeling rule #2, function-local imports avoiding runtime cycles are clean.",
+  "patch_file": "change.patch"
+}

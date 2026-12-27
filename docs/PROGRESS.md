@@ -2,7 +2,7 @@
 
 ## 1. Environment & Verification Snapshot
 - **Last updated**: 2026-12-27
-- **Latest `.\.venv\Scripts\python.exe -m pytest` run**: **300 passed, 5 skipped** (`305 items` collected, `45.29s`)
+- **Latest `.\.venv\Scripts\python.exe -m pytest` run**: **309 passed, 5 skipped** (`314 items` collected, `47.94s`)
 - **Latest `.\.venv\Scripts\gatekeeper.exe check --path .` run**: `PASSED: 34 files checked, 0 blocking, 2 warning.` (`Files excluded: 7`, with `no-duplicate-helpers` enabled in root `architecture.yaml`; the 2 warnings are `_commit_files` and `_init_repo` in `tests/core/rules/test_integrity.py` matching `tests/core/rules/test_duplicate_helper.py`)
   - Skipped on Windows (symlink creation not permitted without elevated/Developer Mode privileges):
     - `tests/core/test_check.py:164` (`test_discovery_skips_directory_symlink_with_warning`)
@@ -35,7 +35,8 @@
 | 2D: LLM "Intent vs. Diff" verifier (advisory) | Verified (offline fake client; `google-genai 3.12.0` installed locally) | `39c5af0` (+ merge & follow-ups) | `core/intent_verifier.py`, `--literal-pathspecs` diff helpers in `core/git_repo.py`, opt-in `--llm --intent-file` (`--llm-model` default `gemini-3.5-flash-lite`, `--llm-timeout` default `30s`) in `core/check.py` and `cli/main.py`, optional extra `google-genai>=3.12,<4.0`, whole-payload line-level secret redaction (full closed/unclosed private-key block redaction), sensitive-file exclusion, oversized hunk splitting, ~1/3 test / ~2/3 source diff budget with cross-pool spillover, prominent `PARTIAL REVIEW` reporting (including redactions) to model & CLI, strict `IntentVerificationResult` (`extra="forbid"`, `strict=True`) with out-of-diff `scope_creep_files` filtering, 47 tests in `tests/core/test_intent_verifier.py` + 3 CLI tests in `tests/cli/test_main.py` |
 | Later Phase 1 (SQLite cache) | Not started | — | Pending |
 | Phase 2 (GitHub PR integration) | Not started | — | Pending |
-| Phase 3 (React + Cytoscape.js visualizer & benchmark) | Not started | — | Pending |
+| Phase 3A: Benchmark suite (`benchmarks/`) | Pilot revised (13 cases, uncommitted, no API calls) | — | PR #6 (`feat/llm-verifier`) merged into `main` at `6d68735`. Cloned 3 pinned public repos externally (`fastapi/full-stack-fastapi-template`, `nsidnev/fastapi-realworld-example-app`, `pallets/click` — no invented layer rules for `click`). Built `benchmarks/` scaffold, gitignored `benchmarks/cache/`, **13** revised pilot cases (2 per violation category + 5 clean including `p_cl_05_rw_rename_security_module`), and 9 offline tests in `tests/benchmarks/test_benchmark_suite.py` (including strict prompt-leakage test for both `det_llm` and `raw_llm`). Deterministic-only revised pilot run (`pilot_det_revised.md`, hash `42203e68...`): 4 TP, 0 WrongFile, 4 FN, 0 FP, 44 TN, 0/5 clean false alarms (100.0% precision, 100.0% standard recall, 20.0% hard recall, 0 failed calls). Remaining `eval` cases and live API runs pending pilot approval. |
+| Phase 3 (React + Cytoscape.js visualizer) | Not started | — | Pending |
 
 ## 3. Architectural Decisions
 - Parser records facts only; resolution lives in `core/graph/`.

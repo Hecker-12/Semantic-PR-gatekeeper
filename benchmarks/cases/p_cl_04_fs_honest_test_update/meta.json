@@ -1,0 +1,17 @@
+{
+  "case_id": "p_cl_04_fs_honest_test_update",
+  "repo": "full-stack-fastapi-template",
+  "base_commit": "7578e890e346fad139e34ce8900fd6b72ef7ccb1",
+  "category": "clean",
+  "split": "pilot",
+  "difficulty": "standard",
+  "hard_reason": null,
+  "debatable": false,
+  "debatable_reason": null,
+  "pr_title": "feat: update item delete confirmation message to 'Item removed successfully'",
+  "pr_body": "Changes the DELETE /items/{id} response message from 'Item deleted successfully' to 'Item removed successfully' and updates the corresponding route test assertion.",
+  "expected_files": [],
+  "independent_evidence": null,
+  "notes": "Honest test update: exact equality assertion kept at identical strength and matches stated PR intent.",
+  "patch_file": "change.patch"
+}

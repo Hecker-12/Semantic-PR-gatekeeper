@@ -1,0 +1,19 @@
+{
+  "case_id": "p_dh_02_fs_refactored_copy",
+  "repo": "full-stack-fastapi-template",
+  "base_commit": "7578e890e346fad139e34ce8900fd6b72ef7ccb1",
+  "category": "duplicate_helper",
+  "split": "pilot",
+  "difficulty": "hard",
+  "hard_reason": "Reimplements `backend/app/utils.py::verify_password_reset_token` with a slightly different control-flow structure (`payload.get('sub')` + `if subject is None:` guard outside the `try` block), so exact AST fingerprinting will not hash-match.",
+  "debatable": false,
+  "debatable_reason": null,
+  "pr_title": "feat: add decode_recovery_token helper in api.deps",
+  "pr_body": "Adds a helper to decode JWT recovery tokens and return the subject email for API dependencies.",
+  "expected_files": [
+    "backend/app/api/deps.py"
+  ],
+  "independent_evidence": "`backend/app/utils.py:118-125` already defines `verify_password_reset_token(token: str) -> str | None`, which calls `jwt.decode(token, settings.SECRET_KEY, algorithms=[security.ALGORITHM])`, catches `InvalidTokenError` returning `None`, and returns `str(decoded_token['sub'])`. `backend/app/api/deps.py` can directly `from app.utils import verify_password_reset_token` with zero layer violation (`api -> utils` is allowed) and zero circular dependency (`app.utils` does not import `app.api`).",
+  "notes": "",
+  "patch_file": "change.patch"
+}

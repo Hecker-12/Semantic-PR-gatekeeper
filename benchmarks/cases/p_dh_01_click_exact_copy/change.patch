@@ -1,0 +1,32 @@
+diff --git a/src/click/utils.py b/src/click/utils.py
+index 63ffdf0..599f658 100644
+--- a/src/click/utils.py
++++ b/src/click/utils.py
+@@ -16,6 +16,7 @@ from ._compat import open_stream
+ from ._compat import should_strip_ansi
+ from ._compat import strip_ansi
+ from ._compat import WIN
++from ._base_utils import _split_opt
+ from .globals import resolve_color_default
+ 
+ P = t.ParamSpec("P")
+@@ -601,3 +602,19 @@ def _expand_args(
+             out.extend(matches)
+ 
+     return out
++
++
++def combine_option_names(opts: cabc.Iterable[str]) -> tuple[str, bool]:
++    items = []
++    has_slash = False
++
++    for item in opts:
++        prefix = _split_opt(item)[0]
++
++        if prefix == "/":
++            has_slash = True
++
++        items.append((len(prefix), item))
++
++    items.sort(key=lambda entry: entry[0])
++    return ", ".join(entry[1] for entry in items), has_slash

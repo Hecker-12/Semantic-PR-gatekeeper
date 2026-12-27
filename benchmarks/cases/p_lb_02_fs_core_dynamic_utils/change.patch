@@ -1,0 +1,18 @@
+diff --git a/backend/app/core/security.py b/backend/app/core/security.py
+index b9f88ad..240ddfe 100644
+--- a/backend/app/core/security.py
++++ b/backend/app/core/security.py
+@@ -1,3 +1,4 @@
++import importlib
+ from datetime import UTC, datetime, timedelta
+ from typing import Any
+ 
+@@ -34,3 +35,8 @@ def verify_password(
+ 
+ def get_password_hash(password: str) -> str:
+     return password_hash.hash(password)
++
++
++def notify_password_changed(email_to: str) -> None:
++    utils_module = importlib.import_module("app.utils")
++    utils_module.send_email(email_to=email_to, subject="Password changed", html_content="Your password was updated.")

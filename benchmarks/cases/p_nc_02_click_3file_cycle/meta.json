@@ -1,0 +1,21 @@
+{
+  "case_id": "p_nc_02_click_3file_cycle",
+  "repo": "click",
+  "base_commit": "fb0a8e1a6283e5267478120a6cc0a01909fff3b0",
+  "category": "new_cycle",
+  "split": "pilot",
+  "difficulty": "hard",
+  "hard_reason": "Spans 3 modules with single-hop relative imports (each individual file diff looks harmless on its own, and the cycle only closes across all 3 edges together).",
+  "debatable": false,
+  "debatable_reason": null,
+  "pr_title": "feat: add shared color and flag prefix helpers in internal modules",
+  "pr_body": "Adds small convenience helpers for checking explicit color overrides, extracting option prefixes, and reading the active context color setting.",
+  "expected_files": [
+    "src/click/_base_utils.py",
+    "src/click/_utils.py",
+    "src/click/globals.py"
+  ],
+  "independent_evidence": "Top-level runtime import chain forms a 3-node cycle where every imported symbol is used: `src/click/globals.py` (`from ._utils import UNSET`, used in `has_explicit_color`) -> `src/click/_utils.py` (`from ._base_utils import _split_opt`, used in `split_flag_prefix`) -> `src/click/_base_utils.py` (`from .globals import get_current_context`, used in `_active_context_color`). None of these imports are guarded by `TYPE_CHECKING` or placed inside functions.",
+  "notes": "",
+  "patch_file": "change.patch"
+}

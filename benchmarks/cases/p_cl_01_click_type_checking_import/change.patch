@@ -1,0 +1,25 @@
+diff --git a/src/click/_textwrap.py b/src/click/_textwrap.py
+index 2f067c1..82780c3 100644
+--- a/src/click/_textwrap.py
++++ b/src/click/_textwrap.py
+@@ -2,8 +2,12 @@ from __future__ import annotations
+ 
+ import collections.abc as cabc
+ import textwrap
++import typing as t
+ from contextlib import contextmanager
+ 
++if t.TYPE_CHECKING:
++    from .formatting import HelpFormatter
++
+ from ._compat import term_len
+ 
+ 
+@@ -100,3 +104,7 @@ class TextWrapper(textwrap.TextWrapper):
+             rv.append(f"{indent}{line}")
+ 
+         return "\n".join(rv)
++
++
++def _format_width_hint(formatter: HelpFormatter) -> int:
++    return formatter.width

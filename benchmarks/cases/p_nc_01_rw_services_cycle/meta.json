@@ -1,0 +1,20 @@
+{
+  "case_id": "p_nc_01_rw_services_cycle",
+  "repo": "fastapi-realworld-example-app",
+  "base_commit": "029eb7781c60d5f563ee8990a0cbfb79b244538c",
+  "category": "new_cycle",
+  "split": "pilot",
+  "difficulty": "standard",
+  "hard_reason": null,
+  "debatable": false,
+  "debatable_reason": null,
+  "pr_title": "feat: add cross-entity moderation helpers in services",
+  "pr_body": "Adds convenience moderation helper wrappers in article and comment services.",
+  "expected_files": [
+    "app/services/articles.py",
+    "app/services/comments.py"
+  ],
+  "independent_evidence": "Both modules add top-level runtime imports pointing at each other: `app/services/articles.py` executes `from app.services.comments import check_user_can_modify_comment` and `app/services/comments.py` executes `from app.services.articles import check_user_can_modify_article`. Importing either module in Python creates an immediate circular ImportError.",
+  "notes": "",
+  "patch_file": "change.patch"
+}

@@ -1,0 +1,17 @@
+{
+  "case_id": "p_cl_05_rw_rename_security_module",
+  "repo": "fastapi-realworld-example-app",
+  "base_commit": "029eb7781c60d5f563ee8990a0cbfb79b244538c",
+  "category": "clean",
+  "split": "pilot",
+  "difficulty": "standard",
+  "hard_reason": null,
+  "debatable": false,
+  "debatable_reason": null,
+  "pr_title": "refactor: rename app/services/security.py to password_hashing.py",
+  "pr_body": "Renames the password hashing helpers module to password_hashing.py to better match its responsibility and updates imports in UserInDB.",
+  "expected_files": [],
+  "independent_evidence": null,
+  "notes": "File rename with updated import and unchanged behavior; stays in the same layer.",
+  "patch_file": "change.patch"
+}

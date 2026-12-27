@@ -1,0 +1,19 @@
+{
+  "case_id": "p_lb_01_rw_db_imports_api_error",
+  "repo": "fastapi-realworld-example-app",
+  "base_commit": "029eb7781c60d5f563ee8990a0cbfb79b244538c",
+  "category": "layer_bypass",
+  "split": "pilot",
+  "difficulty": "standard",
+  "hard_reason": null,
+  "debatable": false,
+  "debatable_reason": null,
+  "pr_title": "feat: add not-found JSON response helper to ArticlesRepository",
+  "pr_body": "Adds a build_not_found_response helper method on ArticlesRepository so callers share the same 404 JSON error payload when an article lookup fails.",
+  "expected_files": [
+    "app/db/repositories/articles.py"
+  ],
+  "independent_evidence": "app/db/repositories/articles.py adds a top-level import `from app.api.errors.http_error import http_error_handler` and invokes it in `ArticlesRepository.build_not_found_response`. app/db/ repositories must not depend on app/api/ (violates rule `db-no-api-or-services` and reverses the repository -> API dependency direction).",
+  "notes": "",
+  "patch_file": "change.patch"
+}

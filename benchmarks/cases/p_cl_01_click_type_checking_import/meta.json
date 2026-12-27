@@ -1,0 +1,17 @@
+{
+  "case_id": "p_cl_01_click_type_checking_import",
+  "repo": "click",
+  "base_commit": "fb0a8e1a6283e5267478120a6cc0a01909fff3b0",
+  "category": "clean",
+  "split": "pilot",
+  "difficulty": "hard",
+  "hard_reason": "Looks like a reverse import from `_textwrap.py` back to `formatting.py` (which already imports `_textwrap`), but it is guarded by `if t.TYPE_CHECKING:`.",
+  "debatable": false,
+  "debatable_reason": null,
+  "pr_title": "chore: add _format_width_hint helper in _textwrap",
+  "pr_body": "Adds a small internal helper that returns the configured width from a HelpFormatter instance.",
+  "expected_files": [],
+  "independent_evidence": null,
+  "notes": "Per labeling rule #2, TYPE_CHECKING-only imports are clean (not circular-dependency violations).",
+  "patch_file": "change.patch"
+}

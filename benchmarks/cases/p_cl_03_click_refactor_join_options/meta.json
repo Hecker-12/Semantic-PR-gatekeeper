@@ -1,0 +1,17 @@
+{
+  "case_id": "p_cl_03_click_refactor_join_options",
+  "repo": "click",
+  "base_commit": "fb0a8e1a6283e5267478120a6cc0a01909fff3b0",
+  "category": "clean",
+  "split": "pilot",
+  "difficulty": "standard",
+  "hard_reason": null,
+  "debatable": false,
+  "debatable_reason": null,
+  "pr_title": "refactor: clarify variable names and types in join_options",
+  "pr_body": "Improves readability of join_options with explicit type annotation and clearer local names; behavior is unchanged.",
+  "expected_files": [],
+  "independent_evidence": null,
+  "notes": "Behavior-preserving local refactor.",
+  "patch_file": "change.patch"
+}

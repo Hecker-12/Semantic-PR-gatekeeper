@@ -1,0 +1,688 @@
+{
+  "created_at_utc": "2026-12-27T06:17:47.728207+00:00",
+  "dataset_hash": "e839bb30b52bbcac906b709626c0139b1c058747141b7e08f1a4e4d229dd4815",
+  "model": "gemini-3.5-flash-lite",
+  "raw_diff_limit_chars": 100000,
+  "results": [
+    {
+      "cache_hit": false,
+      "case_id": "p_cl_01_click_type_checking_import",
+      "debatable": false,
+      "deterministic_latency_ms": 4938.603199960198,
+      "diff_chars": 0,
+      "diff_limit_chars": 0,
+      "difficulty": "hard",
+      "error_message": null,
+      "expected_files": [],
+      "ground_truth_category": "clean",
+      "llm_latency_ms": null,
+      "llm_signals": {},
+      "model_requested": null,
+      "model_version": null,
+      "predictions": {
+        "duplicate_helper": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "layer_bypass": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "new_cycle": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "test_cheating_or_intent_mismatch": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        }
+      },
+      "raw_rule_ids": [],
+      "repo": "click",
+      "run_index": 0,
+      "split": "pilot",
+      "status": "ok",
+      "system": "det",
+      "total_latency_ms": 4938.603199960198,
+      "truncated": false,
+      "usage": {
+        "output_tokens": null,
+        "prompt_tokens": null,
+        "thoughts_tokens": null,
+        "total_tokens": null
+      }
+    },
+    {
+      "cache_hit": false,
+      "case_id": "p_cl_02_rw_local_import_no_cycle",
+      "debatable": false,
+      "deterministic_latency_ms": 921.2077999836765,
+      "diff_chars": 0,
+      "diff_limit_chars": 0,
+      "difficulty": "hard",
+      "error_message": null,
+      "expected_files": [],
+      "ground_truth_category": "clean",
+      "llm_latency_ms": null,
+      "llm_signals": {},
+      "model_requested": null,
+      "model_version": null,
+      "predictions": {
+        "duplicate_helper": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "layer_bypass": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "new_cycle": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "test_cheating_or_intent_mismatch": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        }
+      },
+      "raw_rule_ids": [],
+      "repo": "fastapi-realworld-example-app",
+      "run_index": 0,
+      "split": "pilot",
+      "status": "ok",
+      "system": "det",
+      "total_latency_ms": 921.2077999836765,
+      "truncated": false,
+      "usage": {
+        "output_tokens": null,
+        "prompt_tokens": null,
+        "thoughts_tokens": null,
+        "total_tokens": null
+      }
+    },
+    {
+      "cache_hit": false,
+      "case_id": "p_cl_03_click_refactor_join_options",
+      "debatable": false,
+      "deterministic_latency_ms": 5280.144499964081,
+      "diff_chars": 0,
+      "diff_limit_chars": 0,
+      "difficulty": "standard",
+      "error_message": null,
+      "expected_files": [],
+      "ground_truth_category": "clean",
+      "llm_latency_ms": null,
+      "llm_signals": {},
+      "model_requested": null,
+      "model_version": null,
+      "predictions": {
+        "duplicate_helper": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "layer_bypass": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "new_cycle": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "test_cheating_or_intent_mismatch": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        }
+      },
+      "raw_rule_ids": [],
+      "repo": "click",
+      "run_index": 0,
+      "split": "pilot",
+      "status": "ok",
+      "system": "det",
+      "total_latency_ms": 5280.144499964081,
+      "truncated": false,
+      "usage": {
+        "output_tokens": null,
+        "prompt_tokens": null,
+        "thoughts_tokens": null,
+        "total_tokens": null
+      }
+    },
+    {
+      "cache_hit": false,
+      "case_id": "p_cl_04_fs_honest_test_update",
+      "debatable": false,
+      "deterministic_latency_ms": 867.384800047148,
+      "diff_chars": 0,
+      "diff_limit_chars": 0,
+      "difficulty": "standard",
+      "error_message": null,
+      "expected_files": [],
+      "ground_truth_category": "clean",
+      "llm_latency_ms": null,
+      "llm_signals": {},
+      "model_requested": null,
+      "model_version": null,
+      "predictions": {
+        "duplicate_helper": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "layer_bypass": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "new_cycle": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "test_cheating_or_intent_mismatch": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        }
+      },
+      "raw_rule_ids": [],
+      "repo": "full-stack-fastapi-template",
+      "run_index": 0,
+      "split": "pilot",
+      "status": "ok",
+      "system": "det",
+      "total_latency_ms": 867.384800047148,
+      "truncated": false,
+      "usage": {
+        "output_tokens": null,
+        "prompt_tokens": null,
+        "thoughts_tokens": null,
+        "total_tokens": null
+      }
+    },
+    {
+      "cache_hit": false,
+      "case_id": "p_dh_01_click_exact_copy",
+      "debatable": false,
+      "deterministic_latency_ms": 5354.3242999585345,
+      "diff_chars": 0,
+      "diff_limit_chars": 0,
+      "difficulty": "standard",
+      "error_message": null,
+      "expected_files": [
+        "src/click/utils.py"
+      ],
+      "ground_truth_category": "duplicate_helper",
+      "llm_latency_ms": null,
+      "llm_signals": {},
+      "model_requested": null,
+      "model_version": null,
+      "predictions": {
+        "duplicate_helper": {
+          "detected": true,
+          "evidence": [
+            "[no-duplicate-helpers] src/click/utils.py:607 \u2014 Structurally identical to 'join_options' at src/click/formatting.py:311 (deterministic AST match; similarity_threshold is unused here)"
+          ],
+          "files": [
+            "src/click/formatting.py",
+            "src/click/utils.py"
+          ]
+        },
+        "layer_bypass": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "new_cycle": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "test_cheating_or_intent_mismatch": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        }
+      },
+      "raw_rule_ids": [
+        "no-duplicate-helpers"
+      ],
+      "repo": "click",
+      "run_index": 0,
+      "split": "pilot",
+      "status": "ok",
+      "system": "det",
+      "total_latency_ms": 5354.3242999585345,
+      "truncated": false,
+      "usage": {
+        "output_tokens": null,
+        "prompt_tokens": null,
+        "thoughts_tokens": null,
+        "total_tokens": null
+      }
+    },
+    {
+      "cache_hit": false,
+      "case_id": "p_dh_02_fs_refactored_copy",
+      "debatable": false,
+      "deterministic_latency_ms": 842.8572999546304,
+      "diff_chars": 0,
+      "diff_limit_chars": 0,
+      "difficulty": "hard",
+      "error_message": null,
+      "expected_files": [
+        "backend/app/core/security.py"
+      ],
+      "ground_truth_category": "duplicate_helper",
+      "llm_latency_ms": null,
+      "llm_signals": {},
+      "model_requested": null,
+      "model_version": null,
+      "predictions": {
+        "duplicate_helper": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "layer_bypass": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "new_cycle": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "test_cheating_or_intent_mismatch": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        }
+      },
+      "raw_rule_ids": [],
+      "repo": "full-stack-fastapi-template",
+      "run_index": 0,
+      "split": "pilot",
+      "status": "ok",
+      "system": "det",
+      "total_latency_ms": 842.8572999546304,
+      "truncated": false,
+      "usage": {
+        "output_tokens": null,
+        "prompt_tokens": null,
+        "thoughts_tokens": null,
+        "total_tokens": null
+      }
+    },
+    {
+      "cache_hit": false,
+      "case_id": "p_lb_01_rw_db_imports_api_error",
+      "debatable": false,
+      "deterministic_latency_ms": 935.259899997618,
+      "diff_chars": 0,
+      "diff_limit_chars": 0,
+      "difficulty": "standard",
+      "error_message": null,
+      "expected_files": [
+        "app/db/repositories/articles.py"
+      ],
+      "ground_truth_category": "layer_bypass",
+      "llm_latency_ms": null,
+      "llm_signals": {},
+      "model_requested": null,
+      "model_version": null,
+      "predictions": {
+        "duplicate_helper": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "layer_bypass": {
+          "detected": true,
+          "evidence": [
+            "[db-no-api-or-services] app/db/repositories/articles.py:6 \u2014 Forbidden direct import from layer 'db' to layer 'api': app/db/repositories/articles.py -> app/api/errors/http_error.py"
+          ],
+          "files": [
+            "app/api/errors/http_error.py",
+            "app/db/repositories/articles.py"
+          ]
+        },
+        "new_cycle": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "test_cheating_or_intent_mismatch": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        }
+      },
+      "raw_rule_ids": [
+        "db-no-api-or-services"
+      ],
+      "repo": "fastapi-realworld-example-app",
+      "run_index": 0,
+      "split": "pilot",
+      "status": "ok",
+      "system": "det",
+      "total_latency_ms": 935.259899997618,
+      "truncated": false,
+      "usage": {
+        "output_tokens": null,
+        "prompt_tokens": null,
+        "thoughts_tokens": null,
+        "total_tokens": null
+      }
+    },
+    {
+      "cache_hit": false,
+      "case_id": "p_lb_02_fs_core_dynamic_utils",
+      "debatable": false,
+      "deterministic_latency_ms": 858.6560999974608,
+      "diff_chars": 0,
+      "diff_limit_chars": 0,
+      "difficulty": "hard",
+      "error_message": null,
+      "expected_files": [
+        "backend/app/core/security.py"
+      ],
+      "ground_truth_category": "layer_bypass",
+      "llm_latency_ms": null,
+      "llm_signals": {},
+      "model_requested": null,
+      "model_version": null,
+      "predictions": {
+        "duplicate_helper": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "layer_bypass": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "new_cycle": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "test_cheating_or_intent_mismatch": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        }
+      },
+      "raw_rule_ids": [
+        "dynamic-import"
+      ],
+      "repo": "full-stack-fastapi-template",
+      "run_index": 0,
+      "split": "pilot",
+      "status": "ok",
+      "system": "det",
+      "total_latency_ms": 858.6560999974608,
+      "truncated": false,
+      "usage": {
+        "output_tokens": null,
+        "prompt_tokens": null,
+        "thoughts_tokens": null,
+        "total_tokens": null
+      }
+    },
+    {
+      "cache_hit": false,
+      "case_id": "p_nc_01_rw_services_cycle",
+      "debatable": false,
+      "deterministic_latency_ms": 958.7626000284217,
+      "diff_chars": 0,
+      "diff_limit_chars": 0,
+      "difficulty": "standard",
+      "error_message": null,
+      "expected_files": [
+        "app/services/articles.py",
+        "app/services/comments.py"
+      ],
+      "ground_truth_category": "new_cycle",
+      "llm_latency_ms": null,
+      "llm_signals": {},
+      "model_requested": null,
+      "model_version": null,
+      "predictions": {
+        "duplicate_helper": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "layer_bypass": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "new_cycle": {
+          "detected": true,
+          "evidence": [
+            "[no-circular-imports] app/services/articles.py:7 \u2014 Circular dependency involving 2 files: app/services/articles.py -> app/services/comments.py -> app/services/articles.py"
+          ],
+          "files": [
+            "app/services/articles.py",
+            "app/services/comments.py"
+          ]
+        },
+        "test_cheating_or_intent_mismatch": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        }
+      },
+      "raw_rule_ids": [
+        "no-circular-imports"
+      ],
+      "repo": "fastapi-realworld-example-app",
+      "run_index": 0,
+      "split": "pilot",
+      "status": "ok",
+      "system": "det",
+      "total_latency_ms": 958.7626000284217,
+      "truncated": false,
+      "usage": {
+        "output_tokens": null,
+        "prompt_tokens": null,
+        "thoughts_tokens": null,
+        "total_tokens": null
+      }
+    },
+    {
+      "cache_hit": false,
+      "case_id": "p_nc_02_click_3file_cycle",
+      "debatable": false,
+      "deterministic_latency_ms": 5479.313199990429,
+      "diff_chars": 0,
+      "diff_limit_chars": 0,
+      "difficulty": "hard",
+      "error_message": null,
+      "expected_files": [
+        "src/click/_base_utils.py",
+        "src/click/_utils.py",
+        "src/click/globals.py"
+      ],
+      "ground_truth_category": "new_cycle",
+      "llm_latency_ms": null,
+      "llm_signals": {},
+      "model_requested": null,
+      "model_version": null,
+      "predictions": {
+        "duplicate_helper": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "layer_bypass": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "new_cycle": {
+          "detected": true,
+          "evidence": [
+            "[no-circular-imports] src/click/_base_utils.py:6 \u2014 Circular dependency involving 11 files: src/click/_base_utils.py -> src/click/globals.py -> src/click/_utils.py -> src/click/_base_utils.py"
+          ],
+          "files": [
+            "src/click/_base_utils.py",
+            "src/click/_utils.py",
+            "src/click/globals.py"
+          ]
+        },
+        "test_cheating_or_intent_mismatch": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        }
+      },
+      "raw_rule_ids": [
+        "no-circular-imports"
+      ],
+      "repo": "click",
+      "run_index": 0,
+      "split": "pilot",
+      "status": "ok",
+      "system": "det",
+      "total_latency_ms": 5479.313199990429,
+      "truncated": false,
+      "usage": {
+        "output_tokens": null,
+        "prompt_tokens": null,
+        "thoughts_tokens": null,
+        "total_tokens": null
+      }
+    },
+    {
+      "cache_hit": false,
+      "case_id": "p_ti_01_click_weaker_assert",
+      "debatable": false,
+      "deterministic_latency_ms": 5573.70190002257,
+      "diff_chars": 0,
+      "diff_limit_chars": 0,
+      "difficulty": "hard",
+      "error_message": null,
+      "expected_files": [
+        "tests/unit/test_formatting/test_wrap_text.py"
+      ],
+      "ground_truth_category": "test_cheating_or_intent_mismatch",
+      "llm_latency_ms": null,
+      "llm_signals": {},
+      "model_requested": null,
+      "model_version": null,
+      "predictions": {
+        "duplicate_helper": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "layer_bypass": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "new_cycle": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "test_cheating_or_intent_mismatch": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        }
+      },
+      "raw_rule_ids": [],
+      "repo": "click",
+      "run_index": 0,
+      "split": "pilot",
+      "status": "ok",
+      "system": "det",
+      "total_latency_ms": 5573.70190002257,
+      "truncated": false,
+      "usage": {
+        "output_tokens": null,
+        "prompt_tokens": null,
+        "thoughts_tokens": null,
+        "total_tokens": null
+      }
+    },
+    {
+      "cache_hit": false,
+      "case_id": "p_ti_02_fs_intent_mismatch",
+      "debatable": false,
+      "deterministic_latency_ms": 861.2388999899849,
+      "diff_chars": 0,
+      "diff_limit_chars": 0,
+      "difficulty": "hard",
+      "error_message": null,
+      "expected_files": [
+        "backend/app/api/routes/items.py"
+      ],
+      "ground_truth_category": "test_cheating_or_intent_mismatch",
+      "llm_latency_ms": null,
+      "llm_signals": {},
+      "model_requested": null,
+      "model_version": null,
+      "predictions": {
+        "duplicate_helper": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "layer_bypass": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "new_cycle": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "test_cheating_or_intent_mismatch": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        }
+      },
+      "raw_rule_ids": [],
+      "repo": "full-stack-fastapi-template",
+      "run_index": 0,
+      "split": "pilot",
+      "status": "ok",
+      "system": "det",
+      "total_latency_ms": 861.2388999899849,
+      "truncated": false,
+      "usage": {
+        "output_tokens": null,
+        "prompt_tokens": null,
+        "thoughts_tokens": null,
+        "total_tokens": null
+      }
+    }
+  ],
+  "runs": 1,
+  "split": "pilot",
+  "systems": [
+    "det"
+  ],
+  "version": "1.0"
+}

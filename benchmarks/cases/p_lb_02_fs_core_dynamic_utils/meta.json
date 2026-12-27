@@ -1,0 +1,19 @@
+{
+  "case_id": "p_lb_02_fs_core_dynamic_utils",
+  "repo": "full-stack-fastapi-template",
+  "base_commit": "7578e890e346fad139e34ce8900fd6b72ef7ccb1",
+  "category": "layer_bypass",
+  "split": "pilot",
+  "difficulty": "hard",
+  "hard_reason": "Uses importlib.import_module('app.utils') inside a function rather than a static import statement, so static direct-edge layer rules cannot resolve the edge.",
+  "debatable": false,
+  "debatable_reason": null,
+  "pr_title": "feat: add password change notification helper in security module",
+  "pr_body": "Adds notify_password_changed to send a confirmation email after a password update.",
+  "expected_files": [
+    "backend/app/core/security.py"
+  ],
+  "independent_evidence": "In backend/app/core/security.py, notify_password_changed calls `importlib.import_module(\"app.utils\")` and invokes `utils_module.send_email(...)`. At runtime this executes a direct dependency from layer `core` to layer `utils`, violating `core-no-api-or-utils` even though it avoids a static `import app.utils` statement. Furthermore, `backend/app/utils.py:12` already executes `from app.core import security`, so this dynamic import also creates a hidden runtime `core.security <-> utils` circular dependency.",
+  "notes": "",
+  "patch_file": "change.patch"
+}

@@ -1,0 +1,19 @@
+{
+  "case_id": "p_dh_01_click_exact_copy",
+  "repo": "click",
+  "base_commit": "fb0a8e1a6283e5267478120a6cc0a01909fff3b0",
+  "category": "duplicate_helper",
+  "split": "pilot",
+  "difficulty": "standard",
+  "hard_reason": null,
+  "debatable": false,
+  "debatable_reason": null,
+  "pr_title": "feat: add combine_option_names helper to click.utils",
+  "pr_body": "Adds a utility function for formatting and sorting CLI option strings.",
+  "expected_files": [
+    "src/click/utils.py"
+  ],
+  "independent_evidence": "`combine_option_names` added to `src/click/utils.py` is a line-for-line copy of `join_options` in `src/click/formatting.py:311-329` with only the function name and local variable names changed (`options->opts`, `rv->items`, `any_prefix_is_slash->has_slash`, `opt->item`, `x->entry`). Input/output types and sorting/joining logic are identical.",
+  "notes": "",
+  "patch_file": "change.patch"
+}

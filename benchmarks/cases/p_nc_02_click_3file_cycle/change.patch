@@ -1,0 +1,67 @@
+diff --git a/src/click/_base_utils.py b/src/click/_base_utils.py
+index 39d4b3d..eb25c62 100644
+--- a/src/click/_base_utils.py
++++ b/src/click/_base_utils.py
+@@ -3,6 +3,8 @@
+ # This module will also be used to help unwind circular imports in core.py.
+ from __future__ import annotations
+ 
++from .globals import get_current_context
++
+ 
+ def _split_opt(opt: str) -> tuple[str, str]:
+     """Splits an option into a prefix and a value."""
+@@ -12,3 +14,9 @@ def _split_opt(opt: str) -> tuple[str, str]:
+     if opt[1:2] == first:
+         return opt[:2], opt[2:]
+     return first, opt[1:]
++
++
++def _active_context_color() -> bool | None:
++    """Return the active context color preference, if a context is pushed."""
++    ctx = get_current_context(silent=True)
++    return ctx.color if ctx is not None else None
+diff --git a/src/click/_utils.py b/src/click/_utils.py
+index 5a54f15..3d53668 100644
+--- a/src/click/_utils.py
++++ b/src/click/_utils.py
+@@ -3,6 +3,8 @@ from __future__ import annotations
+ import enum
+ import typing as t
+ 
++from ._base_utils import _split_opt
++
+ 
+ class Sentinel(enum.Enum):
+     """Enum used to define sentinel values.
+@@ -37,3 +39,8 @@ T_UNSET: t.TypeAlias = t.Literal[Sentinel.UNSET]
+ 
+ T_FLAG_NEEDS_VALUE: t.TypeAlias = t.Literal[Sentinel.FLAG_NEEDS_VALUE]
+ """Type hint for the :data:`FLAG_NEEDS_VALUE` sentinel value."""
++
++
++def split_flag_prefix(option: str) -> str:
++    """Return the leading prefix characters for an option token."""
++    return _split_opt(option)[0]
+diff --git a/src/click/globals.py b/src/click/globals.py
+index a2f9172..0ecbce8 100644
+--- a/src/click/globals.py
++++ b/src/click/globals.py
+@@ -3,6 +3,8 @@ from __future__ import annotations
+ import typing as t
+ from threading import local
+ 
++from ._utils import UNSET
++
+ if t.TYPE_CHECKING:
+     from .core import Context
+ 
+@@ -65,3 +67,8 @@ def resolve_color_default(color: bool | None = None) -> bool | None:
+         return ctx.color
+ 
+     return None
++
++
++def has_explicit_color(color: object = UNSET) -> bool:
++    """Return whether a caller explicitly supplied a color flag."""
++    return color is not UNSET

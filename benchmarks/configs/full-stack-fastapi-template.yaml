@@ -1,0 +1,56 @@
+version: "1.0"
+language: "python"
+source_roots: ["backend"]
+exclude: ["hooks/**", "scripts/**", "backend/app/alembic/**"]
+
+layers:
+  api:
+    paths: ["backend/app/api/**"]
+  core:
+    paths: ["backend/app/core/**"]
+  crud:
+    paths: ["backend/app/crud.py"]
+  models:
+    paths: ["backend/app/models.py"]
+  utils:
+    paths: ["backend/app/utils.py"]
+
+rules:
+  - id: "core-no-api-or-utils"
+    check: "forbidden_import"
+    description: "Core configuration, DB setup, and security must not import api or utils."
+    from_layer: "core"
+    forbid_import: ["api", "utils"]
+    severity: "blocking"
+
+  - id: "crud-no-api-or-utils"
+    check: "forbidden_import"
+    description: "CRUD data-access functions must not import api or utils."
+    from_layer: "crud"
+    forbid_import: ["api", "utils"]
+    severity: "blocking"
+
+  - id: "models-no-upper-layers"
+    check: "forbidden_import"
+    description: "Domain/schema models must not import api, core, crud, or utils."
+    from_layer: "models"
+    forbid_import: ["api", "core", "crud", "utils"]
+    severity: "blocking"
+
+  - id: "utils-no-api-or-crud"
+    check: "forbidden_import"
+    description: "Utility helpers must not import api or crud."
+    from_layer: "utils"
+    forbid_import: ["api", "crud"]
+    severity: "blocking"
+
+  - id: "no-circular-imports"
+    check: "circular_dependency"
+    description: "Prevent circular imports across backend modules."
+    severity: "blocking"
+
+  - id: "no-duplicate-helpers"
+    check: "duplicate_helper"
+    description: "Warn when structurally identical helper functions are introduced."
+    similarity_threshold: 0.85
+    severity: "warning"
