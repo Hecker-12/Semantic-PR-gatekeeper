@@ -108,17 +108,30 @@ def _git(repo: Path, *args: str) -> str:
     return proc.stdout.strip()
 
 
-def _init_repo(tmp_path: Path, files: dict[str, str], branch: str = "main") -> Path:
+def _create_git_repo(
+    tmp_path: Path,
+    initial_files: dict[str, str],
+    *,
+    branch: str = "main",
+) -> tuple[Path, str]:
     repo = tmp_path / "repo"
-    repo.mkdir(parents=True)
+    repo.mkdir(parents=True, exist_ok=True)
     _git(repo, "init", "-b", branch)
     _git(repo, "config", "user.email", "test@example.com")
     _git(repo, "config", "user.name", "Test User")
-    _commit_files(repo, files, "initial commit")
-    return repo
+    sha = _write_and_commit(repo, initial_files, "initial commit")
+    return repo, sha
 
 
-def _commit_files(repo: Path, files: dict[str, str], message: str) -> str:
+def _write_and_commit(
+    repo: Path,
+    files: dict[str, str],
+    message: str,
+    *,
+    branch: str | None = None,
+) -> str:
+    if branch is not None:
+        _git(repo, "checkout", "-b", branch)
     for rel, content in files.items():
         dest = repo / rel
         dest.parent.mkdir(parents=True, exist_ok=True)
@@ -250,8 +263,11 @@ def test_whole_payload_redacts_secrets_in_intent_findings_and_metadata() -> None
                 "@@ -1,2 +1,3 @@\n"
                 " def ok():\n"
                 "+    return 1\n"
-                "@@ -10,2 +11,3 @@\n"
-                f"+TOKEN = '{gh_secret}'\n"
+                "@@ -10,4 +11,5 @@\n"
+                " def other():\n"
+                "+    keep_me = 42\n"
+                f"+    TOKEN = '{gh_secret}'\n"
+                "+    still_here = True\n"
             ),
             ".env": "diff --git a/.env b/.env\n@@ -1 +1 @@\n+FOO=bar\n",
         },
@@ -268,13 +284,15 @@ def test_whole_payload_redacts_secrets_in_intent_findings_and_metadata() -> None
     assert REDACTED_PLACEHOLDER in payload.prompt
     assert payload.secrets_redacted >= 5
     assert payload.sensitive_files_skipped == 1
-    assert payload.secret_hunks_skipped == 1
+    assert payload.secret_hunks_skipped == 0
     assert payload.is_partial is True
     assert "PARTIAL REVIEW" in payload.prompt
     assert any("sensitive file" in item for item in payload.truncated)
     assert any("secret" in item for item in payload.truncated)
-    # Clean hunk from the same file must still be included.
+    # Clean hunk AND non-secret lines from the redacted hunk must still be included.
     assert "return 1" in payload.prompt
+    assert "keep_me = 42" in payload.prompt
+    assert "still_here = True" in payload.prompt
 
 
 def test_partial_review_reported_when_truncated_and_complete_when_full() -> None:
@@ -327,19 +345,19 @@ def test_diff_hunk_prioritization_prefers_tests_findings_and_blast_radius() -> N
     diffs = {
         "utils/low.py": (
             "diff --git a/utils/low.py b/utils/low.py\n"
-            "@@ -1 +1 @@\n+LOW_MARKER = " + "'l' * 600\n"
+            f"@@ -1 +1 @@\n+LOW_MARKER = '{'l' * 600}'\n"
         ),
         "services/high_br.py": (
             "diff --git a/services/high_br.py b/services/high_br.py\n"
-            "@@ -1 +1 @@\n+HIGH_BR_MARKER = " + "'h' * 600\n"
+            f"@@ -1 +1 @@\n+HIGH_BR_MARKER = '{'h' * 600}'\n"
         ),
         "routes/with_finding.py": (
             "diff --git a/routes/with_finding.py b/routes/with_finding.py\n"
-            "@@ -1 +1 @@\n+FINDING_MARKER = " + "'f' * 600\n"
+            f"@@ -1 +1 @@\n+FINDING_MARKER = '{'f' * 600}'\n"
         ),
         "tests/test_pricing.py": (
             "diff --git a/tests/test_pricing.py b/tests/test_pricing.py\n"
-            "@@ -1 +1 @@\n+TEST_MARKER = " + "'t' * 600\n"
+            f"@@ -1 +1 @@\n+TEST_MARKER = '{'t' * 600}'\n"
         ),
     }
     payload = build_verification_payload(
@@ -375,6 +393,137 @@ def test_diff_hunk_prioritization_prefers_tests_findings_and_blast_radius() -> N
     assert "TEST_MARKER" in payload.prompt
     assert "FINDING_MARKER" in payload.prompt
     assert "LOW_MARKER" not in payload.prompt
+
+
+def test_private_key_block_redacted_in_full_while_keeping_surrounding_lines() -> None:
+    closed_diff = (
+        "diff --git a/services/keys.py b/services/keys.py\n"
+        "@@ -1,6 +1,10 @@\n"
+        " before_line = 1\n"
+        "+-----BEGIN RSA PRIVATE KEY-----\n"
+        "+MIIEowIBAAKCAQEAtotallyFakeBase64KeyBodyLine1\n"
+        "+MIIEowIBAAKCAQEAtotallyFakeBase64KeyBodyLine2\n"
+        "+-----END RSA PRIVATE KEY-----\n"
+        "+after_line = 2\n"
+    )
+    payload_closed = build_verification_payload(
+        intent_text="Add helper",
+        changed_files=[("services/keys.py", "modified")],
+        blast_radius=[],
+        findings=[],
+        file_diffs={"services/keys.py": closed_diff},
+    )
+    assert "before_line = 1" in payload_closed.prompt
+    assert "after_line = 2" in payload_closed.prompt
+    assert "BEGIN RSA PRIVATE KEY" not in payload_closed.prompt
+    assert "totallyFakeBase64KeyBodyLine1" not in payload_closed.prompt
+    assert "totallyFakeBase64KeyBodyLine2" not in payload_closed.prompt
+    assert "END RSA PRIVATE KEY" not in payload_closed.prompt
+    assert REDACTED_PLACEHOLDER in payload_closed.prompt
+    assert payload_closed.secret_hunks_skipped == 0
+    assert payload_closed.is_partial is True
+    assert any("secret" in item for item in payload_closed.truncated)
+
+    # Unclosed private key block truncated at hunk boundary must also redact to end of hunk.
+    unclosed_diff = (
+        "diff --git a/services/keys.py b/services/keys.py\n"
+        "@@ -1,4 +1,6 @@\n"
+        " safe_prefix = True\n"
+        "+-----BEGIN EC PRIVATE KEY-----\n"
+        "+MHcCAQEEIUnclosedKeyBodyMustBeRedactedCompletely\n"
+        "+SecondUnclosedKeyBodyLineMustNotLeak\n"
+    )
+    payload_unclosed = build_verification_payload(
+        intent_text="Add helper",
+        changed_files=[("services/keys.py", "modified")],
+        blast_radius=[],
+        findings=[],
+        file_diffs={"services/keys.py": unclosed_diff},
+    )
+    assert "safe_prefix = True" in payload_unclosed.prompt
+    assert "BEGIN EC PRIVATE KEY" not in payload_unclosed.prompt
+    assert "UnclosedKeyBodyMustBeRedactedCompletely" not in payload_unclosed.prompt
+    assert "SecondUnclosedKeyBodyLineMustNotLeak" not in payload_unclosed.prompt
+    assert payload_unclosed.is_partial is True
+    assert any("secret" in item for item in payload_unclosed.truncated)
+
+
+def test_oversized_hunk_is_split_so_first_part_is_sent() -> None:
+    lines = "\n".join(f"+row_{i:03d} = '{'v' * 40}'" for i in range(1, 80))
+    big_diff = f"diff --git a/services/big.py b/services/big.py\n@@ -1 +1,80 @@\n{lines}\n"
+    payload = build_verification_payload(
+        intent_text="Refactor big function.",
+        changed_files=[("services/big.py", "modified")],
+        blast_radius=[],
+        findings=[],
+        file_diffs={"services/big.py": big_diff},
+        max_payload_chars=2_200,
+    )
+    assert payload.payload_chars <= 2_200
+    assert payload.is_partial is True
+    assert "PARTIAL REVIEW" in payload.prompt
+    assert "### services/big.py" in payload.prompt
+    assert "row_001" in payload.prompt
+    assert "row_079" not in payload.prompt
+    assert "truncated" in payload.prompt.lower()
+    assert any("truncated" in item or "split" in item for item in payload.truncated)
+
+
+def test_large_source_and_small_test_both_appear_and_unused_budget_spills() -> None:
+    big_source_lines = "\n".join(f"+src_line_{i:03d} = '{'s' * 50}'" for i in range(1, 100))
+    diffs = {
+        "services/core.py": (
+            "diff --git a/services/core.py b/services/core.py\n"
+            f"@@ -1 +1,100 @@\n{big_source_lines}\n"
+        ),
+        "tests/test_core.py": (
+            "diff --git a/tests/test_core.py b/tests/test_core.py\n"
+            "@@ -1 +1 @@\n+SMALL_TEST_MARKER = True\n"
+        ),
+    }
+    payload = build_verification_payload(
+        intent_text="Update core logic and test.",
+        changed_files=[(p, "modified") for p in diffs],
+        blast_radius=[],
+        findings=[],
+        file_diffs=diffs,
+        max_payload_chars=3_000,
+    )
+    assert payload.payload_chars <= 3_000
+    assert payload.is_partial is True
+    assert "PARTIAL REVIEW" in payload.prompt
+    assert "src_line_001" in payload.prompt
+    assert "SMALL_TEST_MARKER" in payload.prompt
+    assert "src_line_099" not in payload.prompt
+    # Unused test reserve must spill over so source gets more than 2/3 of diff budget.
+    assert payload.payload_chars > 2_500
+
+    # Reverse direction: small source change + huge test change both appear.
+    big_test_lines = "\n".join(f"+tst_line_{i:03d} = '{'t' * 50}'" for i in range(1, 100))
+    rev_diffs = {
+        "services/tiny.py": (
+            "diff --git a/services/tiny.py b/services/tiny.py\n"
+            "@@ -1 +1 @@\n+SMALL_SOURCE_MARKER = True\n"
+        ),
+        "tests/test_huge.py": (
+            "diff --git a/tests/test_huge.py b/tests/test_huge.py\n"
+            f"@@ -1 +1,100 @@\n{big_test_lines}\n"
+        ),
+    }
+    rev_payload = build_verification_payload(
+        intent_text="Tiny fix with large test.",
+        changed_files=[(p, "modified") for p in rev_diffs],
+        blast_radius=[],
+        findings=[],
+        file_diffs=rev_diffs,
+        max_payload_chars=3_000,
+    )
+    assert rev_payload.payload_chars <= 3_000
+    assert rev_payload.is_partial is True
+    assert "SMALL_SOURCE_MARKER" in rev_payload.prompt
+    assert "tst_line_001" in rev_payload.prompt
+    assert "tst_line_099" not in rev_payload.prompt
+    assert rev_payload.payload_chars > 2_500
 
 
 def test_untrusted_data_prompt_framing_neutralizes_closing_tags() -> None:
@@ -570,7 +719,7 @@ def test_git_diff_uses_literal_pathspecs_flag_and_blocks_glob_pull(
 
     monkeypatch.setattr(git_repo, "_run_git", spy_run_git)
 
-    repo = _init_repo(
+    repo, base_sha = _create_git_repo(
         tmp_path,
         {
             "architecture.yaml": STANDARD_ARCH,
@@ -579,9 +728,7 @@ def test_git_diff_uses_literal_pathspecs_flag_and_blocks_glob_pull(
             ".env": "DB_PASS=initial\n",
         },
     )
-    base_sha = _git(repo, "rev-parse", "HEAD")
-    _git(repo, "checkout", "-b", "feature")
-    head_sha = _commit_files(
+    head_sha = _write_and_commit(
         repo,
         {
             "a[b].py": "x = 2\n",
@@ -589,6 +736,7 @@ def test_git_diff_uses_literal_pathspecs_flag_and_blocks_glob_pull(
             ".env": "DB_PASS=super-secret-env-value\n",
         },
         "modify bracketed and sibling files",
+        branch="feature",
     )
 
     recorded_args.clear()
@@ -612,25 +760,23 @@ def test_git_diff_uses_literal_pathspecs_flag_and_blocks_glob_pull(
 
 
 def test_run_check_llm_is_advisory_and_never_sends_sensitive_files(tmp_path: Path) -> None:
-    repo = _init_repo(
+    spacer = "".join(f"def helper_{i}():\n    return {i}\n\n" for i in range(10))
+    repo, _ = _create_git_repo(
         tmp_path,
         {
             "architecture.yaml": STANDARD_ARCH,
             "repositories/db.py": "def save(): pass\n",
-            "services/svc.py": "def run():\n    return 1\n",
+            "services/svc.py": f"def run():\n    return 1\n\n{spacer}def leaked():\n    return None\n",
             "routes/ok.py": "from services import svc\n",
             ".env": "API_KEY=initial\n",
             "keys/prod.key": "old-key\n",
         },
     )
-    _git(repo, "checkout", "-b", "feature")
-    _commit_files(
+    _write_and_commit(
         repo,
         {
             "services/svc.py": (
-                "def run():\n    return 2\n"
-                + "\n" * 10
-                + "def leaked():\n    return 'ghp_"
+                f"def run():\n    return 2\n\n{spacer}def leaked():\n    return 'ghp_"
                 + "X" * 30
                 + "'\n"
             ),
@@ -638,6 +784,7 @@ def test_run_check_llm_is_advisory_and_never_sends_sensitive_files(tmp_path: Pat
             "keys/prod.key": "NEVER_SEND_THIS_KEY_VALUE\n",
         },
         "update svc and sensitive files",
+        branch="feature",
     )
     intent_path = tmp_path / "intent.txt"
     intent_path.write_text("Update run() return value from 1 to 2.", encoding="utf-8")
@@ -673,7 +820,7 @@ def test_run_check_llm_is_advisory_and_never_sends_sensitive_files(tmp_path: Pat
     assert report.result.scope_creep_files == ("services/svc.py",)
     assert report.dropped_scope_creep_files == 1
     assert report.sensitive_files_skipped == 2
-    assert report.secret_hunks_skipped == 1
+    assert report.secret_hunks_skipped == 0
     assert report.is_partial is True
 
     sent_prompt = fake.calls[0]["prompt"]
@@ -682,11 +829,13 @@ def test_run_check_llm_is_advisory_and_never_sends_sensitive_files(tmp_path: Pat
     assert ".env" not in sent_prompt
     assert "prod.key" not in sent_prompt
     assert "ghp_" not in sent_prompt
+    assert REDACTED_PLACEHOLDER in sent_prompt
+    assert "def leaked():" in sent_prompt
     assert "return 2" in sent_prompt
     assert "PARTIAL REVIEW" in sent_prompt
 
     # Failing deterministic repo stays failed even if LLM says aligned + score 0.
-    _commit_files(
+    _write_and_commit(
         repo,
         {"routes/ok.py": "from repositories import db\n"},
         "introduce blocking violation",

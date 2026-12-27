@@ -96,7 +96,14 @@ _SENSITIVE_SUFFIXES = (
 _PRIVATE_KEY_BLOCK_RE = re.compile(
     r"-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z0-9 ]*PRIVATE KEY-----"
 )
+_DIFF_PRIVATE_KEY_BLOCK_RE = re.compile(
+    r"(?m)^[+\- ]?-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z0-9 ]*PRIVATE KEY-----[^\r\n]*"
+)
+_DIFF_PRIVATE_KEY_UNCLOSED_RE = re.compile(
+    r"(?m)^[+\- ]?-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----[\s\S]*\Z"
+)
 _PRIVATE_KEY_HEADER_RE = re.compile(r"-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----")
+_HUNK_TRUNCATION_MARKER = "\n... [hunk truncated]"
 _TOKEN_PATTERNS: tuple[re.Pattern[str], ...] = (
     re.compile(r"\bAIza[0-9A-Za-z_-]{30,}\b"),
     re.compile(r"\b(?:gh[pousr]_[0-9A-Za-z]{20,}|github_pat_[0-9A-Za-z_]{20,})\b"),
@@ -329,6 +336,107 @@ def hunk_has_likely_secret(
     return count > 0
 
 
+def _redact_diff_hunk(
+    hunk_text: str,
+    *,
+    extra_secrets: Iterable[str] = (),
+) -> tuple[str, int]:
+    """Redact full private key blocks (closed or unclosed) and secret lines only.
+
+    Non-secret surrounding lines in the hunk are preserved.
+    """
+    if not hunk_text:
+        return hunk_text, 0
+
+    count = 0
+    out, n = _DIFF_PRIVATE_KEY_BLOCK_RE.subn(REDACTED_PLACEHOLDER, hunk_text)
+    count += n
+    out, n = _DIFF_PRIVATE_KEY_UNCLOSED_RE.subn(REDACTED_PLACEHOLDER, out)
+    count += n
+
+    redacted_lines: list[str] = []
+    for line in out.splitlines(keepends=True):
+        redacted_line, line_count = redact_secrets(line, extra_secrets=extra_secrets)
+        redacted_lines.append(redacted_line)
+        count += line_count
+    return "".join(redacted_lines), count
+
+
+def _split_block_to_fit(
+    path_label: str,
+    hunk_text: str,
+    max_chars: int,
+) -> tuple[str | None, bool]:
+    """Return `(block, was_split)` fitting within `max_chars` when possible."""
+    header = f"### {path_label}\n"
+    full_block = f"{header}{hunk_text}"
+    if len(full_block) <= max_chars:
+        return full_block, False
+
+    min_budget = len(header) + len(_HUNK_TRUNCATION_MARKER) + 1
+    if max_chars < min_budget:
+        return None, False
+
+    content_budget = max_chars - len(header) - len(_HUNK_TRUNCATION_MARKER)
+    kept_lines: list[str] = []
+    used = 0
+    lines = hunk_text.splitlines(keepends=True)
+    for line in lines:
+        if used + len(line) > content_budget:
+            if not kept_lines:
+                kept_lines.append(line[:content_budget])
+            break
+        kept_lines.append(line)
+        used += len(line)
+
+    snippet = "".join(kept_lines).rstrip("\r\n")
+    if not snippet:
+        return None, False
+    truncated_block = f"{header}{snippet}{_HUNK_TRUNCATION_MARKER}"
+    if len(truncated_block) > max_chars:
+        return None, False
+    return truncated_block, True
+
+
+def _pool_total_chars(hunks: Sequence[tuple[str, str]]) -> int:
+    if not hunks:
+        return 0
+    return sum(len(f"### {p}\n{h}") for p, h in hunks) + 2 * (len(hunks) - 1)
+
+
+def _allocate_hunks(
+    hunks: Sequence[tuple[str, str]],
+    budget: int,
+) -> tuple[list[str], int, int, int]:
+    """Allocate hunks within `budget`, splitting the boundary hunk if needed.
+
+    Returns `(blocks, used_chars, split_count, omitted_count)`.
+    """
+    blocks: list[str] = []
+    used = 0
+    split_count = 0
+    omitted_count = 0
+
+    for idx, (path_label, hunk_text) in enumerate(hunks):
+        sep = 2 if blocks else 0
+        remaining = budget - used - sep
+        if remaining <= 0:
+            omitted_count = len(hunks) - idx
+            break
+        block, was_split = _split_block_to_fit(path_label, hunk_text, remaining)
+        if block is None:
+            omitted_count = len(hunks) - idx
+            break
+        blocks.append(block)
+        used += sep + len(block)
+        if was_split:
+            split_count += 1
+            omitted_count = len(hunks) - idx - 1
+            break
+
+    return blocks, used, split_count, omitted_count
+
+
 def _split_file_diff_into_hunks(diff_text: str) -> tuple[bool, list[str]]:
     """Extract individual `@@ ... @@` hunks from a single file's unified diff.
 
@@ -451,7 +559,7 @@ def build_verification_payload(
         safe_changed_files.append((norm, change))
     if sensitive_files_skipped:
         truncated.append(
-            f"skipped {sensitive_files_skipped} sensitive file(s) (.env/key patterns)"
+            f"skipped {sensitive_files_skipped} sensitive file(s) (env/key/credential patterns)"
         )
 
     changed_lines: list[str] = []
@@ -505,45 +613,47 @@ def build_verification_payload(
             f"omitted {omitted_findings} deterministic finding(s) due to size limit"
         )
 
-    # 5. Relevant diff hunks (prioritized, secret-hunks dropped, remainder redacted).
-    def _priority(norm_path: str) -> tuple[int, int, int, str]:
-        is_test = 0 if _TEST_PATH_RE.search(norm_path) else 1
+    # 5. Relevant diff hunks (redact secret lines & full private key blocks; never drop clean context).
+    def _within_pool_priority(entry: tuple[str, int, str]) -> tuple[int, int, str, int]:
+        norm_path, hunk_idx, _ = entry
         has_finding = 0 if norm_path in finding_paths else 1
         br_item = br_by_path.get(norm_path)
         neg_trans = -(br_item.transitive_dependents if br_item else 0)
-        return (is_test, has_finding, neg_trans, norm_path)
+        return (has_finding, neg_trans, norm_path, hunk_idx)
 
     normalized_diffs: dict[str, str] = {
         _normalize_rel_path(k): v for k, v in file_diffs.items()
     }
-    ordered_diff_paths = sorted(
-        (p for p in normalized_diffs if not is_sensitive_path(p)),
-        key=_priority,
-    )
-
-    # Assemble fixed sections first so remaining budget is exact.
-    clean_hunks: list[tuple[str, str]] = []
-    for norm in ordered_diff_paths:
+    raw_hunk_entries: list[tuple[str, int, str]] = []
+    for norm in sorted(p for p in normalized_diffs if not is_sensitive_path(p)):
         is_binary, hunks = _split_file_diff_into_hunks(normalized_diffs[norm])
         if is_binary:
             binary_diffs_skipped += 1
             continue
-        for hunk in hunks:
-            if hunk_has_likely_secret(hunk, extra_secrets=secrets_tuple):
-                secret_hunks_skipped += 1
-                continue
-            redacted_hunk, n_redacted = redact_secrets(hunk, extra_secrets=secrets_tuple)
-            secrets_redacted += n_redacted
-            redacted_header, n_hdr = redact_secrets(norm, extra_secrets=secrets_tuple)
-            secrets_redacted += n_hdr
-            clean_hunks.append((redacted_header, redacted_hunk.rstrip("\r\n")))
+        for hunk_idx, hunk in enumerate(hunks):
+            raw_hunk_entries.append((norm, hunk_idx, hunk))
 
-    if secret_hunks_skipped:
-        truncated.append(
-            f"skipped {secret_hunks_skipped} diff hunk(s) containing likely secrets"
-        )
+    source_hunks: list[tuple[str, str]] = []
+    test_hunks: list[tuple[str, str]] = []
+    for norm, _hunk_idx, hunk in sorted(raw_hunk_entries, key=_within_pool_priority):
+        redacted_hunk, n_redacted = _redact_diff_hunk(hunk, extra_secrets=secrets_tuple)
+        secrets_redacted += n_redacted
+        redacted_header, n_hdr = redact_secrets(norm, extra_secrets=secrets_tuple)
+        secrets_redacted += n_hdr
+        item = (redacted_header, redacted_hunk.rstrip("\r\n"))
+        if _TEST_PATH_RE.search(norm):
+            test_hunks.append(item)
+        else:
+            source_hunks.append(item)
+
     if binary_diffs_skipped:
         truncated.append(f"skipped {binary_diffs_skipped} binary file diff(s)")
+
+    # Option B: redactions count as partial review so the reviewer is always warned.
+    if secrets_redacted:
+        truncated.append(
+            f"redacted {secrets_redacted} likely secret value(s) from the payload"
+        )
 
     def _render_prompt(diff_body: str, coverage_lines: Sequence[str]) -> str:
         sections = [
@@ -558,18 +668,12 @@ def build_verification_payload(
 
     def _coverage_lines(items: Sequence[str]) -> list[str]:
         if items:
-            lines = [
+            return [
                 "PARTIAL REVIEW: Not all PR content was sent. Acknowledge this incomplete "
                 "coverage in your summary and reviewer_focus_points.",
                 *[f"- {item}" for item in items],
             ]
-        else:
-            lines = ["COMPLETE: All non-sensitive payload sections fit within the size limit."]
-        if secrets_redacted:
-            lines.append(
-                f"- redacted {secrets_redacted} likely secret value(s) from the payload"
-            )
-        return lines
+        return ["COMPLETE: All non-sensitive payload sections fit within the size limit."]
 
     # Compute overhead with placeholder empty diff body + conservative coverage estimate.
     baseline_prompt = _render_prompt(
@@ -577,28 +681,53 @@ def build_verification_payload(
         _coverage_lines(
             [
                 *truncated,
-                "omitted 999999 diff hunk(s) due to size limit (9999999 -> 9999999 chars)",
+                "truncated 999999 and omitted 999999 diff hunk(s) due to size limit "
+                "(9999999 -> 9999999 chars)",
             ]
         ),
     )
     diff_budget = max(0, max_payload_chars - len(baseline_prompt))
 
-    kept_hunk_blocks: list[str] = []
-    used_diff_chars = 0
-    total_clean_diff_chars = sum(len(f"### {p}\n{h}") for p, h in clean_hunks)
-    omitted_hunks = 0
-    for idx, (path_label, hunk_text) in enumerate(clean_hunks):
-        block = f"### {path_label}\n{hunk_text}"
-        sep = 2 if kept_hunk_blocks else 0
-        if used_diff_chars + sep + len(block) > diff_budget:
-            omitted_hunks = len(clean_hunks) - idx
-            break
-        kept_hunk_blocks.append(block)
-        used_diff_chars += sep + len(block)
+    source_total = _pool_total_chars(source_hunks)
+    test_total = _pool_total_chars(test_hunks)
+    total_clean_diff_chars = source_total + test_total + (2 if source_hunks and test_hunks else 0)
 
-    if omitted_hunks:
+    if source_hunks and test_hunks:
+        pool_budget = max(0, diff_budget - 2)
+        test_reserve = pool_budget // 3
+        source_reserve = pool_budget - test_reserve
+        if source_total <= source_reserve:
+            source_budget = source_total
+            test_budget = pool_budget - source_budget
+        elif test_total <= test_reserve:
+            test_budget = test_total
+            source_budget = pool_budget - test_budget
+        else:
+            source_budget = source_reserve
+            test_budget = test_reserve
+    elif source_hunks:
+        source_budget = diff_budget
+        test_budget = 0
+    else:
+        source_budget = 0
+        test_budget = diff_budget
+
+    source_blocks, src_used, src_split, src_omitted = _allocate_hunks(source_hunks, source_budget)
+    test_blocks, tst_used, tst_split, tst_omitted = _allocate_hunks(test_hunks, test_budget)
+
+    kept_hunk_blocks = [*source_blocks, *test_blocks]
+    used_diff_chars = src_used + tst_used + (2 if source_blocks and test_blocks else 0)
+    split_hunks = src_split + tst_split
+    omitted_hunks = src_omitted + tst_omitted
+
+    if split_hunks or omitted_hunks:
+        parts: list[str] = []
+        if split_hunks:
+            parts.append(f"truncated {split_hunks}")
+        if omitted_hunks:
+            parts.append(f"omitted {omitted_hunks}")
         truncated.append(
-            f"omitted {omitted_hunks} diff hunk(s) due to size limit "
+            f"{' and '.join(parts)} diff hunk(s) due to size limit "
             f"({total_clean_diff_chars} -> {used_diff_chars} chars)"
         )
 

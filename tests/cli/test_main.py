@@ -491,7 +491,7 @@ def test_cli_renders_partial_review_and_escapes_llm_output(
     assert md_res.exit_code == 0
     assert "### Intent vs. Diff (Advisory) - PARTIAL REVIEW" in md_res.output
     assert "**PARTIAL REVIEW**:" in md_res.output
-    assert "omitted 3 diff hunk(s) due to size limit" in md_res.output
+    assert r"omitted 3 diff hunk\(s\) due to size limit" in md_res.output
     assert r"\[red\]Injected\[/red\]" in md_res.output
     assert r"\<script\>" in md_res.output
     assert "PASSED" in md_res.output or "Files checked: 1" in md_res.output
