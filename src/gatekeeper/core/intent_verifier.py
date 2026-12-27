@@ -7,9 +7,11 @@ advisory-only and never alters deterministic findings or pass/fail status.
 
 from __future__ import annotations
 
+import math
 import os
 import re
 import secrets
+from collections import Counter
 from collections.abc import Iterable, Sequence
 from pathlib import Path, PurePosixPath
 from typing import Any, Literal, Protocol
@@ -117,6 +119,43 @@ _URL_CREDENTIAL_RE = re.compile(
     r"""(?P<prefix>[A-Za-z][A-Za-z0-9+.\-]*://[^:/?#\s"'<>]*:)(?P<password>[^/\s"'<>]+)(?P<at>@)"""
 )
 _BEARER_RE = re.compile(r"(?i)(\bBearer\s+)([A-Za-z0-9._~+/=-]{16,})")
+_BASIC_AUTH_RE = re.compile(r"(?i)(\bBasic\s+)([A-Za-z0-9+/=]{8,})")
+_SECRET_KEYWORD_RE = re.compile(
+    r"(?i)(?:api[_-]?key|apikey|secret|password|passwd|pwd|token|"
+    r"private[_-]?key|access[_-]?key|client[_-]?secret|credential|auth[_-]?key)"
+)
+_STRING_LITERAL_RE = re.compile(
+    r"""(?<![A-Za-z0-9_])(?P<prefix>[rubfRUBF]{0,2})(?P<quote>\"\"\"|'''|"|')(?P<value>(?:\\.|(?!\2)[\s\S])*?)(?P=quote)"""
+)
+_SINGLE_LINE_STRING_RE = re.compile(
+    r"""(?<![A-Za-z0-9_])(?P<prefix>[rubfRUBF]{0,2})(?P<quote>\"\"\"|'''|"|')(?P<value>(?:\\.|(?!\2)[^\r\n])*?)(?P=quote)"""
+)
+_TRIPLE_QUOTE_OPEN_RE = re.compile(
+    r"""(?<![A-Za-z0-9_])(?P<prefix>[rubfRUBF]{0,2})(?P<quote>\"\"\"|''')"""
+)
+_ENV_LOOKUP_PREFIX_RE = re.compile(
+    r"""(?i)(?:os\.getenv|os\.environ\.get|getenv)\(\s*$|os\.environ\[\s*$|environ\[\s*$"""
+)
+_UNQUOTED_VALUE_RE = re.compile(
+    r"""(?m)^(?P<prefix>\s*[+\- ]?(?:export\s+)?["']?[A-Za-z0-9_.-]+["']?\s*[:=]\s*)(?P<value>[^\s"'`,;)}\](\[]{12,}+)(?!\s*[\(\[])"""
+)
+_ORDINARY_URL_RE = re.compile(r"^[A-Za-z][A-Za-z0-9+.\-]*://[^@\s]+$")
+_ISO_TIMESTAMP_RE = re.compile(r"^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}")
+_VERSION_RE = re.compile(r"^(?:[A-Za-z]+)?v?\d+\.\d+[\dA-Za-z.\-]*$")
+_PKG_SPEC_RE = re.compile(r"^[A-Za-z0-9_.\-]+(?:==|!=|>=|<=|~=|===|>|<)\d")
+_TEMPLATE_EXPR_RE = re.compile(r"\{[A-Za-z_][A-Za-z0-9_.]*\}")
+_DOTTED_MODULE_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)+$")
+_WIN_PATH_RE = re.compile(r"^[A-Za-z]:[\\/]")
+_FILE_PATH_EXTENSIONS = frozenset(
+    {
+        ".py", ".pyi", ".md", ".yaml", ".yml", ".json", ".toml", ".ini", ".cfg",
+        ".txt", ".sh", ".js", ".ts", ".tsx", ".jsx", ".html", ".css", ".sql",
+        ".xml", ".csv", ".log", ".lock", ".rst", ".pdf", ".png", ".svg", ".jpg",
+        ".jpeg", ".gif", ".env", ".key", ".pem", ".whl", ".zip", ".gz", ".tar",
+        ".bat", ".ps1", ".exe", ".so", ".dll",
+    }
+)
+_HIGH_ENTROPY_THRESHOLD = 3.5
 _TYPE_ANNOTATION = r"""[A-Za-z_][A-Za-z0-9_.\[\],'"?]*(?:\s*\|\s*[A-Za-z_][A-Za-z0-9_.\[\],'"?]*)*"""
 _ASSIGNMENT_RE = re.compile(
     r"""(?i)(?P<prefix>["']?[A-Za-z0-9_.-]*(?:api[_-]?key|apikey|secret|password|passwd|pwd|"""
@@ -322,10 +361,187 @@ def _looks_like_url_placeholder(value: str) -> bool:
     return False
 
 
+def _shannon_entropy(text: str) -> float:
+    length = len(text)
+    if length == 0:
+        return 0.0
+    counts = Counter(text)
+    return -sum((c / length) * math.log2(c / length) for c in counts.values())
+
+
+def _looks_like_file_path(value: str) -> bool:
+    if value.startswith(("./", "../", "/", "~/")) or _WIN_PATH_RE.match(value):
+        return True
+    if "/" not in value and "\\" not in value:
+        return False
+    lowered = value.lower()
+    if any(lowered.endswith(ext) for ext in _FILE_PATH_EXTENSIONS):
+        return True
+    segments = [seg for seg in re.split(r"[\\/]+", value) if seg]
+    if segments and all(re.fullmatch(r"[a-z0-9_.-]+", seg) for seg in segments):
+        return True
+    return False
+
+
+def _looks_random_secret(value: str) -> bool:
+    """Return True for 12+ char spaceless values that look random/high-entropy."""
+    if len(value) < 12:
+        return False
+    if any(ch.isspace() for ch in value):
+        return False
+    if _looks_like_placeholder(value):
+        return False
+    if _ORDINARY_URL_RE.match(value):
+        return False
+    if _ISO_TIMESTAMP_RE.match(value):
+        return False
+    if _VERSION_RE.match(value):
+        return False
+    if _PKG_SPEC_RE.match(value):
+        return False
+    if _TEMPLATE_EXPR_RE.search(value):
+        return False
+    if _DOTTED_MODULE_RE.match(value):
+        return False
+    if _looks_like_file_path(value):
+        return False
+
+    has_lower = any(ch.islower() for ch in value)
+    has_upper = any(ch.isupper() for ch in value)
+    has_digit = any(ch.isdigit() for ch in value)
+    has_symbol = any(not ch.isalnum() for ch in value)
+    class_count = int(has_lower) + int(has_upper) + int(has_digit) + int(has_symbol)
+    if class_count < 3:
+        return False
+
+    has_secret_symbol = any(not ch.isalnum() and ch not in "._-" for ch in value)
+    if not has_secret_symbol:
+        if not (has_lower and has_upper):
+            return False
+        digit_count = sum(1 for ch in value if ch.isdigit())
+        if digit_count < 2:
+            return False
+
+    return _shannon_entropy(value) >= _HIGH_ENTROPY_THRESHOLD
+
+
+def _redact_secret_keyword_literals(
+    text: str,
+    *,
+    redact_unclosed_triple: bool = False,
+) -> tuple[str, int]:
+    """Redact all string literals on lines mentioning a secret keyword.
+
+    Preserves `os.getenv(...)` / `os.environ[...]` env-var names, dict/JSON keys
+    immediately followed by `:`, and obvious placeholders.
+    """
+    if not _SECRET_KEYWORD_RE.search(text):
+        return text, 0
+
+    count = 0
+    lines = text.splitlines(keepends=True)
+    out_parts: list[str] = []
+    idx = 0
+
+    while idx < len(lines):
+        line = lines[idx]
+        if not _SECRET_KEYWORD_RE.search(line):
+            out_parts.append(line)
+            idx += 1
+            continue
+
+        # Check for multi-line triple-quoted string starting on this line.
+        triple_handled = False
+        for m_open in _TRIPLE_QUOTE_OPEN_RE.finditer(line):
+            quote = m_open.group("quote")
+            after_open_in_line = line[m_open.end() :]
+            # If closing quote is already on the same line, let single-line pass handle it.
+            if quote in after_open_in_line:
+                continue
+            prefix_ctx = line[: m_open.start()]
+            if _ENV_LOOKUP_PREFIX_RE.search(prefix_ctx):
+                continue
+
+            # Search subsequent lines for the closing triple quote.
+            close_line_idx: int | None = None
+            close_pos = -1
+            for scan_idx in range(idx + 1, len(lines)):
+                found = lines[scan_idx].find(quote)
+                if found != -1:
+                    close_line_idx = scan_idx
+                    close_pos = found
+                    break
+
+            if close_line_idx is not None:
+                opening_prefix = line[: m_open.end()]
+                closing_suffix = lines[close_line_idx][close_pos:]
+                out_parts.append(f"{opening_prefix}{REDACTED_PLACEHOLDER}{closing_suffix}")
+                count += 1
+                idx = close_line_idx + 1
+                triple_handled = True
+                break
+            if redact_unclosed_triple:
+                opening_prefix = line[: m_open.end()]
+                out_parts.append(f"{opening_prefix}{REDACTED_PLACEHOLDER}")
+                count += 1
+                idx = len(lines)
+                triple_handled = True
+                break
+
+        if triple_handled:
+            continue
+
+        def _lit_sub(match: re.Match[str]) -> str:
+            nonlocal count
+            val = match.group("value")
+            if _looks_like_placeholder(val):
+                return match.group(0)
+            before = line[: match.start()]
+            if _ENV_LOOKUP_PREFIX_RE.search(before):
+                return match.group(0)
+            after = line[match.end() :]
+            if re.match(r"^\s*:", after):
+                return match.group(0)
+            count += 1
+            return f"{match.group('prefix')}{match.group('quote')}{REDACTED_PLACEHOLDER}{match.group('quote')}"
+
+        out_parts.append(_SINGLE_LINE_STRING_RE.sub(_lit_sub, line))
+        idx += 1
+
+    return "".join(out_parts), count
+
+
+def _redact_high_entropy_values(text: str) -> tuple[str, int]:
+    """Backstop: redact random-looking 12+ char spaceless values regardless of key name."""
+    count = 0
+
+    def _str_entropy_sub(match: re.Match[str]) -> str:
+        nonlocal count
+        val = match.group("value")
+        if not _looks_random_secret(val):
+            return match.group(0)
+        count += 1
+        return f"{match.group('prefix')}{match.group('quote')}{REDACTED_PLACEHOLDER}{match.group('quote')}"
+
+    out = _STRING_LITERAL_RE.sub(_str_entropy_sub, text)
+
+    def _unquoted_entropy_sub(match: re.Match[str]) -> str:
+        nonlocal count
+        val = match.group("value")
+        if not _looks_random_secret(val):
+            return match.group(0)
+        count += 1
+        return f"{match.group('prefix')}{REDACTED_PLACEHOLDER}"
+
+    out = _UNQUOTED_VALUE_RE.sub(_unquoted_entropy_sub, out)
+    return out, count
+
+
 def redact_secrets(
     text: str,
     *,
     extra_secrets: Iterable[str] = (),
+    _redact_unclosed_triple: bool = False,
 ) -> tuple[str, int]:
     """Redact likely secrets and exact known secret values from `text`.
 
@@ -362,7 +578,7 @@ def redact_secrets(
 
     out = _URL_CREDENTIAL_RE.sub(_url_sub, out)
 
-    def _bearer_sub(match: re.Match[str]) -> str:
+    def _auth_header_sub(match: re.Match[str]) -> str:
         nonlocal count
         token = match.group(2)
         if _looks_like_placeholder(token):
@@ -370,7 +586,14 @@ def redact_secrets(
         count += 1
         return f"{match.group(1)}{REDACTED_PLACEHOLDER}"
 
-    out = _BEARER_RE.sub(_bearer_sub, out)
+    out = _BEARER_RE.sub(_auth_header_sub, out)
+    out = _BASIC_AUTH_RE.sub(_auth_header_sub, out)
+
+    out, n = _redact_secret_keyword_literals(
+        out,
+        redact_unclosed_triple=_redact_unclosed_triple,
+    )
+    count += n
 
     def _assignment_sub(match: re.Match[str]) -> str:
         nonlocal count
@@ -393,6 +616,9 @@ def redact_secrets(
         return f"{match.group('prefix')}{REDACTED_PLACEHOLDER}"
 
     out = _ASSIGNMENT_RE.sub(_assignment_sub, out)
+
+    out, n = _redact_high_entropy_values(out)
+    count += n
     return out, count
 
 
@@ -422,6 +648,10 @@ def _redact_diff_hunk(
     out, n = _DIFF_PRIVATE_KEY_BLOCK_RE.subn(REDACTED_PLACEHOLDER, hunk_text)
     count += n
     out, n = _DIFF_PRIVATE_KEY_UNCLOSED_RE.subn(REDACTED_PLACEHOLDER, out)
+    count += n
+
+    # Run multi-line triple-quote check across the hunk before line-by-line passes.
+    out, n = _redact_secret_keyword_literals(out, redact_unclosed_triple=True)
     count += n
 
     redacted_lines: list[str] = []

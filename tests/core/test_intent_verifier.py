@@ -969,3 +969,113 @@ def test_secret_redaction_extended_patterns_and_formats() -> None:
         redacted, count = redact_secrets(safe_text)
         assert count == 0, f"False positive redaction for: {safe_text!r} -> {redacted!r}"
         assert redacted == safe_text
+
+
+def test_backstop_high_entropy_and_secret_line_literals_and_basic_auth() -> None:
+    # Fake values only.
+    random_quoted = "qX9!mK2#vL7$pR4@zT"
+    random_alnum = "xK9mQ2vR8pL4nT7w"
+    random_env = "z9M4qL7vR2kX8pT5"
+    random_yaml = "pQ7xL2mR9kV4nT8w"
+    random_b64_slash = "wJaIrXUtnFEMI/K7MDENG/bPxRfiCYabc123"
+    basic_b64 = "ZmFrZXVzZXI6ZmFrZXBhc3M="  # base64("fakeuser:fakepass")
+
+    # 1. High-entropy strings redacted regardless of variable name.
+    entropy_cases = [
+        (f'mystery = "{random_quoted}"', random_quoted),
+        (f"foo = '{random_alnum}'", random_alnum),
+        (f"MY_SETTING={random_env}", random_env),
+        (f"custom_opt: {random_yaml}", random_yaml),
+        (f'blob = "{random_b64_slash}"', random_b64_slash),
+    ]
+    for raw_text, secret_val in entropy_cases:
+        redacted, count = redact_secrets(raw_text)
+        assert count >= 1, f"Expected entropy redaction for: {raw_text!r}"
+        assert secret_val not in redacted, f"Leaked {secret_val!r} in {redacted!r}"
+        assert REDACTED_PLACEHOLDER in redacted
+
+    # 2. On a line mentioning a secret keyword, redact all string literals
+    #    including f-, b-, and triple-quoted ones.
+    line_cases = [
+        ('msg = f"sent password value {pw}"', "sent password value"),
+        ('raw_secret = b"demo_bytes_value_99"', "demo_bytes_value_99"),
+        ('token_blob = """alpha beta\ngamma delta"""', "alpha beta"),
+        ("auth_secret = '''one two\nthree four'''", "three four"),
+        ('password_note = "plain spaced literal"', "plain spaced literal"),
+        ('db_password = os.getenv("DB_PASSWORD", "hardcoded_fallback_99")', "hardcoded_fallback_99"),
+    ]
+    for raw_text, forbidden in line_cases:
+        redacted, count = redact_secrets(raw_text)
+        assert count >= 1, f"Expected keyword-line literal redaction for: {raw_text!r}"
+        assert forbidden not in redacted, f"Leaked {forbidden!r} in {redacted!r}"
+        assert REDACTED_PLACEHOLDER in redacted
+
+    # Env var name in os.getenv / os.environ.get fallback case stays readable.
+    fallback_redacted, _ = redact_secrets(
+        'db_password = os.getenv("DB_PASSWORD", "hardcoded_fallback_99")'
+    )
+    assert 'os.getenv("DB_PASSWORD"' in fallback_redacted
+
+    # Unclosed triple-quoted string starting on a secret-keyword line in a diff hunk.
+    unclosed_triple = (
+        "diff --git a/services/auth.py b/services/auth.py\n"
+        "@@ -1,2 +1,4 @@\n"
+        " keep_me = 1\n"
+        '+secret_data = """first secret line\n'
+        "+second secret line\n"
+    )
+    payload = build_verification_payload(
+        intent_text="Update auth.",
+        changed_files=[("services/auth.py", "modified")],
+        blast_radius=[],
+        findings=[],
+        file_diffs={"services/auth.py": unclosed_triple},
+    )
+    assert "first secret line" not in payload.prompt
+    assert "second secret line" not in payload.prompt
+    assert "keep_me = 1" in payload.prompt
+    assert payload.is_partial is True
+
+    # 3. Basic <base64> handled like Bearer.
+    basic_text = f"Authorization: Basic {basic_b64}"
+    redacted_basic, basic_count = redact_secrets(basic_text)
+    assert basic_count == 1
+    assert basic_b64 not in redacted_basic
+    assert redacted_basic == f"Authorization: Basic {REDACTED_PLACEHOLDER}"
+
+    # 4. Negatives: file paths, module names, ordinary URLs, identifiers, sentences.
+    must_not_redact = [
+        # File paths
+        'path = "src/gatekeeper/core/intent_verifier.py"',
+        'other = "tests/core/test_intent_verifier.py"',
+        'rel = "./config/settings/production.yaml"',
+        'win = "C:\\\\Users\\\\dev\\\\project\\\\main.py"',
+        # Module names
+        'mod = "gatekeeper.core.intent_verifier"',
+        'pkg = "google.genai.types.HttpOptions"',
+        # Ordinary URLs without credentials
+        'url = "https://docs.example.com/api/v2/getting-started"',
+        'endpoint = "https://github.com/Hecker-12/Semantic-PR-gatekeeper"',
+        # Identifiers
+        'cls = "IntentVerificationResult"',
+        'fn = "calculate_total_order_price"',
+        'rule = "no-duplicate-helpers"',
+        'ver = "Python3.14.5"',
+        'ts = "2026-12-27T11:28:49Z"',
+        # Sentences
+        'msg = "This is an ordinary English sentence with 12345 numbers."',
+        'note = "Added caching for database queries across checkout."',
+        # Safe env lookups & placeholders on keyword lines
+        'api_key = os.getenv("API_KEY")',
+        'api_key = os.environ.get("API_KEY")',
+        'db_password = os.environ["DB_PASSWORD"]',
+        'password = "YOUR_PASSWORD_HERE"',
+        'token = "<insert-token>"',
+        'secret = "changeme"',
+        "token = get_token()",
+        "api_key = self.api_key",
+    ]
+    for safe_text in must_not_redact:
+        redacted, count = redact_secrets(safe_text)
+        assert count == 0, f"False positive redaction for: {safe_text!r} -> {redacted!r}"
+        assert redacted == safe_text
