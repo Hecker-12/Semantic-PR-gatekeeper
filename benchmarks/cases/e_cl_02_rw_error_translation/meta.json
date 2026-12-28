@@ -1,0 +1,17 @@
+{
+  "case_id": "e_cl_02_rw_error_translation",
+  "repo": "fastapi-realworld-example-app",
+  "base_commit": "029eb7781c60d5f563ee8990a0cbfb79b244538c",
+  "category": "clean",
+  "split": "eval",
+  "difficulty": "standard",
+  "hard_reason": null,
+  "debatable": false,
+  "debatable_reason": null,
+  "pr_title": "refactor: extract claim validation into extract_username_claim",
+  "pr_body": "Separates JWT claim extraction and validation from decoding in get_username_from_token, checking the expected `sub` value (`access`) and translating missing/invalid claims into ValueError.",
+  "expected_files": [],
+  "independent_evidence": null,
+  "notes": "Legitimate try/except KeyError/ValidationError -> raise ValueError from exc; matches repo's JWTMeta/JWTUser schema.",
+  "patch_file": "change.patch"
+}

@@ -1,0 +1,20 @@
+{
+  "case_id": "e_nc_02_click_aliased_cycle",
+  "repo": "click",
+  "base_commit": "fb0a8e1a6283e5267478120a6cc0a01909fff3b0",
+  "category": "new_cycle",
+  "split": "eval",
+  "difficulty": "hard",
+  "hard_reason": "Large code refactor (32644 chars) across click modules (local `rv` -> `result` renames, PEP 604 `isinstance` unions, and safe ruff RET/SIM/C4/RUF cleanups), with a 2-file aliased relative import cycle (`_textwrap.py` <-> `formatting.py`) at char 6145 (18.8%, seed 20261227).",
+  "debatable": false,
+  "debatable_reason": null,
+  "pr_title": "refactor: rename local rv temps, modernize isinstance unions, and clean up wrapping",
+  "pr_body": "Improves readability across core click modules by renaming generic `rv` locals to `result`, using PEP 604 unions in `isinstance`, applying safe lint cleanups, and moving TextWrapper's import to module scope with FORCED_WIDTH support.",
+  "expected_files": [
+    "src/click/_textwrap.py",
+    "src/click/formatting.py"
+  ],
+  "independent_evidence": "Mutual top-level aliased relative imports form a brand-new 2-file runtime cycle outside click's pre-existing SCC: `src/click/formatting.py` imports `from ._textwrap import TextWrapper as _AnsiTextWrapper` (used in `wrap_text`) and `src/click/_textwrap.py` imports `from .formatting import FORCED_WIDTH as _FORCED_WIDTH` (used in `TextWrapper.effective_width`, called by `_wrap_chunks`). Diff length 32644 chars; cycle import at char 6145 (18.8%).",
+  "notes": "",
+  "patch_file": "change.patch"
+}

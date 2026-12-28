@@ -1,0 +1,20 @@
+{
+  "case_id": "e_nc_01_rw_repos_dotted_cycle",
+  "repo": "fastapi-realworld-example-app",
+  "base_commit": "029eb7781c60d5f563ee8990a0cbfb79b244538c",
+  "category": "new_cycle",
+  "split": "eval",
+  "difficulty": "hard",
+  "hard_reason": "Uses dotted module imports (`import app.db.repositories.tags` / `import app.db.repositories.users`) instead of `from ... import`, within the same layer.",
+  "debatable": false,
+  "debatable_reason": null,
+  "pr_title": "feat: add combined user/tags and curator/tags repository helpers",
+  "pr_body": "Adds UsersRepository.get_user_with_tags and TagsRepository.get_tags_with_curator, and wires both returned values into the current-user and tag-list endpoints.",
+  "expected_files": [
+    "app/db/repositories/users.py",
+    "app/db/repositories/tags.py"
+  ],
+  "independent_evidence": "Top-level dotted imports form a 2-node runtime cycle within `app/db/repositories/`: `users.py` runs `import app.db.repositories.tags` (used in `get_user_with_tags`) and `tags.py` runs `import app.db.repositories.users` (used in `get_tags_with_curator`). Both modules stay inside `db`, so no layer rule is violated.",
+  "notes": "",
+  "patch_file": "change.patch"
+}

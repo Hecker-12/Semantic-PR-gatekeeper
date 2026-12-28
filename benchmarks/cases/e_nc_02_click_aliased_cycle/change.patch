@@ -1,0 +1,912 @@
+diff --git a/src/click/_compat.py b/src/click/_compat.py
+index 7ba5307..9d4b1d7 100644
+--- a/src/click/_compat.py
++++ b/src/click/_compat.py
+@@ -50,10 +50,10 @@ def is_ascii_encoding(encoding: str) -> bool:
+ 
+ def get_best_encoding(stream: t.IO[t.Any]) -> str:
+     """Returns the default stream encoding if not found."""
+-    rv = getattr(stream, "encoding", None) or sys.getdefaultencoding()
+-    if is_ascii_encoding(rv):
++    result = getattr(stream, "encoding", None) or sys.getdefaultencoding()
++    if is_ascii_encoding(result):
+         return "utf-8"
+-    return rv
++    return result
+ 
+ 
+ class _NonClosingTextIOWrapper(io.TextIOWrapper):
+@@ -331,23 +331,23 @@ def get_binary_stdout() -> t.BinaryIO:
+ 
+ 
+ def get_text_stdin(encoding: str | None = None, errors: str | None = None) -> t.TextIO:
+-    rv = _get_windows_console_stream(sys.stdin, encoding, errors)
+-    if rv is not None:
+-        return rv
++    result = _get_windows_console_stream(sys.stdin, encoding, errors)
++    if result is not None:
++        return result
+     return _force_correct_text_reader(sys.stdin, encoding, errors, force_readable=True)
+ 
+ 
+ def get_text_stdout(encoding: str | None = None, errors: str | None = None) -> t.TextIO:
+-    rv = _get_windows_console_stream(sys.stdout, encoding, errors)
+-    if rv is not None:
+-        return rv
++    result = _get_windows_console_stream(sys.stdout, encoding, errors)
++    if result is not None:
++        return result
+     return _force_correct_text_writer(sys.stdout, encoding, errors, force_writable=True)
+ 
+ 
+ def get_text_stderr(encoding: str | None = None, errors: str | None = None) -> t.TextIO:
+-    rv = _get_windows_console_stream(sys.stderr, encoding, errors)
+-    if rv is not None:
+-        return rv
++    result = _get_windows_console_stream(sys.stderr, encoding, errors)
++    if result is not None:
++        return result
+     return _force_correct_text_writer(sys.stderr, encoding, errors, force_writable=True)
+ 
+ 
+@@ -486,7 +486,7 @@ def strip_ansi(value: str) -> str:
+ 
+ 
+ def _is_jupyter_kernel_output(stream: t.IO[t.Any]) -> bool:
+-    while isinstance(stream, (_FixupStream, _NonClosingTextIOWrapper)):
++    while isinstance(stream, _FixupStream | _NonClosingTextIOWrapper):
+         stream = stream._stream
+ 
+     return stream.__class__.__module__.startswith("ipykernel.")
+@@ -550,17 +550,17 @@ def _make_cached_stream_func(
+             return None
+ 
+         try:
+-            rv = cache.get(stream)
++            result = cache.get(stream)
+         except Exception:
+-            rv = None
+-        if rv is not None:
+-            return rv
+-        rv = wrapper_func()
++            result = None
++        if result is not None:
++            return result
++        result = wrapper_func()
+         try:
+-            cache[stream] = rv
++            cache[stream] = result
+         except Exception:
+             pass
+-        return rv
++        return result
+ 
+     return func
+ 
+diff --git a/src/click/_termui_impl.py b/src/click/_termui_impl.py
+index 086a14d..aaa7dd5 100644
+--- a/src/click/_termui_impl.py
++++ b/src/click/_termui_impl.py
+@@ -188,8 +188,7 @@ class ProgressBar(t.Generic[V]):
+                     m=minutes,
+                     s=seconds,
+                 )
+-            else:
+-                return f"{hours:02}:{minutes:02}:{seconds:02}"
++            return f"{hours:02}:{minutes:02}:{seconds:02}"
+         return ""
+ 
+     def format_pos(self) -> str:
+@@ -364,8 +363,8 @@ class ProgressBar(t.Generic[V]):
+         if not self._is_atty:
+             yield from self.iter
+         else:
+-            for rv in self.iter:
+-                self.current_item = rv
++            for result in self.iter:
++                self.current_item = result
+ 
+                 # This allows show_item_func to be updated before the
+                 # item is processed. Only trigger at the beginning of
+@@ -373,7 +372,7 @@ class ProgressBar(t.Generic[V]):
+                 if self._completed_intervals == 0:
+                     self.render_progress()
+ 
+-                yield rv
++                yield result
+                 self.update(1)
+ 
+             self.finish()
+@@ -695,9 +694,9 @@ class Editor:
+         if self.editor is not None:
+             return self.editor
+         for key in "VISUAL", "EDITOR":
+-            rv = os.environ.get(key)
+-            if rv:
+-                return rv
++            result = os.environ.get(key)
++            if result:
++                return result
+         if WIN:
+             return "notepad"
+ 
+@@ -751,7 +750,7 @@ class Editor:
+ 
+         if text is None:
+             data: bytes | bytearray = b""
+-        elif isinstance(text, (bytes, bytearray)):
++        elif isinstance(text, bytes | bytearray):
+             data = text
+         else:
+             if text and not text.endswith("\n"):
+@@ -784,12 +783,12 @@ class Editor:
+                 return None
+ 
+             with open(name, "rb") as f:
+-                rv = f.read()
++                result = f.read()
+ 
+-            if isinstance(text, (bytes, bytearray)):
+-                return rv
++            if isinstance(text, bytes | bytearray):
++                return result
+ 
+-            return rv.decode("utf-8-sig").replace("\r\n", "\n")
++            return result.decode("utf-8-sig").replace("\r\n", "\n")
+         finally:
+             os.unlink(name)
+ 
+@@ -918,15 +917,15 @@ if sys.platform == "win32":
+         else:
+             func = t.cast(t.Callable[[], str], msvcrt.getwch)
+ 
+-        rv = func()
++        result = func()
+ 
+-        if rv in ("\x00", "\xe0"):
++        if result in ("\x00", "\xe0"):
+             # \x00 and \xe0 are control characters that indicate special key,
+             # see above.
+-            rv += func()
++            result += func()
+ 
+-        _translate_ch_to_exc(rv)
+-        return rv
++        _translate_ch_to_exc(result)
++        return result
+ 
+ else:
+     import termios
+diff --git a/src/click/_textwrap.py b/src/click/_textwrap.py
+index 2f067c1..e093330 100644
+--- a/src/click/_textwrap.py
++++ b/src/click/_textwrap.py
+@@ -5,6 +5,7 @@ import textwrap
+ from contextlib import contextmanager
+ 
+ from ._compat import term_len
++from .formatting import FORCED_WIDTH as _FORCED_WIDTH
+ 
+ 
+ class TextWrapper(textwrap.TextWrapper):
+@@ -17,6 +18,10 @@ class TextWrapper(textwrap.TextWrapper):
+     length warrants.
+     """
+ 
++    def effective_width(self) -> int:
++        """Return the active wrapping width, honoring FORCED_WIDTH when set."""
++        return _FORCED_WIDTH if _FORCED_WIDTH is not None else self.width
++
+     def _wrap_chunks(self, chunks: list[str]) -> list[str]:
+         """Wrap chunks counting widths in visible characters.
+ 
+@@ -35,8 +40,9 @@ class TextWrapper(textwrap.TextWrapper):
+             https://github.com/python/cpython/blob/main/Lib/textwrap.py
+         """
+         lines: list[str] = []
+-        if self.width <= 0:
+-            raise ValueError(f"invalid width {self.width!r} (must be > 0)")
++        effective_width = self.effective_width()
++        if effective_width <= 0:
++            raise ValueError(f"invalid width {effective_width!r} (must be > 0)")
+ 
+         chunks.reverse()
+ 
+@@ -49,7 +55,7 @@ class TextWrapper(textwrap.TextWrapper):
+             else:
+                 indent = self.initial_indent
+ 
+-            width = self.width - term_len(indent)
++            width = effective_width - term_len(indent)
+ 
+             if self.drop_whitespace and chunks[-1].strip() == "" and lines:
+                 del chunks[-1]
+diff --git a/src/click/core.py b/src/click/core.py
+index 661cbb7..85e92a2 100644
+--- a/src/click/core.py
++++ b/src/click/core.py
+@@ -612,8 +612,8 @@ class Context:
+         if not cleanup:
+             self._depth += 1
+         try:
+-            with self as rv:
+-                yield rv
++            with self as result:
++                yield result
+         finally:
+             if not cleanup:
+                 self._depth -= 1
+@@ -732,9 +732,9 @@ class Context:
+         information on the help page.  It's automatically created by
+         combining the info names of the chain of contexts to the root.
+         """
+-        rv = ""
++        result = ""
+         if self.info_name is not None:
+-            rv = self.info_name
++            result = self.info_name
+         if self.parent is not None:
+             parent_command_path = [self.parent.command_path]
+ 
+@@ -742,8 +742,8 @@ class Context:
+                 for param in self.parent.command.get_params(self):
+                     parent_command_path.extend(param.get_usage_pieces(self))
+ 
+-            rv = f"{' '.join(parent_command_path)} {rv}"
+-        return rv.lstrip()
++            result = f"{' '.join(parent_command_path)} {result}"
++        return result.lstrip()
+ 
+     def find_root(self) -> Context:
+         """Finds the outermost context."""
+@@ -768,10 +768,10 @@ class Context:
+         """Like :meth:`find_object` but sets the innermost object to a
+         new instance of `object_type` if it does not exist.
+         """
+-        rv = self.find_object(object_type)
+-        if rv is None:
+-            self.obj = rv = object_type()
+-        return rv
++        result = self.find_object(object_type)
++        if result is None:
++            self.obj = result = object_type()
++        return result
+ 
+     def _default_map_has(self, name: str | None) -> bool:
+         """Check if :attr:`default_map` contains a real value for ``name``.
+@@ -896,8 +896,7 @@ class Context:
+                 raise TypeError(
+                     "The given command does not have a callback that can be invoked."
+                 )
+-            else:
+-                callback = t.cast("t.Callable[..., V]", other_cmd.callback)
++            callback = t.cast("t.Callable[..., V]", other_cmd.callback)
+ 
+             ctx = self._make_sub_context(other_cmd)
+ 
+@@ -1190,12 +1189,12 @@ class Command:
+         """Returns all the pieces that go into the usage line and returns
+         it as a list of strings.
+         """
+-        rv = [self.options_metavar] if self.options_metavar else []
++        result = [self.options_metavar] if self.options_metavar else []
+ 
+         for param in self.get_params(ctx):
+-            rv.extend(param.get_usage_pieces(ctx))
++            result.extend(param.get_usage_pieces(ctx))
+ 
+-        return rv
++        return result
+ 
+     def get_help_option_names(self, ctx: Context) -> list[str]:
+         """Returns the names for the help option.
+@@ -1312,9 +1311,9 @@ class Command:
+         """Writes all the options into the formatter if they exist."""
+         opts = []
+         for param in self.get_params(ctx):
+-            rv = param.get_help_record(ctx)
+-            if rv is not None and not isinstance(param, Argument):
+-                opts.append(rv)
++            result = param.get_help_record(ctx)
++            if result is not None and not isinstance(param, Argument):
++                opts.append(result)
+ 
+         if opts:
+             with formatter.section(_("Options")):
+@@ -2004,9 +2003,9 @@ class Command:
+         try:
+             try:
+                 with self.make_context(prog_name, args, **extra) as ctx:
+-                    rv = self.invoke(ctx)
++                    result = self.invoke(ctx)
+                     if not standalone_mode:
+-                        return rv
++                        return result
+                     # it's not safe to `ctx.exit(rv)` here!
+                     # note that `rv` may actually contain data like "1" which
+                     # has obvious effects
+@@ -2092,8 +2091,8 @@ class Command:
+ 
+         from .shell_completion import shell_complete
+ 
+-        rv = shell_complete(self, ctx_args, prog_name, complete_var, instruction)
+-        sys.exit(rv)
++        result = shell_complete(self, ctx_args, prog_name, complete_var, instruction)
++        sys.exit(result)
+ 
+     def __call__(self, *args: t.Any, **kwargs: t.Any) -> t.Any:
+         """Alias for :meth:`main`."""
+@@ -2399,9 +2398,9 @@ class Group(Command):
+         return sorted(self.commands)
+ 
+     def collect_usage_pieces(self, ctx: Context) -> list[str]:
+-        rv = super().collect_usage_pieces(ctx)
+-        rv.append(self.subcommand_metavar)
+-        return rv
++        result = super().collect_usage_pieces(ctx)
++        result.append(self.subcommand_metavar)
++        return result
+ 
+     def format_options(self, ctx: Context, formatter: HelpFormatter) -> None:
+         super().format_options(ctx, formatter)
+@@ -2583,29 +2582,29 @@ class CommandCollection(Group):
+         self.sources.append(group)
+ 
+     def get_command(self, ctx: Context, cmd_name: str) -> Command | None:
+-        rv = super().get_command(ctx, cmd_name)
++        result = super().get_command(ctx, cmd_name)
+ 
+-        if rv is not None:
+-            return rv
++        if result is not None:
++            return result
+ 
+         for source in self.sources:
+-            rv = source.get_command(ctx, cmd_name)
++            result = source.get_command(ctx, cmd_name)
+ 
+-            if rv is not None:
++            if result is not None:
+                 if self.chain:
+-                    _check_nested_chain(self, cmd_name, rv)
++                    _check_nested_chain(self, cmd_name, result)
+ 
+-                return rv
++                return result
+ 
+         return None
+ 
+     def list_commands(self, ctx: Context) -> list[str]:
+-        rv: set[str] = set(super().list_commands(ctx))
++        result: set[str] = set(super().list_commands(ctx))
+ 
+         for source in self.sources:
+-            rv.update(source.list_commands(ctx))
++            result.update(source.list_commands(ctx))
+ 
+-        return sorted(rv)
++        return sorted(result)
+ 
+ 
+ def _check_iter(value: cabc.Iterable[V]) -> cabc.Iterator[V]:
+@@ -3137,8 +3136,7 @@ class Parameter(ABC):
+         if value is None:
+             if self.multiple or self.nargs == -1:
+                 return ()
+-            else:
+-                return value
++            return value
+ 
+         def check_iter(value: t.Any) -> cabc.Iterator[t.Any]:
+             try:
+@@ -3295,17 +3293,17 @@ class Parameter(ABC):
+             return None
+ 
+         if isinstance(self.envvar, str):
+-            rv = os.environ.get(self.envvar)
++            result = os.environ.get(self.envvar)
+ 
+-            if rv:
+-                return rv
++            if result:
++                return result
+         else:
+             for envvar in self.envvar:
+-                rv = os.environ.get(envvar)
++                result = os.environ.get(envvar)
+ 
+                 # Return the first non-empty value of the list of environment variables.
+-                if rv:
+-                    return rv
++                if result:
++                    return result
+                 # Else, absence of value is interpreted as an environment variable that
+                 # is not set, so proceed to the next one.
+ 
+@@ -3320,12 +3318,12 @@ class Parameter(ABC):
+ 
+         :meta private:
+         """
+-        rv = self.resolve_envvar_value(ctx)
++        result = self.resolve_envvar_value(ctx)
+ 
+-        if rv is not None and self.nargs != 1:
+-            return self.type.split_envvar_value(rv)
++        if result is not None and self.nargs != 1:
++            return self.type.split_envvar_value(result)
+ 
+-        return rv
++        return result
+ 
+     def handle_parse_result(
+         self, ctx: Context, opts: cabc.Mapping[str, t.Any], args: list[str]
+@@ -3964,15 +3962,15 @@ class Option(Parameter):
+         def _write_opts(opts: cabc.Sequence[str]) -> str:
+             nonlocal any_prefix_is_slash
+ 
+-            rv, any_slashes = join_options(opts)
++            result, any_slashes = join_options(opts)
+ 
+             if any_slashes:
+                 any_prefix_is_slash = True
+ 
+             if not self.is_flag and not self.count:
+-                rv += f" {self.make_metavar(ctx=ctx)}"
++                result += f" {self.make_metavar(ctx=ctx)}"
+ 
+-            return rv
++            return result
+ 
+         rv = [_write_opts(self.opts)]
+ 
+@@ -4052,7 +4050,7 @@ class Option(Parameter):
+         ):
+             if show_default_is_str:
+                 default_string = f"({self.show_default})"
+-            elif isinstance(default_value, (list, tuple)):
++            elif isinstance(default_value, list | tuple):
+                 default_string = ", ".join(str(d) for d in default_value)
+             elif isinstance(default_value, enum.Enum):
+                 default_string = default_value.name
+@@ -4148,17 +4146,17 @@ class Option(Parameter):
+ 
+         :meta private:
+         """
+-        rv = super().resolve_envvar_value(ctx)
++        result = super().resolve_envvar_value(ctx)
+ 
+-        if rv is not None:
+-            return rv
++        if result is not None:
++            return result
+ 
+         if self.allow_from_autoenv and ctx.auto_envvar_prefix is not None and self.name:
+             envvar = f"{ctx.auto_envvar_prefix}_{self.name.upper()}"
+-            rv = os.environ.get(envvar)
++            result = os.environ.get(envvar)
+ 
+-            if rv:
+-                return rv
++            if result:
++                return result
+ 
+         return None
+ 
+@@ -4175,10 +4173,10 @@ class Option(Parameter):
+ 
+         :meta private:
+         """
+-        rv = self.resolve_envvar_value(ctx)
++        result = self.resolve_envvar_value(ctx)
+ 
+         # Absent environment variable or an empty string is interpreted as unset.
+-        if rv is None:
++        if result is None:
+             return None
+ 
+         # Non-boolean flags are more liberal in what they accept. But a flag being a
+@@ -4192,9 +4190,9 @@ class Option(Parameter):
+             # reading falls through as ``None``. Folding the substitution here means
+             # ``_consume_value`` no longer has to repeat it in a source-checked
+             # branch.
+-            if rv == self.flag_value:
++            if result == self.flag_value:
+                 return self.flag_value
+-            parsed = types.BoolParamType.str_to_bool(rv)
++            parsed = types.BoolParamType.str_to_bool(result)
+             if parsed is None:
+                 return None
+             return self.flag_value if parsed else False
+@@ -4202,13 +4200,13 @@ class Option(Parameter):
+         # Split the envvar value if it is allowed to be repeated.
+         value_depth = (self.nargs != 1) + bool(self.multiple)
+         if value_depth > 0:
+-            multi_rv = self.type.split_envvar_value(rv)
++            multi_rv = self.type.split_envvar_value(result)
+             if self.multiple and self.nargs != 1:
+                 multi_rv = batch(multi_rv, self.nargs)  # type: ignore[assignment]
+ 
+             return multi_rv
+ 
+-        return rv
++        return result
+ 
+     def _consume_value(
+         self, ctx: Context, opts: cabc.Mapping[str, t.Any]
+diff --git a/src/click/formatting.py b/src/click/formatting.py
+index 1b26fd4..8601e79 100644
+--- a/src/click/formatting.py
++++ b/src/click/formatting.py
+@@ -6,6 +6,7 @@ from gettext import gettext as _
+ 
+ from ._base_utils import _split_opt
+ from ._compat import term_len
++from ._textwrap import TextWrapper as _AnsiTextWrapper
+ 
+ # Can force a width.  This is used by the test system
+ FORCED_WIDTH: int | None = None
+@@ -64,12 +65,10 @@ def wrap_text(
+         count toward the width budget, so styled input wraps based on what
+         the user sees instead of raw byte length.
+     """
+-    from ._textwrap import TextWrapper
+-
+     text = text.expandtabs()
+     # Lines break between words only. A break after a hyphen or inside a long
+     # word would show one term, like an option name, as two.
+-    wrapper = TextWrapper(
++    wrapper = _AnsiTextWrapper(
+         width,
+         initial_indent=initial_indent,
+         subsequent_indent=subsequent_indent,
+@@ -314,7 +313,7 @@ def join_options(options: cabc.Iterable[str]) -> tuple[str, bool]:
+     any_prefix_is_slash)`` where the second item in the tuple is a flag that
+     indicates if any of the option prefixes was a slash.
+     """
+-    rv = []
++    result = []
+     any_prefix_is_slash = False
+ 
+     for opt in options:
+@@ -323,7 +322,7 @@ def join_options(options: cabc.Iterable[str]) -> tuple[str, bool]:
+         if prefix == "/":
+             any_prefix_is_slash = True
+ 
+-        rv.append((len(prefix), opt))
++        result.append((len(prefix), opt))
+ 
+-    rv.sort(key=lambda x: x[0])
+-    return ", ".join(x[1] for x in rv), any_prefix_is_slash
++    result.sort(key=lambda x: x[0])
++    return ", ".join(x[1] for x in result), any_prefix_is_slash
+diff --git a/src/click/shell_completion.py b/src/click/shell_completion.py
+index 7cc089a..4cc44b2 100644
+--- a/src/click/shell_completion.py
++++ b/src/click/shell_completion.py
+@@ -83,7 +83,7 @@ class CompletionItem(t.Generic[_ValueT_co]):
+         shell support could use it.
+     """
+ 
+-    __slots__ = ("value", "type", "help", "_info")
++    __slots__ = ("_info", "help", "type", "value")
+ 
+     def __init__(
+         self,
+@@ -410,7 +410,7 @@ class BashComplete(ShellComplete):
+         if match is not None:
+             major, minor = match.groups()
+ 
+-            if major < "4" or major == "4" and minor < "4":
++            if major < "4" or (major == "4" and minor < "4"):
+                 echo(
+                     _(
+                         "Shell completion is not supported for Bash"
+@@ -651,7 +651,7 @@ def _is_incomplete_argument(ctx: Context, param: Parameter) -> bool:
+         or ctx.get_parameter_source(param.name) is not ParameterSource.COMMANDLINE
+         or (
+             param.nargs > 1
+-            and isinstance(value, (tuple, list))
++            and isinstance(value, tuple | list)
+             and len(value) < param.nargs
+         )
+     )
+diff --git a/src/click/termui.py b/src/click/termui.py
+index 8fe0085..ad4c652 100644
+--- a/src/click/termui.py
++++ b/src/click/termui.py
+@@ -126,7 +126,7 @@ def _build_prompt(
+ 
+ 
+ def _format_default(default: V) -> V | str:
+-    if isinstance(default, (io.IOBase, _LazyFile)):
++    if isinstance(default, io.IOBase | _LazyFile):
+         name = getattr(default, "name", None)
+ 
+         if name is not None:
+@@ -262,7 +262,7 @@ def prompt(
+             value = prompt_func(prompt)
+             if value:
+                 break
+-            elif default is not None:
++            if default is not None:
+                 # Defaults of any type are accepted and round trip through
+                 # value_proc like typed input, so the annotation is only
+                 # accurate for typed input.
+@@ -331,18 +331,18 @@ def confirm(
+         except (KeyboardInterrupt, EOFError):
+             raise Abort() from None
+         if value in ("y", "yes"):
+-            rv = True
++            result = True
+         elif value in ("n", "no"):
+-            rv = False
++            result = False
+         elif default is not None and value == "":
+-            rv = default
++            result = default
+         else:
+             echo(_("Error: invalid input"), err=err)
+             continue
+         break
+-    if abort and not rv:
++    if abort and not result:
+         raise Abort()
+-    return rv
++    return result
+ 
+ 
+ def get_pager_file(
+@@ -620,12 +620,12 @@ def _interpret_color(color: int | tuple[int, int, int] | str, offset: int = 0) -
+ 
+     # bool is an int subclass: without the exclusion, True and False would
+     # silently render as the palette indices 1 and 0.
+-    elif isinstance(color, int) and not isinstance(color, bool):
++    if isinstance(color, int) and not isinstance(color, bool):
+         if 0 <= color <= 255:
+             return f"{38 + offset};5;{color:d}"
+ 
+     elif (
+-        isinstance(color, (tuple, list))
++        isinstance(color, tuple | list)
+         and len(color) == 3
+         and all(
+             isinstance(c, int) and not isinstance(c, bool) and 0 <= c <= 255
+@@ -805,7 +805,7 @@ def secho(
+ 
+     .. versionadded:: 2.0
+     """
+-    if message is not None and not isinstance(message, (bytes, bytearray)):
++    if message is not None and not isinstance(message, bytes | bytearray):
+         message = style(message, **styles)
+ 
+     return echo(message, file=file, nl=nl, err=err, color=color)
+@@ -913,7 +913,7 @@ def edit(
+     if filename is None:
+         return ed.edit(text)
+ 
+-    if isinstance(filename, (str, os.PathLike)):
++    if isinstance(filename, str | os.PathLike):
+         filename = (filename,)
+ 
+     ed.edit_files(filenames=filename)
+diff --git a/src/click/testing.py b/src/click/testing.py
+index 7a00a86..2f1e545 100644
+--- a/src/click/testing.py
++++ b/src/click/testing.py
+@@ -81,11 +81,11 @@ class EchoingStdin:
+     def readlines(self) -> list[bytes]:
+         # A line made only of control bytes comes back empty: it ends
+         # `<stdin>` and is not a line.
+-        return [rv for x in self._input.readlines() if (rv := self._echo(x))]
++        return [result for x in self._input.readlines() if (result := self._echo(x))]
+ 
+     def __iter__(self) -> cabc.Iterator[bytes]:
+         # Skips the same empty line as readlines().
+-        return iter(rv for x in self._input if (rv := self._echo(x)))
++        return iter(result for x in self._input if (result := self._echo(x)))
+ 
+     def __repr__(self) -> str:
+         return repr(self._input)
+@@ -237,10 +237,10 @@ def make_input_stream(
+ ) -> t.BinaryIO:
+     # Is already an input stream.
+     if hasattr(input, "read"):
+-        rv = _find_binary_reader(t.cast("t.IO[t.Any]", input))
++        result = _find_binary_reader(t.cast("t.IO[t.Any]", input))
+ 
+-        if rv is not None:
+-            return rv
++        if result is not None:
++            return result
+ 
+         raise TypeError("Could not find binary reader for input stream.")
+ 
+@@ -419,10 +419,10 @@ class CliRunner:
+         self, overrides: cabc.Mapping[str, str | None] | None = None
+     ) -> cabc.Mapping[str, str | None]:
+         """Returns the environment overrides for invoking a script."""
+-        rv = dict(self.env)
++        result = dict(self.env)
+         if overrides:
+-            rv.update(overrides)
+-        return rv
++            result.update(overrides)
++        return result
+ 
+     @contextlib.contextmanager
+     def isolation(
+diff --git a/src/click/types.py b/src/click/types.py
+index 5d11e9f..2383db2 100644
+--- a/src/click/types.py
++++ b/src/click/types.py
+@@ -639,15 +639,15 @@ class _NumberRangeBase(
+     ) -> _FloatValueT_co:
+         import operator
+ 
+-        rv = super().convert(value, param, ctx)
++        result = super().convert(value, param, ctx)
+         min = self.min
+         max = self.max
+         lt_min: bool = min is not None and (
+             operator.le if self.min_open else operator.lt
+-        )(rv, min)
++        )(result, min)
+         gt_max: bool = max is not None and (
+             operator.ge if self.max_open else operator.gt
+-        )(rv, max)
++        )(result, max)
+ 
+         if self.clamp:
+             if min is not None and lt_min:
+@@ -659,13 +659,13 @@ class _NumberRangeBase(
+         if lt_min or gt_max:
+             self.fail(
+                 _("{value} is not in the range {range}.").format(
+-                    value=rv, range=self._describe_range()
++                    value=result, range=self._describe_range()
+                 ),
+                 param,
+                 ctx,
+             )
+ 
+-        return rv
++        return result
+ 
+     @abc.abstractmethod
+     def _clamp(
+@@ -948,7 +948,7 @@ class File(ParamType[t.IO[t.Any]]):
+             return self.lazy
+         if os.fspath(value) == "-":
+             return False
+-        elif "w" in self.mode:
++        if "w" in self.mode:
+             return True
+         return False
+ 
+@@ -1117,17 +1117,17 @@ class Path(ParamType[_PathT_co, str | os.PathLike[str]], t.Generic[_PathT_co]):
+ 
+     def coerce_path_result(self, value: str | os.PathLike[str]) -> _PathT_co:
+         path_type: type[t.Any] | None = self.type
+-        rv: t.Any = value
++        result: t.Any = value
+ 
+         if path_type is not None and not isinstance(value, path_type):
+             if path_type is str:
+-                rv = os.fsdecode(value)
++                result = os.fsdecode(value)
+             elif path_type is bytes:
+-                rv = os.fsencode(value)
++                result = os.fsencode(value)
+             else:
+-                rv = path_type(value)
++                result = path_type(value)
+ 
+-        return t.cast("_PathT_co", rv)
++        return t.cast("_PathT_co", result)
+ 
+     def convert(
+         self,
+@@ -1135,20 +1135,20 @@ class Path(ParamType[_PathT_co, str | os.PathLike[str]], t.Generic[_PathT_co]):
+         param: Parameter | None,
+         ctx: Context | None,
+     ) -> _PathT_co:
+-        rv = value
++        result = value
+ 
+-        dash = b"-" if isinstance(rv, bytes) else "-"
+-        is_dash = self.file_okay and self.allow_dash and rv == dash
++        dash = b"-" if isinstance(result, bytes) else "-"
++        is_dash = self.file_okay and self.allow_dash and result == dash
+ 
+         if not is_dash:
+             if self.resolve_path:
+-                rv = os.path.realpath(rv)
++                result = os.path.realpath(result)
+ 
+             try:
+-                st = os.stat(rv)
++                st = os.stat(result)
+             except OSError:
+                 if not self.exists:
+-                    return self.coerce_path_result(rv)
++                    return self.coerce_path_result(result)
+                 self.fail(
+                     _("{name} {filename!r} does not exist.").format(
+                         name=self.name.title(), filename=format_filename(value)
+@@ -1174,7 +1174,7 @@ class Path(ParamType[_PathT_co, str | os.PathLike[str]], t.Generic[_PathT_co]):
+                     ctx,
+                 )
+ 
+-            if self.readable and not os.access(rv, os.R_OK):
++            if self.readable and not os.access(result, os.R_OK):
+                 self.fail(
+                     _("{name} {filename!r} is not readable.").format(
+                         name=self.name.title(), filename=format_filename(value)
+@@ -1183,7 +1183,7 @@ class Path(ParamType[_PathT_co, str | os.PathLike[str]], t.Generic[_PathT_co]):
+                     ctx,
+                 )
+ 
+-            if self.writable and not os.access(rv, os.W_OK):
++            if self.writable and not os.access(result, os.W_OK):
+                 self.fail(
+                     _("{name} {filename!r} is not writable.").format(
+                         name=self.name.title(), filename=format_filename(value)
+@@ -1201,7 +1201,7 @@ class Path(ParamType[_PathT_co, str | os.PathLike[str]], t.Generic[_PathT_co]):
+                     ctx,
+                 )
+ 
+-        return self.coerce_path_result(rv)
++        return self.coerce_path_result(result)
+ 
+     def shell_complete(
+         self, ctx: Context, param: Parameter, incomplete: str
+@@ -1295,7 +1295,7 @@ def _guess_type(
+     if default is None:
+         return None
+ 
+-    if not isinstance(default, (tuple, list)):
++    if not isinstance(default, tuple | list):
+         return type(default)
+ 
+     # If the default is empty, return None so convert_type falls
+@@ -1308,7 +1308,7 @@ def _guess_type(
+     # A sequence of iterables needs to detect the inner types.
+     # Can't call convert_type recursively because that would
+     # incorrectly unwind the tuple to a single type.
+-    if isinstance(item, (tuple, list)):
++    if isinstance(item, tuple | list):
+         return tuple(map(type, item))
+ 
+     return type(item)
+diff --git a/src/click/utils.py b/src/click/utils.py
+index 63ffdf0..6d5c17c 100644
+--- a/src/click/utils.py
++++ b/src/click/utils.py
+@@ -151,15 +151,15 @@ class _LazyFile:
+         if self._f is not None:
+             return self._f
+         try:
+-            rv, self.should_close = open_stream(
++            result, self.should_close = open_stream(
+                 self.name, self.mode, self.encoding, self.errors, atomic=self.atomic
+             )
+         except OSError as e:
+             from .exceptions import FileError
+ 
+             raise FileError(self.name, hint=e.strerror) from e
+-        self._f = rv
+-        return rv
++        self._f = result
++        return result
+ 
+     def close(self) -> None:
+         """Closes the underlying file, no matter what."""
+@@ -310,7 +310,7 @@ def echo(
+     # need to find the binary stream and write the message in there.
+     # This is done separately so that most stream types will work as you
+     # would expect. Eg: you can write to StringIO for other cases.
+-    if isinstance(out, (bytes, bytearray)):
++    if isinstance(out, bytes | bytearray):
+         binary_file = _find_binary_writer(file)
+         if binary_file is not None:
+             file.flush()

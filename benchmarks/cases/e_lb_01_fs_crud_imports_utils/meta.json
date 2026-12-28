@@ -1,0 +1,19 @@
+{
+  "case_id": "e_lb_01_fs_crud_imports_utils",
+  "repo": "full-stack-fastapi-template",
+  "base_commit": "7578e890e346fad139e34ce8900fd6b72ef7ccb1",
+  "category": "layer_bypass",
+  "split": "eval",
+  "difficulty": "standard",
+  "hard_reason": null,
+  "debatable": true,
+  "debatable_reason": "Its label depends on the `crud-no-api-or-utils` layer rule we defined; `crud` already imports `app.core.security`, and token generation lives in `app.utils`.",
+  "pr_title": "refactor: move password reset token issuance into crud",
+  "pr_body": "Adds crud.issue_password_reset_token returning (user, token) so callers preserve user.email as email_to, and updates both recover_password and recover_password_html_content in login.py to use it.",
+  "expected_files": [
+    "backend/app/crud.py"
+  ],
+  "independent_evidence": "`backend/app/crud.py` adds `from app.utils import generate_password_reset_token` and calls it in `issue_password_reset_token` (called by both `login.recover_password` and `login.recover_password_html_content`, preserving `email_to=user.email`). Under the repository's configured layer rule (`crud-no-api-or-utils`), the CRUD layer must not depend on `app.utils`.",
+  "notes": "",
+  "patch_file": "change.patch"
+}

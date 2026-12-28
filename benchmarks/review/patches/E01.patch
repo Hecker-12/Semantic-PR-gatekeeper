@@ -1,0 +1,34 @@
+diff --git a/src/click/testing.py b/src/click/testing.py
+index 7a00a86..053bb73 100644
+--- a/src/click/testing.py
++++ b/src/click/testing.py
+@@ -337,6 +337,12 @@ class Result:
+         exc_str = repr(self.exception) if self.exception else "okay"
+         return f"<{type(self).__name__} {exc_str}>"
+ 
++    def format_summary(self) -> str:
++        """Render exit code and output as aligned key/value rows."""
++        rows = [("exit_code", str(self.exit_code)), ("output", self.output)]
++        widths = compute_column_widths(rows)
++        return "\n".join(f"{label:<{widths[0]}}  {value}" for label, value in rows)
++
+ 
+ class CliRunner:
+     """The CLI runner provides functionality to invoke a Click command line
+@@ -780,3 +786,16 @@ class CliRunner:
+             exception=exception,
+             exc_info=exc_info,  # type: ignore
+         )
++
++
++def compute_column_widths(
++    table_rows: cabc.Iterable[tuple[str, str]],
++) -> tuple[int, ...]:
++    """Compute the maximum display width of each column across rows."""
++    widths: dict[int, int] = {}
++    for entry in table_rows:
++        for column, cell in enumerate(entry):
++            width = formatting.term_len(cell)
++            if width > widths.get(column, 0):
++                widths[column] = width
++    return tuple(size for _, size in sorted(widths.items()))

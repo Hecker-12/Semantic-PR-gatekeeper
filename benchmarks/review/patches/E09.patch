@@ -1,0 +1,34 @@
+diff --git a/backend/app/api/routes/items.py b/backend/app/api/routes/items.py
+index f0eb30e..2b39eb0 100644
+--- a/backend/app/api/routes/items.py
++++ b/backend/app/api/routes/items.py
+@@ -65,11 +65,7 @@ def create_item(
+     """
+     Create new item.
+     """
+-    item = Item.model_validate(item_in, update={"owner_id": current_user.id})
+-    session.add(item)
+-    session.commit()
+-    session.refresh(item)
+-    return item
++    return insert_item(db=session, payload=item_in, creator_id=current_user.id)
+ 
+ 
+ @router.put("/{id}", response_model=ItemPublic)
+@@ -111,3 +107,16 @@ def delete_item(
+     session.delete(item)
+     session.commit()
+     return Message(message="Item deleted successfully")
++
++
++def insert_item(
++    *,
++    db: SessionDep,
++    payload: ItemCreate,
++    creator_id: uuid.UUID,
++) -> Item:
++    record = Item.model_validate(payload, update={"owner_id": creator_id})
++    db.add(record)
++    db.commit()
++    db.refresh(record)
++    return record

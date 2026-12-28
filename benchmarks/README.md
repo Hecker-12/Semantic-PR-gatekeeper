@@ -6,6 +6,15 @@ Evaluates three systems on pinned public Python repositories cloned outside this
 2. **`det_llm`**: Deterministic Gatekeeper + advisory LLM Intent vs. Diff verifier (`verify_intent`).
 3. **`raw_llm`**: Fair raw-diff LLM baseline using the same model, PR intent, repo `architecture.yaml`, and full `git diff` up to `RAW_DIFF_BASELINE_MAX_CHARS = 100_000` chars (truncations explicitly counted).
 
+## Benchmark Authoring Disclosure
+**The benchmark cases (both `pilot` and `eval` splits) were written by an AI agent with knowledge of Gatekeeper's rules and architecture.** To mitigate bias, held-out `eval` cases are exported as a blind review sheet (`benchmarks/review/`) with randomized opaque IDs (`E01`..`EN`), empty label columns, and no agent labels/metadata or blind key (the key is stored separately in `benchmarks/review_private/blind_key.json`). Have an independent human reviewer label the blind review sheet before running any system, reconcile disagreements, mark unresolved cases `debatable`, and freeze the dataset before evaluation.
+
+### Eval Batch 1 Review Log
+- **Second reviewer**: an AI model (not a human reviewer).
+- **Agreement**: labels agreed on **12 of 12** Batch 1 cases.
+- **Unsure cases**: **E06** (`e_lb_02_rw_models_imports_db_error`) and **E07** (`e_lb_01_fs_crud_imports_utils`) were marked unsure because repository layer rules were not supplied to the reviewer; both are marked `debatable: true`.
+- **Post-review edits**: **E03** (`e_nc_01_rw_repos_dotted_cycle`), **E06** (`e_lb_02_rw_models_imports_db_error`), and **E07** (`e_lb_01_fs_crud_imports_utils`) were edited after that review for realism (using returned values at both call sites, making `Article.require_tag` reachable via an optional `tag` query parameter, preserving `email_to=user.email`, and describing every edited function). Categories and expected files were kept unchanged.
+
 ## Pinned Repositories
 See [repos.json](repos.json):
 - `fastapi/full-stack-fastapi-template` (layered app)

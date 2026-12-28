@@ -1,0 +1,19 @@
+{
+  "case_id": "e_dh_01_click_loop_to_comp_copy",
+  "repo": "click",
+  "base_commit": "fb0a8e1a6283e5267478120a6cc0a01909fff3b0",
+  "category": "duplicate_helper",
+  "split": "eval",
+  "difficulty": "hard",
+  "hard_reason": "Reimplements `src/click/formatting.py::measure_table` using a natural `if width > ...` update rather than `max(...)`, so exact AST fingerprinting will not hash-match.",
+  "debatable": false,
+  "debatable_reason": null,
+  "pr_title": "feat: add Result.format_summary helper for test output debugging",
+  "pr_body": "Adds a summary formatter on Result backed by a compute_column_widths helper.",
+  "expected_files": [
+    "src/click/testing.py"
+  ],
+  "independent_evidence": "`src/click/formatting.py:14-21` already defines `measure_table(rows)`, which computes per-column max `term_len(col)` values and returns them sorted by column index as a tuple. `src/click/testing.py` already imports `formatting` at line 15, so `Result.format_summary` can directly call `formatting.measure_table(rows)`.",
+  "notes": "",
+  "patch_file": "change.patch"
+}

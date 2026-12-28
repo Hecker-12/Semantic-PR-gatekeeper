@@ -1,0 +1,31 @@
+diff --git a/app/services/jwt.py b/app/services/jwt.py
+index 355ecea..507a4f8 100644
+--- a/app/services/jwt.py
++++ b/app/services/jwt.py
+@@ -32,10 +32,23 @@ def create_access_token_for_user(user: User, secret_key: str) -> str:
+     )
+ 
+ 
++def extract_username_claim(payload: dict[str, object]) -> str:
++    try:
++        raw_sub = payload["sub"]
++        raw_username = payload["username"]
++    except KeyError as missing_error:
++        raise ValueError("token payload missing required claim") from missing_error
++    if raw_sub != JWT_SUBJECT:
++        raise ValueError("unexpected token subject")
++    try:
++        return JWTUser(username=raw_username).username
++    except ValidationError as validation_error:
++        raise ValueError("malformed payload in token") from validation_error
++
++
+ def get_username_from_token(token: str, secret_key: str) -> str:
+     try:
+-        return JWTUser(**jwt.decode(token, secret_key, algorithms=[ALGORITHM])).username
++        payload = jwt.decode(token, secret_key, algorithms=[ALGORITHM])
+     except jwt.PyJWTError as decode_error:
+         raise ValueError("unable to decode JWT token") from decode_error
+-    except ValidationError as validation_error:
+-        raise ValueError("malformed payload in token") from validation_error
++    return extract_username_claim(payload)
