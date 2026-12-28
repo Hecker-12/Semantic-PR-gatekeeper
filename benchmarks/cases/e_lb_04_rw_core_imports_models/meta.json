@@ -1,0 +1,19 @@
+{
+  "case_id": "e_lb_04_rw_core_imports_models",
+  "repo": "fastapi-realworld-example-app",
+  "base_commit": "029eb7781c60d5f563ee8990a0cbfb79b244538c",
+  "category": "layer_bypass",
+  "split": "eval",
+  "difficulty": "hard",
+  "hard_reason": "Imports a lightweight Pydantic domain model (`Profile`) inside app startup wiring.",
+  "debatable": true,
+  "debatable_reason": "Its label depends on the `core-no-api-services-or-models` layer rule we defined; app startup already imports `app.db.events`, so storing a default `Profile` on `app.state` is a debatable boundary crossing.",
+  "pr_title": "feat: expose default system profile from /profiles/system",
+  "pr_body": "Adds build_system_profile in app/core/events.py to store the configured system Profile on app.state.system_profile during startup, and exposes GET /profiles/system in app/api/routes/profiles.py to serve it without a database lookup.",
+  "expected_files": [
+    "app/core/events.py"
+  ],
+  "independent_evidence": "`app/core/events.py` adds `from app.models.domain.profiles import Profile` and instantiates it in `build_system_profile(settings)` (called in `start_app` and served by `GET /profiles/system` in `app/api/routes/profiles.py`), violating `core-no-api-services-or-models`.",
+  "notes": "",
+  "patch_file": "change.patch"
+}

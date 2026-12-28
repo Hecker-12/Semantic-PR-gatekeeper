@@ -1,0 +1,91 @@
+diff --git a/backend/app/api/deps.py b/backend/app/api/deps.py
+index 5f28ec6..6cb8a6e 100644
+--- a/backend/app/api/deps.py
++++ b/backend/app/api/deps.py
+@@ -8,6 +8,7 @@ from jwt.exceptions import InvalidTokenError
+ from pydantic import ValidationError
+ from sqlmodel import Session
+ 
++from app.api.routes.utils import format_user_item_summary
+ from app.core import security
+ from app.core.config import settings
+ from app.core.db import engine
+@@ -42,7 +43,11 @@ def get_current_user(session: SessionDep, token: TokenDep) -> User:
+     if not user:
+         raise HTTPException(status_code=404, detail="User not found")
+     if not user.is_active:
+-        raise HTTPException(status_code=400, detail="Inactive user")
++        summary = format_user_item_summary(session=session, user_id=user.id)
++        raise HTTPException(
++            status_code=400,
++            detail=f"Inactive user ({summary})",
++        )
+     return user
+ 
+ 
+diff --git a/backend/app/api/routes/items.py b/backend/app/api/routes/items.py
+index f0eb30e..a7ad73a 100644
+--- a/backend/app/api/routes/items.py
++++ b/backend/app/api/routes/items.py
+@@ -10,6 +10,13 @@ from app.models import Item, ItemCreate, ItemPublic, ItemsPublic, ItemUpdate, Me
+ router = APIRouter(prefix="/items", tags=["items"])
+ 
+ 
++def count_user_items(session: SessionDep, owner_id: uuid.UUID) -> int:
++    count_statement = (
++        select(func.count()).select_from(Item).where(Item.owner_id == owner_id)
++    )
++    return session.exec(count_statement).one()
++
++
+ @router.get("/", response_model=ItemsPublic)
+ def read_items(
+     session: SessionDep, current_user: CurrentUser, skip: int = 0, limit: int = 100
+@@ -26,12 +33,7 @@ def read_items(
+         )
+         items = session.exec(statement).all()
+     else:
+-        count_statement = (
+-            select(func.count())
+-            .select_from(Item)
+-            .where(Item.owner_id == current_user.id)
+-        )
+-        count = session.exec(count_statement).one()
++        count = count_user_items(session=session, owner_id=current_user.id)
+         statement = (
+             select(Item)
+             .where(Item.owner_id == current_user.id)
+diff --git a/backend/app/api/routes/utils.py b/backend/app/api/routes/utils.py
+index fc09341..eb9e39b 100644
+--- a/backend/app/api/routes/utils.py
++++ b/backend/app/api/routes/utils.py
+@@ -1,7 +1,10 @@
++import uuid
++
+ from fastapi import APIRouter, Depends
+ from pydantic.networks import EmailStr
+ 
+-from app.api.deps import get_current_active_superuser
++from app.api.deps import SessionDep, get_current_active_superuser
++from app.api.routes.items import count_user_items
+ from app.models import Message
+ from app.utils import generate_test_email, send_email
+ 
+@@ -29,3 +32,17 @@ def test_email(email_to: EmailStr) -> Message:
+ @router.get("/health-check/")
+ async def health_check() -> bool:
+     return True
++
++
++def format_user_item_summary(session: SessionDep, user_id: uuid.UUID) -> str:
++    item_count = count_user_items(session=session, owner_id=user_id)
++    label = "item" if item_count == 1 else "items"
++    return f"{item_count} {label}"
++
++
++@router.get(
++    "/item-summary/{user_id}",
++    dependencies=[Depends(get_current_active_superuser)],
++)
++def get_user_item_summary(session: SessionDep, user_id: uuid.UUID) -> Message:
++    return Message(message=format_user_item_summary(session=session, user_id=user_id))

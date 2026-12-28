@@ -1,0 +1,69 @@
+diff --git a/backend/app/api/routes/login.py b/backend/app/api/routes/login.py
+index 58441e3..aecb14a 100644
+--- a/backend/app/api/routes/login.py
++++ b/backend/app/api/routes/login.py
+@@ -13,7 +13,7 @@ from app.models import Message, NewPassword, Token, UserPublic, UserUpdate
+ from app.utils import (
+     generate_password_reset_token,
+     generate_reset_password_email,
+-    send_email,
++    send_password_reset_if_registered,
+     verify_password_reset_token,
+ )
+ 
+@@ -55,20 +55,9 @@ def recover_password(email: str, session: SessionDep) -> Message:
+     """
+     Password Recovery
+     """
+-    user = crud.get_user_by_email(session=session, email=email)
+-
+     # Always return the same response to prevent email enumeration attacks
+     # Only send email if user actually exists
+-    if user:
+-        password_reset_token = generate_password_reset_token(email=email)
+-        email_data = generate_reset_password_email(
+-            email_to=user.email, email=email, token=password_reset_token
+-        )
+-        send_email(
+-            email_to=user.email,
+-            subject=email_data.subject,
+-            html_content=email_data.html_content,
+-        )
++    send_password_reset_if_registered(session=session, email=email)
+     return Message(
+         message="If that email is registered, we sent a password recovery link"
+     )
+diff --git a/backend/app/utils.py b/backend/app/utils.py
+index d59aefc..74066e5 100644
+--- a/backend/app/utils.py
++++ b/backend/app/utils.py
+@@ -8,7 +8,9 @@ import emails
+ import jwt
+ from jinja2 import Template
+ from jwt.exceptions import InvalidTokenError
++from sqlmodel import Session
+ 
++from app import crud
+ from app.core import security
+ from app.core.config import settings
+ 
+@@ -123,3 +125,19 @@ def verify_password_reset_token(token: str) -> str | None:
+         return str(decoded_token["sub"])
+     except InvalidTokenError:
+         return None
++
++
++def send_password_reset_if_registered(*, session: Session, email: str) -> bool:
++    user = crud.get_user_by_email(session=session, email=email)
++    if user is None:
++        return False
++    token = generate_password_reset_token(email=email)
++    email_data = generate_reset_password_email(
++        email_to=user.email, email=email, token=token
++    )
++    send_email(
++        email_to=user.email,
++        subject=email_data.subject,
++        html_content=email_data.html_content,
++    )
++    return True

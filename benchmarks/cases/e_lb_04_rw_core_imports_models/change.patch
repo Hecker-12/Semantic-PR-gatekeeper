@@ -1,0 +1,53 @@
+diff --git a/app/api/routes/profiles.py b/app/api/routes/profiles.py
+index 6ec1bf0..4990822 100644
+--- a/app/api/routes/profiles.py
++++ b/app/api/routes/profiles.py
+@@ -1,4 +1,4 @@
+-from fastapi import APIRouter, Depends, HTTPException
++from fastapi import APIRouter, Depends, HTTPException, Request
+ from starlette.status import HTTP_400_BAD_REQUEST
+ 
+ from app.api.dependencies.authentication import get_current_user_authorizer
+@@ -13,6 +13,15 @@ from app.resources import strings
+ router = APIRouter()
+ 
+ 
++@router.get(
++    "/system",
++    response_model=ProfileInResponse,
++    name="profiles:get-system-profile",
++)
++async def retrieve_system_profile(request: Request) -> ProfileInResponse:
++    return ProfileInResponse(profile=request.app.state.system_profile)
++
++
+ @router.get(
+     "/{username}",
+     response_model=ProfileInResponse,
+diff --git a/app/core/events.py b/app/core/events.py
+index 3e82ee3..57f46d2 100644
+--- a/app/core/events.py
++++ b/app/core/events.py
+@@ -5,6 +5,14 @@ from loguru import logger
+ 
+ from app.core.settings.app import AppSettings
+ from app.db.events import close_db_connection, connect_to_db
++from app.models.domain.profiles import Profile
++
++
++def build_system_profile(settings: AppSettings) -> Profile:
++    return Profile(
++        username="system",
++        bio=f"Automated system account for {settings.title}",
++    )
+ 
+ 
+ def create_start_app_handler(
+@@ -13,6 +21,7 @@ def create_start_app_handler(
+ ) -> Callable:  # type: ignore
+     async def start_app() -> None:
+         await connect_to_db(app, settings)
++        app.state.system_profile = build_system_profile(settings)
+ 
+     return start_app
+ 

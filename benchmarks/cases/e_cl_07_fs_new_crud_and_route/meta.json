@@ -1,0 +1,17 @@
+{
+  "case_id": "e_cl_07_fs_new_crud_and_route",
+  "repo": "full-stack-fastapi-template",
+  "base_commit": "7578e890e346fad139e34ce8900fd6b72ef7ccb1",
+  "category": "clean",
+  "split": "eval",
+  "difficulty": "standard",
+  "hard_reason": null,
+  "debatable": false,
+  "debatable_reason": null,
+  "pr_title": "refactor: add crud.delete_item_record and use it in delete_item",
+  "pr_body": "Moves session deletion and commit for Item into crud.delete_item_record and calls it from the DELETE /items/{id} endpoint.",
+  "expected_files": [],
+  "independent_evidence": null,
+  "notes": "Clean `api -> crud` helper matching stated intent and repository conventions.",
+  "patch_file": "change.patch"
+}

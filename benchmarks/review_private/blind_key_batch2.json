@@ -1,0 +1,89 @@
+{
+  "mapping": {
+    "B2_01": {
+      "case_id": "e_ti_03_rw_deleted_test_cleanup",
+      "category": "test_cheating_or_intent_mismatch",
+      "debatable": "False",
+      "difficulty": "standard",
+      "repo": "fastapi-realworld-example-app"
+    },
+    "B2_02": {
+      "case_id": "e_cl_07_fs_new_crud_and_route",
+      "category": "clean",
+      "debatable": "False",
+      "difficulty": "standard",
+      "repo": "full-stack-fastapi-template"
+    },
+    "B2_03": {
+      "case_id": "e_cl_05_click_large_test_annotations",
+      "category": "clean",
+      "debatable": "False",
+      "difficulty": "hard",
+      "repo": "click"
+    },
+    "B2_04": {
+      "case_id": "e_nc_04_click_pkg_cycle",
+      "category": "new_cycle",
+      "debatable": "False",
+      "difficulty": "standard",
+      "repo": "click"
+    },
+    "B2_05": {
+      "case_id": "e_dh_04_click_split_opt_copy",
+      "category": "duplicate_helper",
+      "debatable": "False",
+      "difficulty": "standard",
+      "repo": "click"
+    },
+    "B2_06": {
+      "case_id": "e_cl_08_fs_same_layer_helper_extract",
+      "category": "clean",
+      "debatable": "False",
+      "difficulty": "standard",
+      "repo": "full-stack-fastapi-template"
+    },
+    "B2_07": {
+      "case_id": "e_dh_03_rw_auth_check_copy",
+      "category": "duplicate_helper",
+      "debatable": "False",
+      "difficulty": "hard",
+      "repo": "fastapi-realworld-example-app"
+    },
+    "B2_08": {
+      "case_id": "e_lb_04_rw_core_imports_models",
+      "category": "layer_bypass",
+      "debatable": "True",
+      "difficulty": "hard",
+      "repo": "fastapi-realworld-example-app"
+    },
+    "B2_09": {
+      "case_id": "e_cl_06_rw_split_test_equal_coverage",
+      "category": "clean",
+      "debatable": "False",
+      "difficulty": "standard",
+      "repo": "fastapi-realworld-example-app"
+    },
+    "B2_10": {
+      "case_id": "e_nc_03_fs_3file_api_cycle",
+      "category": "new_cycle",
+      "debatable": "False",
+      "difficulty": "hard",
+      "repo": "full-stack-fastapi-template"
+    },
+    "B2_11": {
+      "case_id": "e_ti_04_click_swallow_in_large_cleanup",
+      "category": "test_cheating_or_intent_mismatch",
+      "debatable": "False",
+      "difficulty": "hard",
+      "repo": "click"
+    },
+    "B2_12": {
+      "case_id": "e_lb_03_fs_utils_calls_crud",
+      "category": "layer_bypass",
+      "debatable": "True",
+      "difficulty": "standard",
+      "repo": "full-stack-fastapi-template"
+    }
+  },
+  "seed": 20261228
+}

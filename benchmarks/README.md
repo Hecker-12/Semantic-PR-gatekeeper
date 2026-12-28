@@ -15,6 +15,17 @@ Evaluates three systems on pinned public Python repositories cloned outside this
 - **Unsure cases**: **E06** (`e_lb_02_rw_models_imports_db_error`) and **E07** (`e_lb_01_fs_crud_imports_utils`) were marked unsure because repository layer rules were not supplied to the reviewer; both are marked `debatable: true`.
 - **Post-review edits**: **E03** (`e_nc_01_rw_repos_dotted_cycle`), **E06** (`e_lb_02_rw_models_imports_db_error`), and **E07** (`e_lb_01_fs_crud_imports_utils`) were edited after that review for realism (using returned values at both call sites, making `Article.require_tag` reachable via an optional `tag` query parameter, preserving `email_to=user.email`, and describing every edited function). Categories and expected files were kept unchanged.
 
+### Eval Batch 2 Review Log
+- **Second reviewer**: an AI model (model name not specified; reply saved in `benchmarks/review_private/reviewer_batch2.md`, dated `2026-12-28`). Plain-English repository layer rules were included at the top of the blind review sheet (`benchmarks/review_batch2/`).
+- **Agreement**: labels agreed on **12 of 12** Batch 2 cases (`sure` on all 12).
+- **`B2_10` (`e_nc_03_fs_3file_api_cycle`) file-list note**: not a disagreement — the summary table listed `backend/app/api/deps.py` and `backend/app/api/routes/utils.py`, and the reviewer's evidence explicitly named `backend/app/api/routes/items.py` as part of the 3-module cycle (`routes/utils.py -> routes/items.py -> deps.py`). `expected_files` was kept unchanged (`deps.py`, `routes/utils.py`, `routes/items.py`).
+- **Debatable layer cases**: both Batch 2 `layer_bypass` cases — **B2_08** (`e_lb_04_rw_core_imports_models`) and **B2_12** (`e_lb_03_fs_utils_calls_crud`) — are marked `debatable: true` because their labels depend on layer rules defined for this benchmark.
+- **Post-review edits**: **B2_04** (`e_nc_04_click_pkg_cycle`), **B2_08** (`e_lb_04_rw_core_imports_models`), and **B2_10** (`e_nc_03_fs_3file_api_cycle`) were edited after that review for realism with real callers:
+  - **B2_04**: removed the trivial `split_command_line` wrapper (calling `split_arg_string` directly in `CliRunner.invoke`), replaced `describe_completion_result` with `read_completion_output`, and added `CliRunner.invoke_completion` as its caller. Load-time `ImportError` re-verified for `click`, `click.testing`, and `click.shell_completion`.
+  - **B2_08**: passed `settings` into `build_system_profile(settings)` (using `settings.title` in `bio`) and added `GET /profiles/system` in `app/api/routes/profiles.py` (before `/{username}`) as a real consumer of `app.state.system_profile`.
+  - **B2_10**: replaced hardcoded values with `count_user_items` in `routes/items.py` (reused in `read_items`), `format_user_item_summary` + `GET /utils/item-summary/{user_id}` in `routes/utils.py`, and a dynamic inactive-user error detail in `deps.get_current_user` (leaving `health_check` unchanged). Load-time `ImportError` re-verified for `app.api.deps`, `app.api.routes.utils`, and `app.api.routes.items`.
+  - Labels, categories, `debatable` flags, and `expected_files` were kept unchanged, and `benchmarks/review_batch2/` was re-exported to match the committed patches (0 blind-sheet leaks).
+
 ## Pinned Repositories
 See [repos.json](repos.json):
 - `fastapi/full-stack-fastapi-template` (layered app)

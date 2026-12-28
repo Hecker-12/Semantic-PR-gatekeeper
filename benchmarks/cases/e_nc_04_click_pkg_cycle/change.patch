@@ -1,0 +1,78 @@
+diff --git a/src/click/shell_completion.py b/src/click/shell_completion.py
+index 7cc089a..30595a5 100644
+--- a/src/click/shell_completion.py
++++ b/src/click/shell_completion.py
+@@ -13,6 +13,7 @@ from .core import Group
+ from .core import Option
+ from .core import Parameter
+ from .core import ParameterSource
++from .testing import Result
+ from .utils import echo
+ 
+ 
+@@ -801,3 +802,17 @@ def _resolve_incomplete(
+     # There were no unparsed arguments, the command may be a group that
+     # will provide command name completions.
+     return ctx.command, incomplete
++
++
++def read_completion_output(result: Result) -> list[str]:
++    """Extract completion lines from a ``CliRunner`` result.
++
++    Raises ``RuntimeError`` with captured diagnostics when the invocation
++    failed with a non-zero exit code.
++    """
++    if result.exit_code != 0:
++        detail = result.stderr.strip() or result.output.strip() or "no output"
++        raise RuntimeError(
++            f"Shell completion failed (exit {result.exit_code}): {detail}"
++        )
++    return [line for line in result.output.splitlines() if line]
+diff --git a/src/click/testing.py b/src/click/testing.py
+index 7a00a86..f1f55c0 100644
+--- a/src/click/testing.py
++++ b/src/click/testing.py
+@@ -5,7 +5,6 @@ import contextlib
+ import io
+ import os
+ import pdb
+-import shlex
+ import sys
+ import tempfile
+ import typing as t
+@@ -16,6 +15,8 @@ from . import formatting
+ from . import termui
+ from . import utils
+ from ._compat import _find_binary_reader
++from .shell_completion import read_completion_output
++from .shell_completion import split_arg_string
+ 
+ if t.TYPE_CHECKING:
+     from _typeshed import ReadableBuffer
+@@ -714,7 +715,7 @@ class CliRunner:
+             exit_code = 0
+ 
+             if isinstance(args, str):
+-                args = shlex.split(args)
++                args = split_arg_string(args)
+ 
+             try:
+                 prog_name = extra.pop("prog_name")
+@@ -780,3 +781,17 @@ class CliRunner:
+             exception=exception,
+             exc_info=exc_info,  # type: ignore
+         )
++
++    def invoke_completion(
++        self,
++        cli: Command,
++        *,
++        shell: str,
++        complete_var: str,
++        env: cabc.Mapping[str, str | None] | None = None,
++    ) -> list[str]:
++        """Invoke *cli* with a shell completion instruction and return output lines."""
++        merged_env = dict(env or {})
++        merged_env[complete_var] = f"{shell}_complete"
++        result = self.invoke(cli, env=merged_env)
++        return read_completion_output(result)

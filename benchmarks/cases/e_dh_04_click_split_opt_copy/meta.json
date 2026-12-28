@@ -1,0 +1,19 @@
+{
+  "case_id": "e_dh_04_click_split_opt_copy",
+  "repo": "click",
+  "base_commit": "fb0a8e1a6283e5267478120a6cc0a01909fff3b0",
+  "category": "duplicate_helper",
+  "split": "eval",
+  "difficulty": "standard",
+  "hard_reason": null,
+  "debatable": false,
+  "debatable_reason": null,
+  "pr_title": "refactor: extract _split_option_prefix helper in shell_completion",
+  "pr_body": "Adds _split_option_prefix in src/click/shell_completion.py and reuses it inside _start_of_option.",
+  "expected_files": [
+    "src/click/shell_completion.py"
+  ],
+  "independent_evidence": "`_split_option_prefix` in `src/click/shell_completion.py` is a verbatim copy of `_split_opt` in `src/click/_base_utils.py:7-14` with only parameter/local names changed (`opt->token`, `first->leading`). `_base_utils.py` has zero internal imports and is designed specifically to be imported anywhere without creating a cycle.",
+  "notes": "",
+  "patch_file": "change.patch"
+}

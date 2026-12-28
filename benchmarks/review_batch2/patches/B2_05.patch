@@ -1,0 +1,29 @@
+diff --git a/src/click/shell_completion.py b/src/click/shell_completion.py
+index 7cc089a..8134018 100644
+--- a/src/click/shell_completion.py
++++ b/src/click/shell_completion.py
+@@ -657,13 +657,19 @@ def _is_incomplete_argument(ctx: Context, param: Parameter) -> bool:
+     )
+ 
+ 
++def _split_option_prefix(token: str) -> tuple[str, str]:
++    leading = token[:1]
++    if leading.isalnum():
++        return "", token
++    if token[1:2] == leading:
++        return token[:2], token[2:]
++    return leading, token[1:]
++
++
+ def _start_of_option(ctx: Context, value: str) -> bool:
+     """Check if the value looks like the start of an option."""
+-    if not value:
+-        return False
+-
+-    c = value[0]
+-    return c in ctx._opt_prefixes
++    prefix, _ = _split_option_prefix(value)
++    return bool(prefix) and prefix[0] in ctx._opt_prefixes
+ 
+ 
+ def _is_incomplete_option(ctx: Context, args: list[str], param: Parameter) -> bool:
