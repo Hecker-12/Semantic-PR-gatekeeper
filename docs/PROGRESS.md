@@ -2,7 +2,7 @@
 
 ## 1. Environment & Verification Snapshot
 - **Last updated**: 2026-12-28
-- **Latest `.\.venv\Scripts\python.exe -m pytest` run**: **316 passed, 5 skipped, 2 warnings** (`321 items` collected, `44.75s`; the 2 warnings are `PytestCollectionWarning` for `TestCheatingFlag` imported in test modules)
+- **Latest `.\.venv\Scripts\python.exe -m pytest` run**: **316 passed, 5 skipped, 2 warnings** (`321 items` collected, `49.04s`; the 2 warnings are `PytestCollectionWarning` for `TestCheatingFlag` imported in test modules)
 - **Latest `.\.venv\Scripts\gatekeeper.exe check --path .` run**: `PASSED: 34 files checked, 0 blocking, 2 warning.` (`Files excluded: 7`, with `no-duplicate-helpers` enabled in root `architecture.yaml`; the 2 warnings are `_commit_files` and `_init_repo` in `tests/core/rules/test_integrity.py` matching `tests/core/rules/test_duplicate_helper.py`)
   - Skipped on Windows (symlink creation not permitted without elevated/Developer Mode privileges):
     - `tests/core/test_check.py:164` (`test_discovery_skips_directory_symlink_with_warning`)
