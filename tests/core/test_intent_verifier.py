@@ -1149,9 +1149,8 @@ def test_secret_redaction_extended_patterns_and_formats() -> None:
     )
     diff_text = (
         "diff --git a/services/settings.py b/services/settings.py\n"
-        "@@ -1,2 +1,9 @@\n"
+        "@@ -1,2 +1,8 @@\n"
         " keep_me = 1\n"
-        f"+AWS_SECRET_ACCESS_KEY={aws_secret}\n"
         f'+password: str = "{spaced_pw}"\n'
         f'+{{"GEMINI_API_KEY": "{gemini_fake}"}}\n'
         f"+stripe_secret_key: {stripe_live}\n"
@@ -1160,12 +1159,24 @@ def test_secret_redaction_extended_patterns_and_formats() -> None:
         '+api_key = os.getenv("API_KEY")\n'
         '+db_password = os.environ["DB_PASSWORD"]\n'
     )
+    yaml_diff = (
+        "diff --git a/config/settings.yaml b/config/settings.yaml\n"
+        "@@ -1,1 +1,2 @@\n"
+        " app: demo\n"
+        f"+AWS_SECRET_ACCESS_KEY={aws_secret}\n"
+    )
     payload = build_verification_payload(
         intent_text=intent_text,
-        changed_files=[("services/settings.py", "modified")],
+        changed_files=[
+            ("services/settings.py", "modified"),
+            ("config/settings.yaml", "modified"),
+        ],
         blast_radius=[],
         findings=[],
-        file_diffs={"services/settings.py": diff_text},
+        file_diffs={
+            "services/settings.py": diff_text,
+            "config/settings.yaml": yaml_diff,
+        },
     )
     for leaked in (db_pw, aws_secret, stripe_live, stripe_test, stripe_rk_generic, gemini_fake, spaced_pw, url_pw):
         assert leaked not in payload.prompt, f"Leaked {leaked!r} in payload"
@@ -1336,3 +1347,63 @@ def test_keyword_rule_triggers_only_on_value_receivers() -> None:
             assert hidden not in redacted, f"Leaked {hidden!r} in {redacted!r}"
         for kept in must_keep:
             assert kept in redacted, f"Over-redacted {kept!r} in {redacted!r}"
+
+
+def test_py_diff_preserves_unquoted_expressions_and_redacts_quoted_and_tokens() -> None:
+    quoted_secret = "FakeQuotedPySecret99!"
+    stripe_live = "sk_live_" + "a1b2c3d4e5f6g7h8i9j0"
+    env_pw = "FakeEnvPass99!"
+    yaml_entropy = "pQ7xL2mR9kV4nT8w"
+
+    py_diff = (
+        "diff --git a/app/api/deps.py b/app/api/deps.py\n"
+        "@@ -42,7 +43,15 @@ def get_current_user(session: SessionDep, token: TokenDep) -> User:\n"
+        "     except InvalidTokenError:\n"
+        "         return None\n"
+        "+    user, password_reset_token = result\n"
+        "+    email_data = send(email=email, token=password_reset_token)\n"
+        "+    user_in_update = UserUpdate(password=body.new_password)\n"
+        "+    login_json = _login_payload(**{credentials_part: credentials_value})\n"
+        "+    high_entropy_ident = FakeAwsSecretKey0123456789abcdef\n"
+        f'+    api_key = "{quoted_secret}"\n'
+        f"+    raw_token = {stripe_live}\n"
+    )
+    yaml_diff = (
+        "diff --git a/config/app.yaml b/config/app.yaml\n"
+        "@@ -1,1 +1,3 @@\n"
+        " app: demo\n"
+        f"+DB_PASSWORD={env_pw}\n"
+        f"+custom_opt: {yaml_entropy}\n"
+    )
+    payload = build_verification_payload(
+        intent_text="Refactor deps and update config.",
+        changed_files=[
+            ("app/api/deps.py", "modified"),
+            ("config/app.yaml", "modified"),
+        ],
+        blast_radius=[],
+        findings=[],
+        file_diffs={
+            "app/api/deps.py": py_diff,
+            "config/app.yaml": yaml_diff,
+        },
+    )
+
+    # Unquoted Python expressions and @@ headers must stay untouched.
+    assert "def get_current_user(session: SessionDep, token: TokenDep) -> User:" in payload.prompt
+    assert "return None" in payload.prompt
+    assert "user, password_reset_token = result" in payload.prompt
+    assert "token=password_reset_token" in payload.prompt
+    assert "password=body.new_password" in payload.prompt
+    assert "{credentials_part: credentials_value}" in payload.prompt
+    assert "high_entropy_ident = FakeAwsSecretKey0123456789abcdef" in payload.prompt
+
+    # Quoted secrets and known token formats in .py diffs must still be redacted.
+    assert quoted_secret not in payload.prompt
+    assert stripe_live not in payload.prompt
+    assert f'api_key = "{REDACTED_PLACEHOLDER}"' in payload.prompt
+
+    # Non-.py (.env/YAML) unquoted secrets must still be redacted.
+    assert env_pw not in payload.prompt
+    assert yaml_entropy not in payload.prompt
+    assert payload.is_partial is True

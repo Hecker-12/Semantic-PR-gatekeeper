@@ -111,10 +111,21 @@ def parse_source(source: bytes, rel_path: PurePath) -> ParsedFile:
         key=lambda node: node.start_byte,
     )
 
+    typing_aliases, type_checking_aliases = _collect_type_checking_aliases(
+        import_nodes, normalized
+    )
     imports = tuple(
         parsed
         for node in import_nodes
-        if (parsed := _parse_import_node(node, normalized)) is not None
+        if (
+            parsed := _parse_import_node(
+                node,
+                normalized,
+                typing_aliases,
+                type_checking_aliases,
+            )
+        )
+        is not None
     )
     importlib_aliases, import_module_aliases = _collect_dynamic_import_aliases(imports)
     dynamic_imports = tuple(
@@ -126,6 +137,8 @@ def parse_source(source: bytes, rel_path: PurePath) -> ParsedFile:
                 normalized,
                 importlib_aliases,
                 import_module_aliases,
+                typing_aliases,
+                type_checking_aliases,
             )
         )
         is not None
@@ -189,19 +202,51 @@ def _ident_text(node: Node, source: bytes) -> str:
     return unicodedata.normalize("NFKC", _node_text(node, source))
 
 
-def _is_type_checking_guard(condition: Node | None, source: bytes) -> bool:
-    """Return True if an `if` condition checks TYPE_CHECKING or typing.TYPE_CHECKING."""
+def _collect_type_checking_aliases(
+    import_nodes: list[Node],
+    source: bytes,
+) -> tuple[set[str], set[str]]:
+    """Collect module aliases for `typing` and symbol aliases for `TYPE_CHECKING`."""
+    typing_aliases: set[str] = {"typing"}
+    type_checking_aliases: set[str] = {"TYPE_CHECKING"}
+
+    for node in import_nodes:
+        if node.type == "import_statement":
+            for item in _parse_imported_items(node, source):
+                if item.name == "typing" and item.alias is not None:
+                    typing_aliases.add(item.alias)
+        elif node.type == "import_from_statement":
+            module, level = _extract_from_module(
+                node.child_by_field_name("module_name"), source
+            )
+            if level == 0 and module == "typing":
+                for item in _parse_imported_items(node, source):
+                    if item.name == "TYPE_CHECKING":
+                        type_checking_aliases.add(item.alias or item.name)
+
+    return typing_aliases, type_checking_aliases
+
+
+def _is_type_checking_guard(
+    condition: Node | None,
+    source: bytes,
+    typing_aliases: set[str] | None = None,
+    type_checking_aliases: set[str] | None = None,
+) -> bool:
+    """Return True if an `if` condition checks TYPE_CHECKING or (aliased) typing.TYPE_CHECKING."""
     if condition is None:
         return False
+    tc_names = type_checking_aliases if type_checking_aliases is not None else {"TYPE_CHECKING"}
+    mod_names = typing_aliases if typing_aliases is not None else {"typing"}
     if condition.type == "identifier":
-        return _ident_text(condition, source) == "TYPE_CHECKING"
+        return _ident_text(condition, source) in tc_names
     if condition.type == "attribute":
         obj = condition.child_by_field_name("object")
         attr = condition.child_by_field_name("attribute")
         return (
             obj is not None
             and obj.type == "identifier"
-            and _ident_text(obj, source) == "typing"
+            and _ident_text(obj, source) in mod_names
             and attr is not None
             and attr.type == "identifier"
             and _ident_text(attr, source) == "TYPE_CHECKING"
@@ -209,7 +254,12 @@ def _is_type_checking_guard(condition: Node | None, source: bytes) -> bool:
     return False
 
 
-def _is_type_checking_only(node: Node, source: bytes) -> bool:
+def _is_type_checking_only(
+    node: Node,
+    source: bytes,
+    typing_aliases: set[str] | None = None,
+    type_checking_aliases: set[str] | None = None,
+) -> bool:
     """Return True when nested inside the consequence of an `if TYPE_CHECKING` guard."""
     child = node
     parent = child.parent
@@ -217,7 +267,9 @@ def _is_type_checking_only(node: Node, source: bytes) -> bool:
         if parent.type == "if_statement":
             consequence = parent.child_by_field_name("consequence")
             condition = parent.child_by_field_name("condition")
-            if child == consequence and _is_type_checking_guard(condition, source):
+            if child == consequence and _is_type_checking_guard(
+                condition, source, typing_aliases, type_checking_aliases
+            ):
                 return True
         child = parent
         parent = child.parent
@@ -299,11 +351,18 @@ def _parse_imported_items(node: Node, source: bytes) -> tuple[ImportedName, ...]
     return tuple(items)
 
 
-def _parse_import_node(node: Node, source: bytes) -> ImportStatement | None:
+def _parse_import_node(
+    node: Node,
+    source: bytes,
+    typing_aliases: set[str] | None = None,
+    type_checking_aliases: set[str] | None = None,
+) -> ImportStatement | None:
     """Convert an import, from-import, or __future__ import node to ImportStatement."""
     start_line = node.start_point.row + 1
     end_line = node.end_point.row + 1
-    type_checking_only = _is_type_checking_only(node, source)
+    type_checking_only = _is_type_checking_only(
+        node, source, typing_aliases, type_checking_aliases
+    )
     function_local = _is_function_local(node)
 
     if node.type == "import_statement":
@@ -436,6 +495,8 @@ def _parse_dynamic_import(
     source: bytes,
     importlib_aliases: set[str],
     import_module_aliases: set[str],
+    typing_aliases: set[str] | None = None,
+    type_checking_aliases: set[str] | None = None,
 ) -> DynamicImport | None:
     """Match `__import__` and `importlib.import_module` calls (including aliases)."""
     func_node = call_node.child_by_field_name("function")
@@ -468,7 +529,9 @@ def _parse_dynamic_import(
         callee=callee,
         target=_extract_first_arg_string(call_node, source),
         line=call_node.start_point.row + 1,
-        type_checking_only=_is_type_checking_only(call_node, source),
+        type_checking_only=_is_type_checking_only(
+            call_node, source, typing_aliases, type_checking_aliases
+        ),
         function_local=_is_function_local(call_node),
     )
 

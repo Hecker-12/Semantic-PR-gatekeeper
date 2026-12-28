@@ -215,6 +215,46 @@ else:
     assert by_name["not_tc"].type_checking_only is False
 
 
+def test_type_checking_aliases() -> None:
+    source = b"""\
+import importlib
+import other as o
+import typing as t
+from typing import TYPE_CHECKING as TC
+
+if t.TYPE_CHECKING:
+    from .core import Context
+    dyn_in_t = importlib.import_module("lazy_mod")
+elif t.TYPE_CHECKING:
+    import elif_t
+else:
+    import else_t
+
+if TC:
+    import alias_tc
+    dyn_in_alias = importlib.import_module("lazy_alias")
+
+if o.TYPE_CHECKING:
+    import fake_obj_tc
+
+if UNRELATED:
+    import fake_ident_tc
+"""
+    parsed = parse_source(source, DEFAULT_PATH)
+
+    by_name = {stmt.names[0].name: stmt for stmt in parsed.imports}
+    assert by_name["Context"].type_checking_only is True
+    assert by_name["alias_tc"].type_checking_only is True
+    assert by_name["elif_t"].type_checking_only is False
+    assert by_name["else_t"].type_checking_only is False
+    assert by_name["fake_obj_tc"].type_checking_only is False
+    assert by_name["fake_ident_tc"].type_checking_only is False
+
+    dyn_by_mod = {d.target: d for d in parsed.dynamic_imports}
+    assert dyn_by_mod["lazy_mod"].type_checking_only is True
+    assert dyn_by_mod["lazy_alias"].type_checking_only is True
+
+
 def test_function_vs_class_scope_and_default_arg_decorator_lambda() -> None:
     source = b"""\
 import importlib

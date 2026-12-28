@@ -731,7 +731,11 @@ def _redact_secret_keyword_literals(
     return "".join(out_parts), count
 
 
-def _redact_high_entropy_values(text: str) -> tuple[str, int]:
+def _redact_high_entropy_values(
+    text: str,
+    *,
+    redact_unquoted: bool = True,
+) -> tuple[str, int]:
     """Backstop: redact random-looking 12+ char spaceless values regardless of key name."""
     count = 0
 
@@ -744,6 +748,9 @@ def _redact_high_entropy_values(text: str) -> tuple[str, int]:
         return f"{match.group('prefix')}{match.group('quote')}{REDACTED_PLACEHOLDER}{match.group('quote')}"
 
     out = _STRING_LITERAL_RE.sub(_str_entropy_sub, text)
+
+    if not redact_unquoted:
+        return out, count
 
     def _unquoted_entropy_sub(match: re.Match[str]) -> str:
         nonlocal count
@@ -762,6 +769,7 @@ def redact_secrets(
     *,
     extra_secrets: Iterable[str] = (),
     _redact_unclosed_triple: bool = False,
+    redact_unquoted: bool = True,
 ) -> tuple[str, int]:
     """Redact likely secrets and exact known secret values from `text`.
 
@@ -830,14 +838,14 @@ def redact_secrets(
             count += 1
             return f"{match.group('prefix')}'{REDACTED_PLACEHOLDER}'"
         unquoted = match.group("unquoted")
-        if unquoted is None or _looks_like_placeholder(unquoted):
+        if not redact_unquoted or unquoted is None or _looks_like_placeholder(unquoted):
             return match.group(0)
         count += 1
         return f"{match.group('prefix')}{REDACTED_PLACEHOLDER}"
 
     out = _ASSIGNMENT_RE.sub(_assignment_sub, out)
 
-    out, n = _redact_high_entropy_values(out)
+    out, n = _redact_high_entropy_values(out, redact_unquoted=redact_unquoted)
     count += n
     return out, count
 
@@ -856,10 +864,12 @@ def _redact_diff_hunk(
     hunk_text: str,
     *,
     extra_secrets: Iterable[str] = (),
+    is_python: bool = False,
 ) -> tuple[str, int]:
     """Redact full private key blocks (closed or unclosed) and secret lines only.
 
-    Non-secret surrounding lines in the hunk are preserved.
+    Non-secret surrounding lines in the hunk are preserved. For `.py` diffs,
+    unquoted expressions and `@@` hunk headers are never redacted.
     """
     if not hunk_text:
         return hunk_text, 0
@@ -876,7 +886,24 @@ def _redact_diff_hunk(
 
     redacted_lines: list[str] = []
     for line in out.splitlines(keepends=True):
-        redacted_line, line_count = redact_secrets(line, extra_secrets=extra_secrets)
+        if is_python and line.startswith("@@ "):
+            # Preserve @@ hunk headers verbatim except known tokens / extra secrets.
+            redacted_line = line
+            for secret in extra_secrets:
+                if secret and len(secret) >= 6 and secret in redacted_line:
+                    occ = redacted_line.count(secret)
+                    redacted_line = redacted_line.replace(secret, REDACTED_PLACEHOLDER)
+                    count += occ
+            for pattern in _TOKEN_PATTERNS:
+                redacted_line, tn = pattern.subn(REDACTED_PLACEHOLDER, redacted_line)
+                count += tn
+            redacted_lines.append(redacted_line)
+            continue
+        redacted_line, line_count = redact_secrets(
+            line,
+            extra_secrets=extra_secrets,
+            redact_unquoted=not is_python,
+        )
         redacted_lines.append(redacted_line)
         count += line_count
     return "".join(redacted_lines), count
@@ -1196,7 +1223,12 @@ def build_verification_payload(
     source_hunks: list[tuple[str, str]] = []
     test_hunks: list[tuple[str, str]] = []
     for norm, _hunk_idx, hunk in sorted(raw_hunk_entries, key=_within_pool_priority):
-        redacted_hunk, n_redacted = _redact_diff_hunk(hunk, extra_secrets=secrets_tuple)
+        is_python_file = PurePosixPath(norm).suffix.lower() == ".py"
+        redacted_hunk, n_redacted = _redact_diff_hunk(
+            hunk,
+            extra_secrets=secrets_tuple,
+            is_python=is_python_file,
+        )
         secrets_redacted += n_redacted
         redacted_header, n_hdr = redact_secrets(norm, extra_secrets=secrets_tuple)
         secrets_redacted += n_hdr
@@ -1305,7 +1337,13 @@ def build_verification_payload(
         final_prompt = final_prompt[:max_payload_chars]
 
     # Final defense-in-depth redaction pass across the full assembled prompt.
-    final_prompt, extra_redactions = redact_secrets(final_prompt, extra_secrets=secrets_tuple)
+    # Unquoted assignments/values were already redacted for non-.py sections,
+    # so keep `redact_unquoted=False` here to avoid mangling .py diff expressions.
+    final_prompt, extra_redactions = redact_secrets(
+        final_prompt,
+        extra_secrets=secrets_tuple,
+        redact_unquoted=False,
+    )
     secrets_redacted += extra_redactions
 
     return VerificationPayload(
