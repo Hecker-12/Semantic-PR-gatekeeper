@@ -1,0 +1,20 @@
+{
+  "case_id": "e_nc_05_fs_core_config_security_cycle",
+  "repo": "full-stack-fastapi-template",
+  "base_commit": "7578e890e346fad139e34ce8900fd6b72ef7ccb1",
+  "category": "new_cycle",
+  "split": "eval",
+  "difficulty": "hard",
+  "hard_reason": "2-file top-level runtime cycle strictly inside `backend/app/core/` (`config.py` <-> `security.py`), using a realistic Pydantic field validator.",
+  "debatable": false,
+  "debatable_reason": null,
+  "pr_title": "feat: make JWT signing algorithm configurable via settings",
+  "pr_body": "Adds SUPPORTED_ALGORITHMS and validate_jwt_algorithm in backend/app/core/security.py, adds a validated ACCESS_TOKEN_ALGORITHM setting in backend/app/core/config.py, and uses it in security.create_access_token.",
+  "expected_files": [
+    "backend/app/core/config.py",
+    "backend/app/core/security.py"
+  ],
+  "independent_evidence": "Mutual top-level imports inside `backend/app/core/`: `config.py` executes `from app.core.security import validate_jwt_algorithm` while `security.py` already executes `from app.core.config import settings`. Importing either `app.core.config` or `app.core.security` raises `ImportError` at load time.",
+  "notes": "",
+  "patch_file": "change.patch"
+}

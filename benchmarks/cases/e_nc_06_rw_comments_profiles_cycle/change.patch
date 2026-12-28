@@ -1,0 +1,76 @@
+diff --git a/app/api/routes/profiles.py b/app/api/routes/profiles.py
+index 6ec1bf0..6aff159 100644
+--- a/app/api/routes/profiles.py
++++ b/app/api/routes/profiles.py
+@@ -82,3 +82,17 @@ async def unsubscribe_from_user(
+     )
+ 
+     return ProfileInResponse(profile=profile.copy(update={"following": False}))
++
++
++@router.get(
++    "/{username}/bio-excerpt",
++    name="profiles:get-profile-bio-excerpt",
++)
++async def retrieve_profile_bio_excerpt(
++    profile: Profile = Depends(get_profile_by_username_from_path),
++    profiles_repo: ProfilesRepository = Depends(get_repository(ProfilesRepository)),
++) -> dict[str, str]:
++    return {
++        "username": profile.username,
++        "excerpt": profiles_repo.format_bio_excerpt(profile),
++    }
+diff --git a/app/db/repositories/comments.py b/app/db/repositories/comments.py
+index 7c21911..c6d7e06 100644
+--- a/app/db/repositories/comments.py
++++ b/app/db/repositories/comments.py
+@@ -11,6 +11,13 @@ from app.models.domain.comments import Comment
+ from app.models.domain.users import User
+ 
+ 
++def format_text_excerpt(text: str, max_length: int = 80) -> str:
++    normalized = " ".join(text.split())
++    if len(normalized) <= max_length:
++        return normalized
++    return f"{normalized[: max_length - 3].rstrip()}..."
++
++
+ class CommentsRepository(BaseRepository):
+     def __init__(self, conn: Connection) -> None:
+         super().__init__(conn)
+@@ -101,3 +108,16 @@ class CommentsRepository(BaseRepository):
+             created_at=comment_row["created_at"],
+             updated_at=comment_row["updated_at"],
+         )
++
++    async def get_comment_preview(
++        self,
++        *,
++        comment_id: int,
++        article: Article,
++        user: Optional[User] = None,
++        max_length: int = 80,
++    ) -> str:
++        comment = await self.get_comment_by_id(
++            comment_id=comment_id, article=article, user=user
++        )
++        return format_text_excerpt(comment.body, max_length=max_length)
+diff --git a/app/db/repositories/profiles.py b/app/db/repositories/profiles.py
+index 20d43a0..811e163 100644
+--- a/app/db/repositories/profiles.py
++++ b/app/db/repositories/profiles.py
+@@ -4,6 +4,7 @@ from asyncpg import Connection
+ 
+ from app.db.queries.queries import queries
+ from app.db.repositories.base import BaseRepository
++from app.db.repositories.comments import format_text_excerpt
+ from app.db.repositories.users import UsersRepository
+ from app.models.domain.profiles import Profile
+ from app.models.domain.users import User
+@@ -72,3 +73,6 @@ class ProfilesRepository(BaseRepository):
+                 follower_username=requested_user.username,
+                 following_username=target_user.username,
+             )
++
++    def format_bio_excerpt(self, profile: Profile, max_length: int = 80) -> str:
++        return format_text_excerpt(profile.bio, max_length=max_length)

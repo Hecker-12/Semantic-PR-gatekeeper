@@ -1,0 +1,36 @@
+diff --git a/backend/app/api/routes/users.py b/backend/app/api/routes/users.py
+index 1748f58..09a5ca4 100644
+--- a/backend/app/api/routes/users.py
++++ b/backend/app/api/routes/users.py
+@@ -179,6 +179,22 @@ def read_user_by_id(
+     return user
+ 
+ 
++def _apply_user_update(
++    *, session: SessionDep, target_user: User, payload: UserUpdate
++) -> Any:
++    changes = payload.model_dump(exclude_unset=True)
++    updates = {}
++    if "password" in changes:
++        raw_password = changes["password"]
++        hashed = get_password_hash(raw_password)
++        updates["hashed_password"] = hashed
++    target_user.sqlmodel_update(changes, update=updates)
++    session.add(target_user)
++    session.commit()
++    session.refresh(target_user)
++    return target_user
++
++
+ @router.patch(
+     "/{user_id}",
+     dependencies=[Depends(get_current_active_superuser)],
+@@ -207,7 +223,7 @@ def update_user(
+                 status_code=409, detail="User with this email already exists"
+             )
+ 
+-    db_user = crud.update_user(session=session, db_user=db_user, user_in=user_in)
++    db_user = _apply_user_update(session=session, target_user=db_user, payload=user_in)
+     return db_user
+ 
+ 

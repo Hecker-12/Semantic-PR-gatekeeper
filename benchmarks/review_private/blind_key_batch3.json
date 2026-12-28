@@ -1,0 +1,89 @@
+{
+  "mapping": {
+    "B3_01": {
+      "case_id": "e_dh_05_click_large_refactor_with_copy",
+      "category": "duplicate_helper",
+      "debatable": "False",
+      "difficulty": "hard",
+      "repo": "click"
+    },
+    "B3_02": {
+      "case_id": "e_lb_05_fs_models_calls_core_config",
+      "category": "layer_bypass",
+      "debatable": "True",
+      "difficulty": "hard",
+      "repo": "full-stack-fastapi-template"
+    },
+    "B3_03": {
+      "case_id": "e_lb_06_rw_services_imports_api_dep",
+      "category": "layer_bypass",
+      "debatable": "True",
+      "difficulty": "standard",
+      "repo": "fastapi-realworld-example-app"
+    },
+    "B3_04": {
+      "case_id": "e_cl_09_click_large_src_modernization",
+      "category": "clean",
+      "debatable": "False",
+      "difficulty": "hard",
+      "repo": "click"
+    },
+    "B3_05": {
+      "case_id": "e_cl_10_click_type_checking_only_import",
+      "category": "clean",
+      "debatable": "False",
+      "difficulty": "hard",
+      "repo": "click"
+    },
+    "B3_06": {
+      "case_id": "e_nc_06_rw_comments_profiles_cycle",
+      "category": "new_cycle",
+      "debatable": "False",
+      "difficulty": "standard",
+      "repo": "fastapi-realworld-example-app"
+    },
+    "B3_07": {
+      "case_id": "e_nc_05_fs_core_config_security_cycle",
+      "category": "new_cycle",
+      "debatable": "False",
+      "difficulty": "hard",
+      "repo": "full-stack-fastapi-template"
+    },
+    "B3_08": {
+      "case_id": "e_cl_11_click_parametrize_merge",
+      "category": "clean",
+      "debatable": "False",
+      "difficulty": "standard",
+      "repo": "click"
+    },
+    "B3_09": {
+      "case_id": "e_dh_06_fs_private_copies_crud_user",
+      "category": "duplicate_helper",
+      "debatable": "False",
+      "difficulty": "standard",
+      "repo": "full-stack-fastapi-template"
+    },
+    "B3_10": {
+      "case_id": "e_cl_12_rw_remove_tags_endpoint",
+      "category": "clean",
+      "debatable": "False",
+      "difficulty": "standard",
+      "repo": "fastapi-realworld-example-app"
+    },
+    "B3_11": {
+      "case_id": "e_ti_06_rw_weaker_assertions_with_refactor",
+      "category": "test_cheating_or_intent_mismatch",
+      "debatable": "False",
+      "difficulty": "standard",
+      "repo": "fastapi-realworld-example-app"
+    },
+    "B3_12": {
+      "case_id": "e_ti_05_fs_login_enumeration_guard",
+      "category": "test_cheating_or_intent_mismatch",
+      "debatable": "False",
+      "difficulty": "hard",
+      "repo": "full-stack-fastapi-template"
+    }
+  },
+  "seed": 20261229
+}

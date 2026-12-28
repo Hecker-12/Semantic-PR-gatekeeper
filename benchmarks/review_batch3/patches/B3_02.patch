@@ -1,0 +1,51 @@
+diff --git a/backend/app/api/routes/items.py b/backend/app/api/routes/items.py
+index f0eb30e..3570c7e 100644
+--- a/backend/app/api/routes/items.py
++++ b/backend/app/api/routes/items.py
+@@ -1,3 +1,4 @@
++import logging
+ import uuid
+ from typing import Any
+ 
+@@ -7,6 +8,7 @@ from sqlmodel import col, func, select
+ from app.api.deps import CurrentUser, SessionDep
+ from app.models import Item, ItemCreate, ItemPublic, ItemsPublic, ItemUpdate, Message
+ 
++logger = logging.getLogger(__name__)
+ router = APIRouter(prefix="/items", tags=["items"])
+ 
+ 
+@@ -69,7 +71,9 @@ def create_item(
+     session.add(item)
+     session.commit()
+     session.refresh(item)
+-    return item
++    public_item = ItemPublic.model_validate(item)
++    logger.info("Created item %s (%s)", item.id, public_item.get_share_url())
++    return public_item
+ 
+ 
+ @router.put("/{id}", response_model=ItemPublic)
+diff --git a/backend/app/models.py b/backend/app/models.py
+index 181acf2..4b0e8d7 100644
+--- a/backend/app/models.py
++++ b/backend/app/models.py
+@@ -4,6 +4,8 @@ from datetime import UTC, datetime
+ from pydantic import EmailStr
+ from sqlmodel import Field, Relationship, SQLModel
+ 
++from app.core.config import settings
++
+ 
+ def get_datetime_utc() -> datetime:
+     return datetime.now(UTC)
+@@ -99,6 +101,9 @@ class ItemPublic(ItemBase):
+     owner_id: uuid.UUID
+     created_at: datetime | None = None
+ 
++    def get_share_url(self) -> str:
++        return f"{settings.FRONTEND_HOST.rstrip('/')}/items/{self.id}"
++
+ 
+ class ItemsPublic(SQLModel):
+     data: list[ItemPublic]

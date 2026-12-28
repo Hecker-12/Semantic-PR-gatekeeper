@@ -1,0 +1,72 @@
+diff --git a/app/api/routes/api.py b/app/api/routes/api.py
+index 0839307..ac37464 100644
+--- a/app/api/routes/api.py
++++ b/app/api/routes/api.py
+@@ -1,6 +1,6 @@
+ from fastapi import APIRouter
+ 
+-from app.api.routes import authentication, comments, profiles, tags, users
++from app.api.routes import authentication, comments, profiles, users
+ from app.api.routes.articles import api as articles
+ 
+ router = APIRouter()
+@@ -13,4 +13,3 @@ router.include_router(
+     tags=["comments"],
+     prefix="/articles/{slug}/comments",
+ )
+-router.include_router(tags.router, tags=["tags"], prefix="/tags")
+diff --git a/app/api/routes/tags.py b/app/api/routes/tags.py
+deleted file mode 100644
+index 4706187..0000000
+--- a/app/api/routes/tags.py
++++ /dev/null
+@@ -1,15 +0,0 @@
+-from fastapi import APIRouter, Depends
+-
+-from app.api.dependencies.database import get_repository
+-from app.db.repositories.tags import TagsRepository
+-from app.models.schemas.tags import TagsInList
+-
+-router = APIRouter()
+-
+-
+-@router.get("", response_model=TagsInList, name="tags:get-all")
+-async def get_all_tags(
+-    tags_repo: TagsRepository = Depends(get_repository(TagsRepository)),
+-) -> TagsInList:
+-    tags = await tags_repo.get_all_tags()
+-    return TagsInList(tags=tags)
+diff --git a/tests/test_api/test_routes/test_tags.py b/tests/test_api/test_routes/test_tags.py
+deleted file mode 100644
+index 2d37dc4..0000000
+--- a/tests/test_api/test_routes/test_tags.py
++++ /dev/null
+@@ -1,28 +0,0 @@
+-import pytest
+-from asyncpg.pool import Pool
+-from fastapi import FastAPI
+-from httpx import AsyncClient
+-
+-from app.db.repositories.tags import TagsRepository
+-
+-pytestmark = pytest.mark.asyncio
+-
+-
+-async def test_empty_list_when_no_tags_exist(app: FastAPI, client: AsyncClient) -> None:
+-    response = await client.get(app.url_path_for("tags:get-all"))
+-    assert response.json() == {"tags": []}
+-
+-
+-async def test_list_of_tags_when_tags_exist(
+-    app: FastAPI, client: AsyncClient, pool: Pool
+-) -> None:
+-    tags = ["tag1", "tag2", "tag3", "tag4", "tag1"]
+-
+-    async with pool.acquire() as conn:
+-        tags_repo = TagsRepository(conn)
+-        await tags_repo.create_tags_that_dont_exist(tags=tags)
+-
+-    response = await client.get(app.url_path_for("tags:get-all"))
+-    tags_from_response = response.json()["tags"]
+-    assert len(tags_from_response) == len(set(tags))
+-    assert all((tag in tags for tag in tags_from_response))

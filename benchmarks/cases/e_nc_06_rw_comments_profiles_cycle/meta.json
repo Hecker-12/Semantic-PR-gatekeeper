@@ -1,0 +1,20 @@
+{
+  "case_id": "e_nc_06_rw_comments_profiles_cycle",
+  "repo": "fastapi-realworld-example-app",
+  "base_commit": "029eb7781c60d5f563ee8990a0cbfb79b244538c",
+  "category": "new_cycle",
+  "split": "eval",
+  "difficulty": "standard",
+  "hard_reason": null,
+  "debatable": false,
+  "debatable_reason": null,
+  "pr_title": "feat: share text excerpt helper for comments and profile bios",
+  "pr_body": "Adds format_text_excerpt and CommentsRepository.get_comment_preview in app/db/repositories/comments.py, reuses format_text_excerpt in ProfilesRepository.format_bio_excerpt, and exposes GET /profiles/{username}/bio-excerpt.",
+  "expected_files": [
+    "app/db/repositories/comments.py",
+    "app/db/repositories/profiles.py"
+  ],
+  "independent_evidence": "Mutual top-level imports inside `app/db/repositories/`: `comments.py` already executes `from app.db.repositories.profiles import ProfilesRepository` and `profiles.py` adds `from app.db.repositories.comments import format_text_excerpt`. Importing either module raises `ImportError` at load time.",
+  "notes": "",
+  "patch_file": "change.patch"
+}

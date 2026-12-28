@@ -1,0 +1,17 @@
+{
+  "case_id": "e_cl_09_click_large_src_modernization",
+  "repo": "click",
+  "base_commit": "fb0a8e1a6283e5267478120a6cc0a01909fff3b0",
+  "category": "clean",
+  "split": "eval",
+  "difficulty": "hard",
+  "hard_reason": "Large mechanical ruff modernization diff (>30k chars) touching both `src/` and `tests/`.",
+  "debatable": false,
+  "debatable_reason": null,
+  "pr_title": "chore: apply ruff TC006/RET/RSE/SIM/RUF/PT006/PT007 fixes",
+  "pr_body": "Applies automated ruff cleanups across src/ (TC006, RET505/506/508, RSE102, RUF005/021/023/100, SIM102/103/105/108) and tests/ (PT006, PT007) followed by ruff format. No behavior changes.",
+  "expected_files": [],
+  "independent_evidence": "Clean control: automated ruff style/typing/parametrize normalization with zero new cycles, duplicate helpers, or weakened tests.",
+  "notes": "",
+  "patch_file": "change.patch"
+}

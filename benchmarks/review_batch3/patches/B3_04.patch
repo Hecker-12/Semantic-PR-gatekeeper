@@ -1,0 +1,1159 @@
+diff --git a/src/click/_compat.py b/src/click/_compat.py
+index 7ba5307..9f2a99f 100644
+--- a/src/click/_compat.py
++++ b/src/click/_compat.py
+@@ -9,6 +9,7 @@ import sys
+ import typing as t
+ from types import TracebackType
+ from weakref import WeakKeyDictionary
++import contextlib
+ 
+ CYGWIN = sys.platform.startswith("cygwin")
+ WIN = sys.platform.startswith("win")
+@@ -67,15 +68,13 @@ class _NonClosingTextIOWrapper(io.TextIOWrapper):
+         **extra: t.Any,
+     ) -> None:
+         self._stream = stream = t.cast(
+-            t.BinaryIO, _FixupStream(stream, force_readable, force_writable)
++            "t.BinaryIO", _FixupStream(stream, force_readable, force_writable)
+         )
+         super().__init__(stream, encoding, errors, **extra)
+ 
+     def __del__(self) -> None:
+-        try:
++        with contextlib.suppress(Exception):
+             self.detach()
+-        except Exception:
+-            pass
+ 
+     def isatty(self) -> bool:
+         # https://bitbucket.org/pypy/pypy/issue/1803
+@@ -109,7 +108,7 @@ class _FixupStream:
+         f = getattr(self._stream, "read1", None)
+ 
+         if f is not None:
+-            return t.cast(bytes, f(size))
++            return t.cast("bytes", f(size))
+ 
+         return self._stream.read(size)
+ 
+@@ -118,7 +117,7 @@ class _FixupStream:
+             return True
+         x = getattr(self._stream, "readable", None)
+         if x is not None:
+-            return t.cast(bool, x())
++            return t.cast("bool", x())
+         try:
+             self._stream.read(0)
+         except Exception:
+@@ -130,7 +129,7 @@ class _FixupStream:
+             return True
+         x = getattr(self._stream, "writable", None)
+         if x is not None:
+-            return t.cast(bool, x())
++            return t.cast("bool", x())
+         try:
+             self._stream.write(b"")
+         except Exception:
+@@ -143,7 +142,7 @@ class _FixupStream:
+     def seekable(self) -> bool:
+         x = getattr(self._stream, "seekable", None)
+         if x is not None:
+-            return t.cast(bool, x())
++            return t.cast("bool", x())
+         try:
+             self._stream.seek(self._stream.tell())
+         except Exception:
+@@ -179,14 +178,14 @@ def _find_binary_reader(stream: t.IO[t.Any]) -> t.BinaryIO | None:
+     # the streams to get binary streams.  Some code might do this, so
+     # we need to deal with this case explicitly.
+     if _is_binary_reader(stream, False):
+-        return t.cast(t.BinaryIO, stream)
++        return t.cast("t.BinaryIO", stream)
+ 
+     buf = getattr(stream, "buffer", None)
+ 
+     # Same situation here; this time we assume that the buffer is
+     # actually binary in case it's closed.
+     if buf is not None and _is_binary_reader(buf, True):
+-        return t.cast(t.BinaryIO, buf)
++        return t.cast("t.BinaryIO", buf)
+ 
+     return None
+ 
+@@ -197,14 +196,14 @@ def _find_binary_writer(stream: t.IO[t.Any]) -> t.BinaryIO | None:
+     # the streams to get binary streams.  Some code might do this, so
+     # we need to deal with this case explicitly.
+     if _is_binary_writer(stream, False):
+-        return t.cast(t.BinaryIO, stream)
++        return t.cast("t.BinaryIO", stream)
+ 
+     buf = getattr(stream, "buffer", None)
+ 
+     # Same situation here; this time we assume that the buffer is
+     # actually binary in case it's closed.
+     if buf is not None and _is_binary_writer(buf, True):
+-        return t.cast(t.BinaryIO, buf)
++        return t.cast("t.BinaryIO", buf)
+ 
+     return None
+ 
+@@ -248,9 +247,9 @@ def _force_correct_text_stream(
+     force_writable: bool = False,
+ ) -> t.TextIO:
+     if is_binary(text_stream, False):
+-        binary_reader = t.cast(t.BinaryIO, text_stream)
++        binary_reader = t.cast("t.BinaryIO", text_stream)
+     else:
+-        text_stream = t.cast(t.TextIO, text_stream)
++        text_stream = t.cast("t.TextIO", text_stream)
+         # If the stream looks compatible, and won't default to a
+         # misconfigured ascii encoding, return it as-is.
+         if _is_compatible_text_stream(text_stream, encoding, errors) and not (
+@@ -442,7 +441,7 @@ def open_stream(
+ 
+     f = _wrap_io_open(fd, mode, encoding, errors)
+     af = _AtomicFile(f, tmp_filename, os.path.realpath(filename))
+-    return t.cast(t.IO[t.Any], af), True
++    return t.cast("t.IO[t.Any]", af), True
+ 
+ 
+ class _AtomicFile:
+@@ -556,10 +555,8 @@ def _make_cached_stream_func(
+         if rv is not None:
+             return rv
+         rv = wrapper_func()
+-        try:
++        with contextlib.suppress(Exception):
+             cache[stream] = rv
+-        except Exception:
+-            pass
+         return rv
+ 
+     return func
+diff --git a/src/click/_termui_impl.py b/src/click/_termui_impl.py
+index 086a14d..161ac98 100644
+--- a/src/click/_termui_impl.py
++++ b/src/click/_termui_impl.py
+@@ -188,8 +188,7 @@ class ProgressBar(t.Generic[V]):
+                     m=minutes,
+                     s=seconds,
+                 )
+-            else:
+-                return f"{hours:02}:{minutes:02}:{seconds:02}"
++            return f"{hours:02}:{minutes:02}:{seconds:02}"
+         return ""
+ 
+     def format_pos(self) -> str:
+@@ -311,7 +310,7 @@ class ProgressBar(t.Generic[V]):
+         else:
+             step = time.time() - self.start
+ 
+-        self.avg = self.avg[-6:] + [step]
++        self.avg = [*self.avg[-6:], step]
+ 
+         self.eta_known = self.length is not None
+ 
+@@ -510,7 +509,7 @@ def get_pager_file(color: bool | None = None) -> t.Generator[t.TextIO, None, Non
+         # lifecycle.
+         writer = _PagerWriter(stream, color=bool(color))
+         try:
+-            yield t.cast(t.TextIO, writer)
++            yield t.cast("t.TextIO", writer)
+         finally:
+             writer.flush()
+ 
+@@ -582,7 +581,7 @@ def _pipepager(
+             color = True
+ 
+     c = subprocess.Popen(
+-        [str(cmd_path)] + cmd_params,
++        [str(cmd_path), *cmd_params],
+         shell=False,
+         stdin=subprocess.PIPE,
+         env=env,
+@@ -591,7 +590,7 @@ def _pipepager(
+     )
+     # With ``text=True``, ``c.stdin`` is already a text stream that encodes
+     # writes for the pager process (honoring ``errors="replace"``).
+-    stdin = t.cast(t.TextIO, c.stdin)
++    stdin = t.cast("t.TextIO", c.stdin)
+     try:
+         yield stdin, color
+     except BrokenPipeError:
+@@ -652,7 +651,7 @@ def _tempfilepager(
+         mode="w", encoding=encoding, errors="replace", delete=False
+     )
+     try:
+-        yield t.cast(t.TextIO, f), color
++        yield t.cast("t.TextIO", f), color
+         f.flush()
+         f.close()
+         subprocess.call([str(cmd_path), *cmd_params, f.name])
+@@ -866,13 +865,13 @@ def open_url(url: str, wait: bool = False, locate: bool = False) -> int:
+ 
+ def _translate_ch_to_exc(ch: str) -> None:
+     if ch == "\x03":
+-        raise KeyboardInterrupt()
++        raise KeyboardInterrupt
+ 
+     if ch == "\x04" and not WIN:  # Unix-like, Ctrl+D
+-        raise EOFError()
++        raise EOFError
+ 
+     if ch == "\x1a" and WIN:  # Windows, Ctrl+Z
+-        raise EOFError()
++        raise EOFError
+ 
+ 
+ if sys.platform == "win32":
+@@ -914,9 +913,9 @@ if sys.platform == "win32":
+         # is doing the right thing in more situations than with `getch`.
+ 
+         if echo:
+-            func = t.cast(t.Callable[[], str], msvcrt.getwche)
++            func = t.cast("t.Callable[[], str]", msvcrt.getwche)
+         else:
+-            func = t.cast(t.Callable[[], str], msvcrt.getwch)
++            func = t.cast("t.Callable[[], str]", msvcrt.getwch)
+ 
+         rv = func()
+ 
+diff --git a/src/click/_textwrap.py b/src/click/_textwrap.py
+index 2f067c1..2dc6da5 100644
+--- a/src/click/_textwrap.py
++++ b/src/click/_textwrap.py
+@@ -44,10 +44,7 @@ class TextWrapper(textwrap.TextWrapper):
+             cur_line: list[str] = []
+             cur_len = 0
+ 
+-            if lines:
+-                indent = self.subsequent_indent
+-            else:
+-                indent = self.initial_indent
++            indent = self.subsequent_indent if lines else self.initial_indent
+ 
+             width = self.width - term_len(indent)
+ 
+diff --git a/src/click/_winconsole.py b/src/click/_winconsole.py
+index dc287bc..8cc2386 100644
+--- a/src/click/_winconsole.py
++++ b/src/click/_winconsole.py
+@@ -33,9 +33,10 @@ from gettext import gettext as _
+ from ._compat import _NonClosingTextIOWrapper
+ 
+ assert sys.platform == "win32"
+-import msvcrt  # noqa: E402
+-from ctypes import windll  # noqa: E402
+-from ctypes import WINFUNCTYPE  # noqa: E402
++import msvcrt
++from ctypes import windll
++from ctypes import WINFUNCTYPE
++import contextlib
+ 
+ c_ssize_p = POINTER(c_ssize_t)
+ 
+@@ -81,7 +82,7 @@ except ImportError:
+ else:
+ 
+     class Py_buffer(Structure):
+-        _fields_ = [  # noqa: RUF012
++        _fields_ = [
+             ("buf", c_void_p),
+             ("obj", py_object),
+             ("len", c_ssize_t),
+@@ -128,7 +129,7 @@ class _WindowsConsoleReader(_WindowsConsoleRawIOBase):
+         bytes_to_be_read = len(b)
+         if not bytes_to_be_read:
+             return 0
+-        elif bytes_to_be_read % 2:
++        if bytes_to_be_read % 2:
+             raise ValueError(
+                 "cannot read odd number of bytes from UTF-16-LE encoded console"
+             )
+@@ -163,7 +164,7 @@ class _WindowsConsoleWriter(_WindowsConsoleRawIOBase):
+     def _get_error_message(errno: int) -> str:
+         if errno == ERROR_SUCCESS:
+             return "ERROR_SUCCESS"
+-        elif errno == ERROR_NOT_ENOUGH_MEMORY:
++        if errno == ERROR_NOT_ENOUGH_MEMORY:
+             return "ERROR_NOT_ENOUGH_MEMORY"
+         return _("Windows error: {error}").format(error=errno)
+ 
+@@ -199,10 +200,8 @@ class ConsoleStream:
+     def write(self, x: t.AnyStr) -> int:
+         if isinstance(x, str):
+             return self._text_stream.write(x)
+-        try:
++        with contextlib.suppress(Exception):
+             self.flush()
+-        except Exception:
+-            pass
+         return self.buffer.write(x)
+ 
+     def writelines(self, lines: cabc.Iterable[t.AnyStr]) -> None:
+@@ -226,7 +225,7 @@ def _get_text_stdin(buffer_stream: t.BinaryIO) -> t.TextIO:
+         "strict",
+         line_buffering=True,
+     )
+-    return t.cast(t.TextIO, ConsoleStream(text_stream, buffer_stream))
++    return t.cast("t.TextIO", ConsoleStream(text_stream, buffer_stream))
+ 
+ 
+ def _get_text_stdout(buffer_stream: t.BinaryIO) -> t.TextIO:
+@@ -236,7 +235,7 @@ def _get_text_stdout(buffer_stream: t.BinaryIO) -> t.TextIO:
+         "strict",
+         line_buffering=True,
+     )
+-    return t.cast(t.TextIO, ConsoleStream(text_stream, buffer_stream))
++    return t.cast("t.TextIO", ConsoleStream(text_stream, buffer_stream))
+ 
+ 
+ def _get_text_stderr(buffer_stream: t.BinaryIO) -> t.TextIO:
+@@ -246,7 +245,7 @@ def _get_text_stderr(buffer_stream: t.BinaryIO) -> t.TextIO:
+         "strict",
+         line_buffering=True,
+     )
+-    return t.cast(t.TextIO, ConsoleStream(text_stream, buffer_stream))
++    return t.cast("t.TextIO", ConsoleStream(text_stream, buffer_stream))
+ 
+ 
+ _stream_factories: cabc.Mapping[int, t.Callable[[t.BinaryIO], t.TextIO]] = {
+diff --git a/src/click/core.py b/src/click/core.py
+index 661cbb7..18c4781 100644
+--- a/src/click/core.py
++++ b/src/click/core.py
+@@ -71,7 +71,7 @@ def _complete_visible_commands(
+     :param ctx: Invocation context for the group.
+     :param incomplete: Value being completed. May be empty.
+     """
+-    multi = t.cast(Group, ctx.command)
++    multi = t.cast("Group", ctx.command)
+ 
+     for name in multi.list_commands(ctx):
+         if name.startswith(incomplete):
+@@ -829,7 +829,7 @@ class Context:
+ 
+     def abort(self) -> t.NoReturn:
+         """Aborts the script."""
+-        raise Abort()
++        raise Abort
+ 
+     def exit(self, code: int = 0) -> t.NoReturn:
+         """Exits the application with a given exit code.
+@@ -896,8 +896,7 @@ class Context:
+                 raise TypeError(
+                     "The given command does not have a callback that can be invoked."
+                 )
+-            else:
+-                callback = t.cast("t.Callable[..., V]", other_cmd.callback)
++            callback = t.cast("t.Callable[..., V]", other_cmd.callback)
+ 
+             ctx = self._make_sub_context(other_cmd)
+ 
+@@ -2038,7 +2037,7 @@ class Command:
+                 echo(file=sys.stderr)
+ 
+                 if not standalone_mode:
+-                    raise Abort() from e
++                    raise Abort from e
+ 
+                 report = _echo_aborted
+             except ClickException as e:
+@@ -2050,8 +2049,8 @@ class Command:
+                 if e.errno != errno.EPIPE:
+                     raise
+ 
+-                sys.stdout = t.cast(t.TextIO, _PacifyFlushWrapper(sys.stdout))
+-                sys.stderr = t.cast(t.TextIO, _PacifyFlushWrapper(sys.stderr))
++                sys.stdout = t.cast("t.TextIO", _PacifyFlushWrapper(sys.stdout))
++                sys.stderr = t.cast("t.TextIO", _PacifyFlushWrapper(sys.stderr))
+ 
+             if report is not None:
+                 report()
+@@ -2383,7 +2382,7 @@ class Group(Command):
+                 inner = old_callback(value, *args, **kwargs)
+                 return f(inner, *args, **kwargs)
+ 
+-            self._result_callback = rv = update_wrapper(t.cast(F, function), f)
++            self._result_callback = rv = update_wrapper(t.cast("F", function), f)
+             return rv  # type: ignore[return-value]
+ 
+         return decorator
+@@ -2829,10 +2828,7 @@ class Parameter(ABC):
+         # Default nargs to what the type tells us if we have that
+         # information available.
+         if nargs is None:
+-            if self.type.is_composite:
+-                nargs = self.type.arity
+-            else:
+-                nargs = 1
++            nargs = self.type.arity if self.type.is_composite else 1
+ 
+         self.required = required
+         self.callback = callback
+@@ -3137,8 +3133,7 @@ class Parameter(ABC):
+         if value is None:
+             if self.multiple or self.nargs == -1:
+                 return ()
+-            else:
+-                return value
++            return value
+ 
+         def check_iter(value: t.Any) -> cabc.Iterator[t.Any]:
+             try:
+@@ -3199,10 +3194,7 @@ class Parameter(ABC):
+         if value is UNSET:
+             return True
+ 
+-        if (self.nargs != 1 or self.multiple) and value == ():
+-            return True
+-
+-        return False
++        return bool((self.nargs != 1 or self.multiple) and value == ())
+ 
+     def process_value(self, ctx: Context, value: t.Any) -> t.Any:
+         """Process the value of this parameter:
+diff --git a/src/click/exceptions.py b/src/click/exceptions.py
+index 6272c38..4cbd049 100644
+--- a/src/click/exceptions.py
++++ b/src/click/exceptions.py
+@@ -225,8 +225,7 @@ class MissingParameter(BadParameter):
+         if not self.message:
+             param_name = self.param.name if self.param else None
+             return _("Missing parameter: {param_name}").format(param_name=param_name)
+-        else:
+-            return self.message
++        return self.message
+ 
+ 
+ class NoSuchOption(UsageError):
+diff --git a/src/click/shell_completion.py b/src/click/shell_completion.py
+index 7cc089a..cd85537 100644
+--- a/src/click/shell_completion.py
++++ b/src/click/shell_completion.py
+@@ -83,7 +83,7 @@ class CompletionItem(t.Generic[_ValueT_co]):
+         shell support could use it.
+     """
+ 
+-    __slots__ = ("value", "type", "help", "_info")
++    __slots__ = ("_info", "help", "type", "value")
+ 
+     def __init__(
+         self,
+@@ -410,7 +410,7 @@ class BashComplete(ShellComplete):
+         if match is not None:
+             major, minor = match.groups()
+ 
+-            if major < "4" or major == "4" and minor < "4":
++            if major < "4" or (major == "4" and minor < "4"):
+                 echo(
+                     _(
+                         "Shell completion is not supported for Bash"
+@@ -540,10 +540,7 @@ class PowerShellComplete(ShellComplete):
+         # Multi-line help text would break that framing, so collapse
+         # newlines and carriage returns to spaces. The literal "_"
+         # sentinel matches what ZshComplete uses for "no help text".
+-        if item.help:
+-            help_ = item.help.replace("\r", " ").replace("\n", " ")
+-        else:
+-            help_ = "_"
++        help_ = item.help.replace("\r", " ").replace("\n", " ") if item.help else "_"
+         return f"{item.type}\n{item.value}\n{help_}"
+ 
+ 
+diff --git a/src/click/termui.py b/src/click/termui.py
+index 8fe0085..13b81ad 100644
+--- a/src/click/termui.py
++++ b/src/click/termui.py
+@@ -9,7 +9,7 @@ import re
+ import sys
+ import typing as t
+ from contextlib import AbstractContextManager
+-from contextlib import redirect_stdout
++from contextlib import redirect_stdout, suppress
+ from gettext import gettext as _
+ 
+ from . import _compat
+@@ -242,7 +242,7 @@ def prompt(
+             # A doc bug has been filed at https://bugs.python.org/issue24711
+             if hide_input:
+                 echo(None, err=err)
+-            raise Abort() from None
++            raise Abort from None
+ 
+     if value_proc is None:
+         value_proc = convert_type(type, default)
+@@ -262,7 +262,7 @@ def prompt(
+             value = prompt_func(prompt)
+             if value:
+                 break
+-            elif default is not None:
++            if default is not None:
+                 # Defaults of any type are accepted and round trip through
+                 # value_proc like typed input, so the annotation is only
+                 # accurate for typed input.
+@@ -329,7 +329,7 @@ def confirm(
+         try:
+             value = _readline_prompt(visible_prompt_func, prompt, err).lower().strip()
+         except (KeyboardInterrupt, EOFError):
+-            raise Abort() from None
++            raise Abort from None
+         if value in ("y", "yes"):
+             rv = True
+         elif value in ("n", "no"):
+@@ -341,7 +341,7 @@ def confirm(
+             continue
+         break
+     if abort and not rv:
+-        raise Abort()
++        raise Abort
+     return rv
+ 
+ 
+@@ -620,7 +620,7 @@ def _interpret_color(color: int | tuple[int, int, int] | str, offset: int = 0) -
+ 
+     # bool is an int subclass: without the exclusion, True and False would
+     # silently render as the palette indices 1 and 0.
+-    elif isinstance(color, int) and not isinstance(color, bool):
++    if isinstance(color, int) and not isinstance(color, bool):
+         if 0 <= color <= 255:
+             return f"{38 + offset};5;{color:d}"
+ 
+@@ -1015,10 +1015,8 @@ def pause(info: str | None = None, err: bool = False) -> None:
+     try:
+         if info:
+             echo(info, nl=False, err=err)
+-        try:
++        with suppress(KeyboardInterrupt, EOFError):
+             getchar()
+-        except (KeyboardInterrupt, EOFError):
+-            pass
+     finally:
+         if info:
+             echo(err=err)
+diff --git a/src/click/testing.py b/src/click/testing.py
+index 7a00a86..2273a24 100644
+--- a/src/click/testing.py
++++ b/src/click/testing.py
+@@ -473,7 +473,7 @@ class CliRunner:
+ 
+         if self.echo_stdin:
+             bytes_input = echo_input = t.cast(
+-                t.BinaryIO, EchoingStdin(bytes_input, stream_mixer.stdout)
++                "t.BinaryIO", EchoingStdin(bytes_input, stream_mixer.stdout)
+             )
+ 
+         sys.stdin = text_input = _NamedTextIOWrapper(
+@@ -506,7 +506,7 @@ class CliRunner:
+             try:
+                 val = next(text_input).rstrip("\r\n")
+             except StopIteration as e:
+-                raise EOFError() from e
++                raise EOFError from e
+             sys.stdout.write(f"{val}\n")
+             sys.stdout.flush()
+             return val
+@@ -518,7 +518,7 @@ class CliRunner:
+             try:
+                 return next(text_input).rstrip("\r\n")
+             except StopIteration as e:
+-                raise EOFError() from e
++                raise EOFError from e
+ 
+         @_pause_echo(echo_input)  # type: ignore
+         def _getchar(echo: bool) -> str:
+@@ -595,20 +595,16 @@ class CliRunner:
+             for key, value in env.items():
+                 old_env[key] = os.environ.get(key)
+                 if value is None:
+-                    try:
++                    with contextlib.suppress(Exception):
+                         del os.environ[key]
+-                    except Exception:
+-                        pass
+                 else:
+                     os.environ[key] = value
+             yield (stream_mixer.stdout, stream_mixer.stderr, stream_mixer.output)
+         finally:
+             for key, value in old_env.items():
+                 if value is None:
+-                    try:
++                    with contextlib.suppress(Exception):
+                         del os.environ[key]
+-                    except Exception:
+-                        pass
+                 else:
+                     os.environ[key] = value
+             sys.stdout = old_stdout
+diff --git a/src/click/types.py b/src/click/types.py
+index 5d11e9f..bf5ae65 100644
+--- a/src/click/types.py
++++ b/src/click/types.py
+@@ -133,10 +133,7 @@ class ParamType(t.Generic[_ValueT_co, _InputT_contra], abc.ABC):
+         param_type = param_type.partition("ParameterType")[0]
+ 
+         # Custom subclasses might not remember to set a name.
+-        if hasattr(self, "name"):
+-            name = self.name
+-        else:
+-            name = param_type
++        name = self.name if hasattr(self, "name") else param_type
+ 
+         return {"param_type": param_type, "name": name}
+ 
+@@ -948,9 +945,7 @@ class File(ParamType[t.IO[t.Any]]):
+             return self.lazy
+         if os.fspath(value) == "-":
+             return False
+-        elif "w" in self.mode:
+-            return True
+-        return False
++        return "w" in self.mode
+ 
+     def convert(
+         self,
+diff --git a/src/click/utils.py b/src/click/utils.py
+index 63ffdf0..342bafd 100644
+--- a/src/click/utils.py
++++ b/src/click/utils.py
+@@ -278,10 +278,7 @@ def echo(
+         Support colors on Windows if colorama is installed.
+     """
+     if file is None:
+-        if err:
+-            file = _default_text_stderr()
+-        else:
+-            file = _default_text_stdout()
++        file = _default_text_stderr() if err else _default_text_stdout()
+ 
+         # There are no standard streams attached to write to. For example,
+         # pythonw on Windows.
+@@ -403,10 +400,7 @@ def format_filename(
+     :param shorten: this optionally shortens the filename to strip of the
+                     path that leads up to it.
+     """
+-    if shorten:
+-        filename = os.path.basename(filename)
+-    else:
+-        filename = os.fspath(filename)
++    filename = os.path.basename(filename) if shorten else os.fspath(filename)
+ 
+     if isinstance(filename, bytes):
+         filename = filename.decode(sys.getfilesystemencoding(), "replace")
+@@ -541,7 +535,7 @@ def _detect_program_name(
+     # Executed a module, like "python -m example".
+     # Rewritten by Python from "-m script" to "/path/to/script.py".
+     # Need to look at main module to determine how it was executed.
+-    py_module = t.cast(str, _main.__package__)
++    py_module = t.cast("str", _main.__package__)
+     name = os.path.splitext(os.path.basename(path))[0]
+ 
+     # A submodule like "example.cli".
+diff --git a/tests/test_arguments.py b/tests/test_arguments.py
+index b794635..35022dd 100644
+--- a/tests/test_arguments.py
++++ b/tests/test_arguments.py
+@@ -883,22 +883,22 @@ def test_optional_before_optional_variadic_is_allowed(runner, args, expect):
+     ("argument_params", "args", "expected"),
+     [
+         # Any iterable with the same number of arguments as nargs is valid.
+-        [{"nargs": 2, "default": (1, 2)}, [], (1, 2)],
+-        [{"nargs": 2, "default": (1.1, 2.2)}, [], (1, 2)],
+-        [{"nargs": 2, "default": ("1", "2")}, [], (1, 2)],
+-        [{"nargs": 2, "default": (None, None)}, [], (None, None)],
+-        [{"nargs": 2, "default": [1, 2]}, [], (1, 2)],
+-        [{"nargs": 2, "default": {1, 2}}, [], (1, 2)],
+-        [{"nargs": 2, "default": frozenset([1, 2])}, [], (1, 2)],
+-        [{"nargs": 2, "default": {1: "a", 2: "b"}}, [], (1, 2)],
++        ({"nargs": 2, "default": (1, 2)}, [], (1, 2)),
++        ({"nargs": 2, "default": (1.1, 2.2)}, [], (1, 2)),
++        ({"nargs": 2, "default": ("1", "2")}, [], (1, 2)),
++        ({"nargs": 2, "default": (None, None)}, [], (None, None)),
++        ({"nargs": 2, "default": [1, 2]}, [], (1, 2)),
++        ({"nargs": 2, "default": {1, 2}}, [], (1, 2)),
++        ({"nargs": 2, "default": frozenset([1, 2])}, [], (1, 2)),
++        ({"nargs": 2, "default": {1: "a", 2: "b"}}, [], (1, 2)),
+         # Empty iterable is valid if default is None.
+-        [{"nargs": 2, "default": None}, [], None],
++        ({"nargs": 2, "default": None}, [], None),
+         # Arguments overrides the default.
+-        [{"nargs": 2, "default": (1, 2)}, ["3", "4"], (3, 4)],
++        ({"nargs": 2, "default": (1, 2)}, ["3", "4"], (3, 4)),
+         # Unbounded arguments are allowed to have a default.
+-        [{"nargs": -1, "default": [42]}, [], (42,)],
+-        [{"nargs": -1, "default": None}, [], ()],
+-        [{"nargs": -1, "default": {1, 2, 3, 4, 5}}, [], (1, 2, 3, 4, 5)],
++        ({"nargs": -1, "default": [42]}, [], (42,)),
++        ({"nargs": -1, "default": None}, [], ()),
++        ({"nargs": -1, "default": {1, 2, 3, 4, 5}}, [], (1, 2, 3, 4, 5)),
+     ],
+ )
+ def test_good_defaults_for_nargs(runner, argument_params, args, expected):
+@@ -926,66 +926,66 @@ def test_good_defaults_for_nargs(runner, argument_params, args, expected):
+     ("default", "message"),
+     [
+         # Non-iterables defaults.
+-        ["Yo", "Error: Invalid value for '[A]...': Value must be an iterable."],
+-        ["", "Error: Invalid value for '[A]...': Value must be an iterable."],
+-        [True, "Error: Invalid value for '[A]...': Value must be an iterable."],
+-        [False, "Error: Invalid value for '[A]...': Value must be an iterable."],
+-        [12, "Error: Invalid value for '[A]...': Value must be an iterable."],
+-        [7.9, "Error: Invalid value for '[A]...': Value must be an iterable."],
++        ("Yo", "Error: Invalid value for '[A]...': Value must be an iterable."),
++        ("", "Error: Invalid value for '[A]...': Value must be an iterable."),
++        (True, "Error: Invalid value for '[A]...': Value must be an iterable."),
++        (False, "Error: Invalid value for '[A]...': Value must be an iterable."),
++        (12, "Error: Invalid value for '[A]...': Value must be an iterable."),
++        (7.9, "Error: Invalid value for '[A]...': Value must be an iterable."),
+         # Generator default.
+-        [(), "Error: Invalid value for '[A]...': Takes 2 values but 0 were given."],
++        ((), "Error: Invalid value for '[A]...': Takes 2 values but 0 were given."),
+         # Unset default.
+-        [UNSET, "Error: Missing argument 'A...'."],
++        (UNSET, "Error: Missing argument 'A...'."),
+         # Tuples defaults with wrong length.
+-        [
++        (
+             tuple(),
+             "Error: Invalid value for '[A]...': Takes 2 values but 0 were given.",
+-        ],
+-        [(1,), "Error: Invalid value for '[A]...': Takes 2 values but 1 was given."],
+-        [
++        ),
++        ((1,), "Error: Invalid value for '[A]...': Takes 2 values but 1 was given."),
++        (
+             (1, 2, 3),
+             "Error: Invalid value for '[A]...': Takes 2 values but 3 were given.",
+-        ],
++        ),
+         # Lists defaults with wrong length.
+-        [list(), "Error: Invalid value for '[A]...': Takes 2 values but 0 were given."],
+-        [[1], "Error: Invalid value for '[A]...': Takes 2 values but 1 was given."],
+-        [
++        (list(), "Error: Invalid value for '[A]...': Takes 2 values but 0 were given."),
++        ([1], "Error: Invalid value for '[A]...': Takes 2 values but 1 was given."),
++        (
+             [1, 2, 3],
+             "Error: Invalid value for '[A]...': Takes 2 values but 3 were given.",
+-        ],
++        ),
+         # Sets defaults with wrong length.
+-        [set(), "Error: Invalid value for '[A]...': Takes 2 values but 0 were given."],
+-        [
++        (set(), "Error: Invalid value for '[A]...': Takes 2 values but 0 were given."),
++        (
+             set([1]),
+             "Error: Invalid value for '[A]...': Takes 2 values but 1 was given.",
+-        ],
+-        [
++        ),
++        (
+             set([1, 2, 3]),
+             "Error: Invalid value for '[A]...': Takes 2 values but 3 were given.",
+-        ],
++        ),
+         # Frozensets defaults with wrong length.
+-        [
++        (
+             frozenset(),
+             "Error: Invalid value for '[A]...': Takes 2 values but 0 were given.",
+-        ],
+-        [
++        ),
++        (
+             frozenset([1]),
+             "Error: Invalid value for '[A]...': Takes 2 values but 1 was given.",
+-        ],
+-        [
++        ),
++        (
+             frozenset([1, 2, 3]),
+             "Error: Invalid value for '[A]...': Takes 2 values but 3 were given.",
+-        ],
++        ),
+         # Dictionaries defaults with wrong length.
+-        [dict(), "Error: Invalid value for '[A]...': Takes 2 values but 0 were given."],
+-        [
++        (dict(), "Error: Invalid value for '[A]...': Takes 2 values but 0 were given."),
++        (
+             {1: "a"},
+             "Error: Invalid value for '[A]...': Takes 2 values but 1 was given.",
+-        ],
+-        [
++        ),
++        (
+             {1: "a", 2: "b", 3: "c"},
+             "Error: Invalid value for '[A]...': Takes 2 values but 3 were given.",
+-        ],
++        ),
+     ],
+ )
+ def test_bad_defaults_for_nargs(runner, default, message):
+@@ -1062,7 +1062,7 @@ def test_nested_subcommand_help(runner):
+ 
+ 
+ @pytest.mark.parametrize(
+-    "args_one,args_two",
++    ("args_one", "args_two"),
+     [
+         (
+             ("aardvark",),
+@@ -1083,7 +1083,7 @@ def test_duplicate_names_warning(runner, args_one, args_two):
+ 
+ @pytest.mark.parametrize(
+     ("argument_kwargs", "pass_argv"),
+-    (
++    [
+         # there is a large potential parameter space to explore here
+         # this is just a very small sample of it
+         ({}, ["myvalue"]),
+@@ -1092,7 +1092,7 @@ def test_duplicate_names_warning(runner, args_one, args_two):
+         ({"default": None}, ["myvalue"]),
+         ({"required": False}, []),
+         ({"required": False}, ["myvalue"]),
+-    ),
++    ],
+ )
+ def test_argument_custom_class_can_override_type_cast_value_and_never_sees_unset(
+     runner, argument_kwargs, pass_argv
+diff --git a/tests/test_basic.py b/tests/test_basic.py
+index 46173d1..f305707 100644
+--- a/tests/test_basic.py
++++ b/tests/test_basic.py
+@@ -335,7 +335,7 @@ def test_boolean_switch_secondary_does_not_take_value(runner):
+ 
+ @pytest.mark.parametrize(
+     ("default", "args", "expect"),
+-    (
++    [
+         (True, ["--f"], True),
+         (True, [], True),
+         (False, ["--f"], True),
+@@ -343,7 +343,7 @@ def test_boolean_switch_secondary_does_not_take_value(runner):
+         # Boolean flags have a 3-states logic.
+         (None, ["--f"], True),
+         (None, [], None),
+-    ),
++    ],
+ )
+ def test_boolean_flag(runner, default, args, expect):
+     @click.command()
+@@ -379,7 +379,7 @@ def test_boolean_conversion(runner, value, expect):
+     ("default", "args", "expected"),
+     # These test cases are similar to the ones in
+     # tests/test_options.py::test_default_dual_option_callback, so keep them in sync.
+-    (
++    [
+         # Each option is returning its own flag_value, whatever the default is.
+         (True, ["--upper"], "upper"),
+         (True, ["--lower"], "lower"),
+@@ -408,7 +408,7 @@ def test_boolean_conversion(runner, value, expect):
+         (False, [], "False"),
+         (42, [], "42"),
+         (12.3, [], "12.3"),
+-    ),
++    ],
+ )
+ def test_flag_value_dual_options(runner, default, args, expected):
+     """Check how default is processed when options compete for the same variable name.
+diff --git a/tests/test_commands.py b/tests/test_commands.py
+index 05c2968..b03ea58 100644
+--- a/tests/test_commands.py
++++ b/tests/test_commands.py
+@@ -230,7 +230,7 @@ def test_object_propagation(runner):
+ 
+ @pytest.mark.parametrize(
+     ("opt_params", "expected"),
+-    (
++    [
+         # Original tests.
+         ({"type": click.INT, "default": 42}, 42),
+         ({"type": click.INT, "default": "15"}, 15),
+@@ -257,7 +257,7 @@ def test_object_propagation(runner):
+         ({"count": True}, 0),
+         # Hidden option.
+         ({"hidden": True, "default": "secret"}, "secret"),
+-    ),
++    ],
+ )
+ def test_other_command_invoke_with_defaults(runner, opt_params, expected):
+     @click.command()
+@@ -550,7 +550,7 @@ def test_group_invoke_collects_used_option_prefixes(runner):
+     assert opt_prefixes == {"-", "--", "~", "+"}
+ 
+ 
+-@pytest.mark.parametrize("exc", (EOFError, KeyboardInterrupt))
++@pytest.mark.parametrize("exc", [EOFError, KeyboardInterrupt])
+ def test_abort_exceptions_with_disabled_standalone_mode(runner, exc):
+     @click.command()
+     def cli():
+diff --git a/tests/test_options.py b/tests/test_options.py
+index 70bb1d4..377323f 100644
+--- a/tests/test_options.py
++++ b/tests/test_options.py
+@@ -526,7 +526,7 @@ def test_envvar_container_type(runner):
+ 
+ @pytest.mark.parametrize(
+     ("envvar_name", "envvar_value", "expected"),
+-    (
++    [
+         # Lower-cased variations of value.
+         ("SHOUT", "true", True),
+         ("SHOUT", "false", False),
+@@ -584,7 +584,7 @@ def test_envvar_container_type(runner):
+         ("NO_SHOUT", "False", False),
+         ("NOSHOUT", "True", False),
+         ("NOSHOUT", "False", False),
+-    ),
++    ],
+ )
+ def test_boolean_flag_envvar(runner, envvar_name, envvar_value, expected):
+     assert isinstance(envvar_name, str)
+@@ -602,7 +602,7 @@ def test_boolean_flag_envvar(runner, envvar_name, envvar_value, expected):
+ 
+ @pytest.mark.parametrize(
+     "value",
+-    (
++    [
+         # Extra spaces inside the value.
+         "tr ue",  # codespell:ignore ue
+         "fa lse",
+@@ -623,7 +623,7 @@ def test_boolean_flag_envvar(runner, envvar_name, envvar_value, expected):
+         "a;n",
+         "x:y",
+         "i/o",
+-    ),
++    ],
+ )
+ def test_boolean_envvar_bad_values(runner, value):
+     @click.command()
+@@ -867,7 +867,7 @@ def test_explicit_envvar_case_sensitivity(runner, env, expect):
+     assert result.output == f"{expect}\n"
+ 
+ 
+-@pytest.mark.parametrize("name", ("FlAg", "sUper"))
++@pytest.mark.parametrize("name", ["FlAg", "sUper"])
+ def test_explicit_envvar_list_keeps_each_spelling(runner, name):
+     """Every name of an envvar list is matched with its own case."""
+ 
+@@ -1247,7 +1247,7 @@ def test_option_custom_class(runner):
+ 
+ @pytest.mark.parametrize(
+     ("param_decl", "option_kwargs", "pass_argv"),
+-    (
++    [
+         # there is a large potential parameter space to explore here
+         # this is just a very small sample of it
+         ("--opt", {}, []),
+@@ -1255,7 +1255,7 @@ def test_option_custom_class(runner):
+         ("--opt", {"is_flag": True}, []),
+         ("--opt/--no-opt", {"is_flag": True, "default": None}, []),
+         ("--req", {"is_flag": True, "required": True}, ["--req"]),
+-    ),
++    ],
+ )
+ def test_option_custom_class_can_override_type_cast_value_and_never_sees_unset(
+     runner, param_decl, option_kwargs, pass_argv
+@@ -1309,10 +1309,10 @@ def test_option_custom_class_reusable(runner):
+         assert "you won't see me" not in result.output
+ 
+ 
+-@pytest.mark.parametrize("custom_class", (True, False))
++@pytest.mark.parametrize("custom_class", [True, False])
+ @pytest.mark.parametrize(
+     ("name_specs", "expected"),
+-    (
++    [
+         (
+             ("-h", "--help"),
+             "  -h, --help  Show this message and exit.\n",
+@@ -1326,7 +1326,7 @@ def test_option_custom_class_reusable(runner):
+             ("--help",),
+             "  --help  Show this message and exit.\n",
+         ),
+-    ),
++    ],
+ )
+ def test_help_option_custom_names_and_class(runner, custom_class, name_specs, expected):
+     class CustomHelpOption(click.Option):
+@@ -1385,7 +1385,7 @@ def test_aliases_for_flags(runner):
+ 
+ 
+ @pytest.mark.parametrize(
+-    "option_args,expected",
++    ("option_args", "expected"),
+     [
+         (["--aggressive", "--all", "-a"], "aggressive"),
+         (["--first", "--second", "--third", "-a", "-b", "-c"], "first"),
+@@ -1836,7 +1836,7 @@ def test_invalid_flag_definition(runner, args, opts):
+     ("default", "args", "expected"),
+     # These test cases are similar to the ones in
+     # tests/test_basic.py::test_flag_value_dual_options, so keep them in sync.
+-    (
++    [
+         # Each option is returning its own flag_value, whatever the default is.
+         (True, ["--js"], "js"),
+         (True, ["--xml"], "xml"),
+@@ -1866,7 +1866,7 @@ def test_invalid_flag_definition(runner, args, opts):
+         (False, [], "False"),
+         (42, [], "42"),
+         (12.3, [], "12.3"),
+-    ),
++    ],
+ )
+ def test_default_dual_option_callback(runner, default, args, expected):
+     """Check how default is processed by the callback when options compete for the same
+@@ -2169,7 +2169,7 @@ def test_choice_default_rendering(runner, choices, default, default_string):
+ 
+ 
+ @pytest.mark.parametrize(
+-    "opts_one,opts_two",
++    ("opts_one", "opts_two"),
+     [
+         # No duplicate shortnames
+         (
+@@ -2209,10 +2209,10 @@ class EnumSentinel(enum.Enum):
+ 
+ 
+ # Any kind of sentinel value is recognized by Click as a valid flag value.
+-@pytest.mark.parametrize("sentinel", (OBJECT_SENTINEL, EnumSentinel.FALSY_SENTINEL))
++@pytest.mark.parametrize("sentinel", [OBJECT_SENTINEL, EnumSentinel.FALSY_SENTINEL])
+ @pytest.mark.parametrize(
+     ("args", "expected"),
+-    (
++    [
+         # Option default to None.
+         ([], None),
+         # Config has no default value, and no flag value, so it requires a value.
+@@ -2284,7 +2284,7 @@ class EnumSentinel(enum.Enum):
+         ),
+         # --config is passed last and overrides the --no-config option.
+         (["--no-config", "--config", "foo.conf"], "foo.conf"),
+-    ),
++    ],
+ )
+ def test_dual_options_custom_type_sentinel_flag_value(runner, sentinel, args, expected):
+     """Check that an object-based sentinel, used as a flag value, is returned as-is to a
+diff --git a/tests/test_testing.py b/tests/test_testing.py
+index 66aeef6..0b8acc8 100644
+--- a/tests/test_testing.py
++++ b/tests/test_testing.py
+@@ -426,7 +426,7 @@ def test_stderr():
+ 
+ 
+ @pytest.mark.parametrize(
+-    "args, expected_output",
++    ("args", "expected_output"),
+     [
+         (None, "bar\n"),
+         ([], "bar\n"),
+diff --git a/tests/unit/test__termui_impl/test_ProgressBar.py b/tests/unit/test__termui_impl/test_ProgressBar.py
+index d61d828..8892e2a 100644
+--- a/tests/unit/test__termui_impl/test_ProgressBar.py
++++ b/tests/unit/test__termui_impl/test_ProgressBar.py
+@@ -44,20 +44,20 @@ def test_progressbar_lands_on_final_position(monkeypatch, update_min_steps, driv
+     assert "20/20" in stream.getvalue()
+ 
+ 
+-@pytest.mark.parametrize("avg, expected", [([], 0.0), ([1, 4], 2.5)])
++@pytest.mark.parametrize(("avg", "expected"), [([], 0.0), ([1, 4], 2.5)])
+ def test_progressbar_time_per_iteration(avg, expected):
+     with _create_progress(2, avg=avg) as progress:
+         assert progress.time_per_iteration == expected
+ 
+ 
+-@pytest.mark.parametrize("finished, expected", [(False, 5), (True, 0)])
++@pytest.mark.parametrize(("finished", "expected"), [(False, 5), (True, 0)])
+ def test_progressbar_eta(finished, expected):
+     with _create_progress(2, finished=finished, avg=[1, 4]) as progress:
+         assert progress.eta == expected
+ 
+ 
+ @pytest.mark.parametrize(
+-    "eta, expected",
++    ("eta", "expected"),
+     [
+         (0, "00:00:00"),
+         (30, "00:00:30"),
+@@ -73,7 +73,7 @@ def test_progressbar_format_eta(eta, expected):
+         assert progress.format_eta() == expected
+ 
+ 
+-@pytest.mark.parametrize("pos, length", [(0, 5), (-1, 1), (5, 5), (6, 5), (4, 0)])
++@pytest.mark.parametrize(("pos", "length"), [(0, 5), (-1, 1), (5, 5), (6, 5), (4, 0)])
+ def test_progressbar_format_pos(pos, length):
+     with _create_progress(length, pos=pos) as progress:
+         result = progress.format_pos()
+@@ -81,7 +81,7 @@ def test_progressbar_format_pos(pos, length):
+ 
+ 
+ @pytest.mark.parametrize(
+-    "length, finished, pos, avg, expected",
++    ("length", "finished", "pos", "avg", "expected"),
+     [
+         (8, False, 7, 0, "#######-"),
+         (0, True, 8, 0, "########"),
+@@ -95,7 +95,7 @@ def test_progressbar_format_bar(length, finished, pos, avg, expected):
+ 
+ 
+ @pytest.mark.parametrize(
+-    "length, show_percent, show_pos, pos, expected",
++    ("length", "show_percent", "show_pos", "pos", "expected"),
+     [
+         (0, True, True, 0, "  [--------]  0/0    0%"),
+         (0, False, True, 0, "  [--------]  0/0"),
+diff --git a/tests/unit/test__utils/test_Sentinel.py b/tests/unit/test__utils/test_Sentinel.py
+index a296bc9..5977847 100644
+--- a/tests/unit/test__utils/test_Sentinel.py
++++ b/tests/unit/test__utils/test_Sentinel.py
+@@ -67,11 +67,11 @@ def test_sentinel_value_is_a_bare_object(sentinel):
+ @pytest.mark.parametrize("sentinel", tuple(Sentinel))
+ @pytest.mark.parametrize(
+     "duplicate",
+-    (
++    [
+         copy.copy,
+         copy.deepcopy,
+         lambda value: pickle.loads(pickle.dumps(value)),
+-    ),
++    ],
+     ids=("copy", "deepcopy", "pickle"),
+ )
+ def test_sentinel_duplication_preserves_identity(sentinel, duplicate):
+@@ -85,11 +85,11 @@ def test_sentinel_duplication_preserves_identity(sentinel, duplicate):
+ 
+ @pytest.mark.parametrize(
+     "duplicate",
+-    (
++    [
+         copy.copy,
+         copy.deepcopy,
+         lambda value: pickle.loads(pickle.dumps(value)),
+-    ),
++    ],
+     ids=("copy", "deepcopy", "pickle"),
+ )
+ def test_parameter_duplication(duplicate):
+diff --git a/tests/unit/test_termui/test_getchar.py b/tests/unit/test_termui/test_getchar.py
+index 21c618a..157559f 100644
+--- a/tests/unit/test_termui/test_getchar.py
++++ b/tests/unit/test_termui/test_getchar.py
+@@ -5,7 +5,7 @@ import click._termui_impl
+ from click._compat import WIN
+ 
+ 
+-@pytest.mark.parametrize("key_char", ("h", "H", "é", "À", " ", "字", "àH", "àR"))
++@pytest.mark.parametrize("key_char", ["h", "H", "é", "À", " ", "字", "àH", "àR"])
+ @pytest.mark.parametrize("echo", [True, False])
+ @pytest.mark.skipif(not WIN, reason="Tests user-input using the msvcrt module.")
+ def test_getchar_windows(monkeypatch, key_char, echo):
+@@ -16,7 +16,7 @@ def test_getchar_windows(monkeypatch, key_char, echo):
+ 
+ 
+ @pytest.mark.parametrize(
+-    "special_key_char, key_char", [("\x00", "a"), ("\x00", "b"), ("\xe0", "c")]
++    ("special_key_char", "key_char"), [("\x00", "a"), ("\x00", "b"), ("\xe0", "c")]
+ )
+ @pytest.mark.skipif(
+     not WIN, reason="Tests special character inputs using the msvcrt module."

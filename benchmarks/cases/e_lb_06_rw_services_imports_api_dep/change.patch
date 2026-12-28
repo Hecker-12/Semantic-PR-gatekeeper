@@ -1,0 +1,55 @@
+diff --git a/app/api/routes/authentication.py b/app/api/routes/authentication.py
+index c202742..9c84c26 100644
+--- a/app/api/routes/authentication.py
++++ b/app/api/routes/authentication.py
+@@ -1,4 +1,4 @@
+-from fastapi import APIRouter, Body, Depends, HTTPException
++from fastapi import APIRouter, Body, Depends, HTTPException, Response
+ from starlette.status import HTTP_201_CREATED, HTTP_400_BAD_REQUEST
+ 
+ from app.api.dependencies.database import get_repository
+@@ -14,13 +14,18 @@ from app.models.schemas.users import (
+ )
+ from app.resources import strings
+ from app.services import jwt
+-from app.services.authentication import check_email_is_taken, check_username_is_taken
++from app.services.authentication import (
++    build_auth_header,
++    check_email_is_taken,
++    check_username_is_taken,
++)
+ 
+ router = APIRouter()
+ 
+ 
+ @router.post("/login", response_model=UserInResponse, name="auth:login")
+ async def login(
++    response: Response,
+     user_login: UserInLogin = Body(..., embed=True, alias="user"),
+     users_repo: UsersRepository = Depends(get_repository(UsersRepository)),
+     settings: AppSettings = Depends(get_app_settings),
+@@ -42,6 +47,7 @@ async def login(
+         user,
+         str(settings.secret_key.get_secret_value()),
+     )
++    response.headers.update(build_auth_header(settings.jwt_token_prefix, token))
+     return UserInResponse(
+         user=UserWithToken(
+             username=user.username,
+diff --git a/app/services/authentication.py b/app/services/authentication.py
+index 84539a6..0780ac3 100644
+--- a/app/services/authentication.py
++++ b/app/services/authentication.py
+@@ -1,3 +1,4 @@
++from app.api.dependencies.authentication import HEADER_KEY
+ from app.db.errors import EntityDoesNotExist
+ from app.db.repositories.users import UsersRepository
+ 
+@@ -18,3 +19,7 @@ async def check_email_is_taken(repo: UsersRepository, email: str) -> bool:
+         return False
+ 
+     return True
++
++
++def build_auth_header(token_prefix: str, token: str) -> dict[str, str]:
++    return {HEADER_KEY: f"{token_prefix} {token}"}

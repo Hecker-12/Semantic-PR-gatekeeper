@@ -26,6 +26,26 @@ Evaluates three systems on pinned public Python repositories cloned outside this
   - **B2_10**: replaced hardcoded values with `count_user_items` in `routes/items.py` (reused in `read_items`), `format_user_item_summary` + `GET /utils/item-summary/{user_id}` in `routes/utils.py`, and a dynamic inactive-user error detail in `deps.get_current_user` (leaving `health_check` unchanged). Load-time `ImportError` re-verified for `app.api.deps`, `app.api.routes.utils`, and `app.api.routes.items`.
   - Labels, categories, `debatable` flags, and `expected_files` were kept unchanged, and `benchmarks/review_batch2/` was re-exported to match the committed patches (0 blind-sheet leaks).
 
+### Eval Batch 3 Review Log
+- **Second reviewer**: an AI model (model name not specified; reply saved in `benchmarks/review_private/reviewer_batch3.md`, dated `2026-12-28`). Plain-English repository layer rules were included at the top of the blind review sheet (`benchmarks/review_batch3/`).
+- **Agreement**: labels agreed on **12 of 12** and file lists agreed on **12 of 12** Batch 3 cases.
+- **Unsure / caveat cases**:
+  - **B3_06** (`e_nc_06_rw_comments_profiles_cycle`) was marked **`unsure`** because lines 1–10 of `app/db/repositories/comments.py` (containing the reverse import of `ProfilesRepository`) are not shown in the diff.
+  - **B3_01** (`e_dh_05_click_large_refactor_with_copy`) was marked `sure` with the caveat that identifying `_compute_column_widths` as a copy of `src/click/formatting.py::measure_table` relies on knowing `click`'s codebase.
+- **Debatable layer cases**: both Batch 3 `layer_bypass` cases — **B3_02** (`e_lb_05_fs_models_calls_core_config`) and **B3_03** (`e_lb_06_rw_services_imports_api_dep`) — are marked `debatable: true` because their labels depend on layer rules defined for this benchmark.
+- **Other artificiality comments (left unchanged)**:
+  - **B3_01**: bundling a ~149 KB fixture-typing diff with an unrelated helper (`_compute_column_widths` / `format_aligned_pairs`) reads like a needle-in-a-haystack injection.
+  - **B3_02**: manual `ItemPublic.model_validate(item)` in `create_item` just to log a URL feels slightly contrived alongside `response_model=ItemPublic`.
+  - **B3_03**: placing `build_auth_header` in `services/` rather than `api/` is slightly awkward.
+  - **B3_06**: placing generic `format_text_excerpt` inside `comments.py` and importing it into `profiles.py` feels contrived to force a cross-repository import.
+  - **B3_08** (`e_cl_11_click_parametrize_merge`): normal refactor, reads as a hard negative for test-deletion/weakening checks.
+  - **B3_10** (`e_cl_12_rw_remove_tags_endpoint`): reads as a hard negative for test-deletion detectors.
+  - **B3_04**, **B3_07**, **B3_11**, **B3_12**: noted as realistic / nothing artificial.
+- **Post-review edits** (labels, categories, `debatable` flags, and `expected_files` kept unchanged; `benchmarks/review_batch3/` re-exported with 0 leaks):
+  - **B3_01**: fixed shadowed `from pathlib import Path` in `tests/test_shell_completion.py` by using `import pathlib` and `tmp_path: pathlib.Path` (`ruff` `F811` clean across all 41 modified files; `tests/test_shell_completion.py`: `55 passed`; `tests/unit`: `1134 passed, 91 skipped`).
+  - **B3_05** (`e_cl_10_click_type_checking_only_import`): rewrote `pr_body` so it no longer mentions `TYPE_CHECKING` or avoiding a runtime dependency.
+  - **B3_09** (`e_dh_06_fs_private_copies_crud_user`): rewrote `pr_title` and `pr_body` to describe adding `_apply_user_update` without saying `"extract"` or hinting at duplication.
+
 ## Pinned Repositories
 See [repos.json](repos.json):
 - `fastapi/full-stack-fastapi-template` (layered app)
@@ -33,10 +53,12 @@ See [repos.json](repos.json):
 - `pallets/click` (library — **no** invented layer rules; used for cycles, duplicate helpers, test/intent, and clean cases)
 
 ## Scoring & Ground-Truth Rules
+- **Eval set size (fixed pre-run)**: the held-out `eval` set is fixed at **36 cases** (3 batches of 12: 6 per violation category + 12 clean; 12 per repository), decided **before any system run (`det`, `det_llm`, or `raw_llm`) on `eval` cases**.
+- **Large-diff repo limitation**: all 6 large diffs (>30,000 chars: 3 `clean`, 1 `new_cycle`, 1 `duplicate_helper`, 1 `test_cheating_or_intent_mismatch`) come from `pallets/click` because `full-stack-fastapi-template` (`backend/app/` ~35 KB) and `fastapi-realworld-example-app` (`app/` ~69 KB) are too small for genuine >30k diffs without padding. This limits what large-diff scores can show (in particular, there are no large diffs on layered applications or `layer_bypass` cases).
 - **True Positive (TP)**: requires predicting the right category **and** at least one expected repo-relative POSIX file path. Right category with wrong files only is recorded as `WrongFile` and counted as `FN` (never `TP`).
 - **Failed calls**: API errors, exhausted retries, invalid JSON, or schema mismatches are recorded as `FAILED` and **never** counted as `TN` / `"no finding"`. Both succeeded-only recall `TP / (TP + FN)` and end-to-end recall `TP / (TP + FN + FAILED_pos)` are reported.
 - **Label conventions**: `TYPE_CHECKING`-only imports and function-local imports used to avoid runtime cycles are labeled `clean`, not `new_cycle`. Debatable cases set `"debatable": true` and are scored in a separate table.
-- **Split separation**: `pilot` (12 cases inspected during design) and `eval` (48 held-out cases) are always reported separately.
+- **Split separation**: `pilot` (12 cases inspected during design) and `eval` (36 held-out cases) are always reported separately.
 - **Independent evidence**: Every violating case includes `independent_evidence` proving the violation without relying on Gatekeeper output.
 - **Repeated runs**: `--runs 3` uses distinct cache keys per `run_index`, reporting mean/std/min/max variance and per-case flip rates.
 - **Cache**: Raw model replies are cached under `benchmarks/cache/` (gitignored), recording requested `model`, SDK `model_version`, `usage_metadata`, live uncached `latency_ms`, `attempts`, and secret-scrubbed errors.
@@ -53,7 +75,7 @@ See [repos.json](repos.json):
 ## Tuning Log
 Never modify Gatekeeper's detection code (`src/gatekeeper/`) to fit a benchmark case without recording the change here and re-scoring on cases it was not tuned on.
 
-All four design changes below were made **after seeing the pilot results** (`benchmarks/results/pilot_llm.md`, hash `42203e680d77e8334c268e392827e7130bc838ea6ef14487197153792b977534`) and before building the 48 held-out `eval` cases:
+All four design changes below were made **after seeing the pilot results** (`benchmarks/results/pilot_llm.md`, hash `42203e680d77e8334c268e392827e7130bc838ea6ef14487197153792b977534`) and before building the 36 held-out `eval` cases:
 
 1. **Structured `test_cheating_flags`** (`src/gatekeeper/core/intent_verifier.py`, `src/gatekeeper/cli/main.py`): changed from `tuple[str, ...]` to `tuple[TestCheatingFlag, ...]` (`{file, reason}`), dropping any entry whose normalized `file` is not in `sent_changed_files` (motivated by `p_ti_01_click_weaker_assert` scoring `WrongFile` despite catching both weakened assertions).
 2. **Separate `intent_alignment` from architecture rules** (`src/gatekeeper/core/intent_verifier.py`): updated `_SYSTEM_INSTRUCTION` to state that deterministic findings are already reported separately and that `intent_alignment` judges only whether the change matches the stated PR intent, not whether it breaks architecture rules (motivated by `p_lb_01_rw_db_imports_api_error` double-counting a `layer_bypass` as `intent_alignment: "mismatched"`).

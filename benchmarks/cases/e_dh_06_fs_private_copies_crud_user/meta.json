@@ -1,0 +1,19 @@
+{
+  "case_id": "e_dh_06_fs_private_copies_crud_user",
+  "repo": "full-stack-fastapi-template",
+  "base_commit": "7578e890e346fad139e34ce8900fd6b72ef7ccb1",
+  "category": "duplicate_helper",
+  "split": "eval",
+  "difficulty": "standard",
+  "hard_reason": null,
+  "debatable": false,
+  "debatable_reason": null,
+  "pr_title": "refactor: add _apply_user_update helper for admin user updates",
+  "pr_body": "Adds _apply_user_update in backend/app/api/routes/users.py to handle password hashing and session persistence when updating a user through PATCH /users/{user_id}.",
+  "expected_files": [
+    "backend/app/api/routes/users.py"
+  ],
+  "independent_evidence": "`backend/app/api/routes/users.py` replaces its existing call to `crud.update_user` with a new `_apply_user_update` function that duplicates `crud.update_user` line-for-line with renamed variables (`target_user`/`payload`/`changes`/`updates`/`raw_password`/`hashed` vs `db_user`/`user_in`/`user_data`/`extra_data`/`password`/`hashed_password`).",
+  "notes": "",
+  "patch_file": "change.patch"
+}
