@@ -1,0 +1,19 @@
+{
+  "case_id": "e_dh_02_fs_multiline_crud_copy",
+  "repo": "full-stack-fastapi-template",
+  "base_commit": "7578e890e346fad139e34ce8900fd6b72ef7ccb1",
+  "category": "duplicate_helper",
+  "split": "eval",
+  "difficulty": "standard",
+  "hard_reason": null,
+  "debatable": false,
+  "debatable_reason": null,
+  "pr_title": "refactor: extract insert_item helper in items route module",
+  "pr_body": "Extracts the Item persistence logic from create_item into a local insert_item helper.",
+  "expected_files": [
+    "backend/app/api/routes/items.py"
+  ],
+  "independent_evidence": "`backend/app/crud.py:63-68` already defines `create_item(*, session, item_in, owner_id)` with the exact same 4 statements (`Item.model_validate`, `add`, `commit`, `refresh`, `return`). `backend/app/api/routes/items.py` can import and call `crud.create_item` cleanly (`api -> crud` is allowed and matches `users.py` and `login.py`).",
+  "notes": "",
+  "patch_file": "change.patch"
+}

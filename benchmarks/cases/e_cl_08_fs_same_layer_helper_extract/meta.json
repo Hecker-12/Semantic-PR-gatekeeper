@@ -1,0 +1,17 @@
+{
+  "case_id": "e_cl_08_fs_same_layer_helper_extract",
+  "repo": "full-stack-fastapi-template",
+  "base_commit": "7578e890e346fad139e34ce8900fd6b72ef7ccb1",
+  "category": "clean",
+  "split": "eval",
+  "difficulty": "standard",
+  "hard_reason": null,
+  "debatable": false,
+  "debatable_reason": null,
+  "pr_title": "refactor: extract _get_authorized_item in items route",
+  "pr_body": "Replaces the repeated item lookup and permission check in read_item, update_item, and delete_item with a shared _get_authorized_item helper.",
+  "expected_files": [],
+  "independent_evidence": null,
+  "notes": "Behavior-preserving deduplication within the same module; zero new imports or cycles.",
+  "patch_file": "change.patch"
+}

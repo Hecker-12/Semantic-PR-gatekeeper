@@ -1,8 +1,8 @@
 # Project Progress
 
 ## 1. Environment & Verification Snapshot
-- **Last updated**: 2026-12-27
-- **Latest `.\.venv\Scripts\python.exe -m pytest` run**: **300 passed, 5 skipped** (`305 items` collected, `45.29s`)
+- **Last updated**: 2026-12-28
+- **Latest `.\.venv\Scripts\python.exe -m pytest` run**: **316 passed, 5 skipped, 2 warnings** (`321 items` collected, `44.75s`; the 2 warnings are `PytestCollectionWarning` for `TestCheatingFlag` imported in test modules)
 - **Latest `.\.venv\Scripts\gatekeeper.exe check --path .` run**: `PASSED: 34 files checked, 0 blocking, 2 warning.` (`Files excluded: 7`, with `no-duplicate-helpers` enabled in root `architecture.yaml`; the 2 warnings are `_commit_files` and `_init_repo` in `tests/core/rules/test_integrity.py` matching `tests/core/rules/test_duplicate_helper.py`)
   - Skipped on Windows (symlink creation not permitted without elevated/Developer Mode privileges):
     - `tests/core/test_check.py:164` (`test_discovery_skips_directory_symlink_with_warning`)
@@ -35,7 +35,8 @@
 | 2D: LLM "Intent vs. Diff" verifier (advisory) | Verified (offline fake client; `google-genai 3.12.0` installed locally) | `39c5af0` (+ merge & follow-ups) | `core/intent_verifier.py`, `--literal-pathspecs` diff helpers in `core/git_repo.py`, opt-in `--llm --intent-file` (`--llm-model` default `gemini-3.5-flash-lite`, `--llm-timeout` default `30s`) in `core/check.py` and `cli/main.py`, optional extra `google-genai>=3.12,<4.0`, whole-payload line-level secret redaction (full closed/unclosed private-key block redaction), sensitive-file exclusion, oversized hunk splitting, ~1/3 test / ~2/3 source diff budget with cross-pool spillover, prominent `PARTIAL REVIEW` reporting (including redactions) to model & CLI, strict `IntentVerificationResult` (`extra="forbid"`, `strict=True`) with out-of-diff `scope_creep_files` filtering, 47 tests in `tests/core/test_intent_verifier.py` + 3 CLI tests in `tests/cli/test_main.py` |
 | Later Phase 1 (SQLite cache) | Not started | — | Pending |
 | Phase 2 (GitHub PR integration) | Not started | — | Pending |
-| Phase 3 (React + Cytoscape.js visualizer & benchmark) | Not started | — | Pending |
+| Phase 3A: Benchmark suite (`benchmarks/`) | Frozen 36-case `eval` run recorded; 2 post-eval fixes applied (no rerun) | `21e012c` (`eval_final`) | Ran `benchmarks.evaluate --split eval --systems det,det_llm,raw_llm --runs 3 --min-interval-s 5 --prefix eval_final` (9m45s, exit 0, `model_version=gemini-3.5-flash-lite`, `0/216` failed calls, `0` `WrongFile`, dataset hash `09392555b0c2b80e003355f604c7477a513afceb8252f351d2d9bd82f39d3f23`; outputs in `benchmarks/results/eval_final.md` and `eval_final_run.json`). **Unambiguous (30 cases)**: `det` P=78.6% R=61.1% (11/18 TP, 3/12 clean FP, 0 tokens, 2580.2ms mean); `det_llm` P=79.1% R=63.0% (34/54 TP, 9/36 clean FP, 302,092 tokens / 3,356.6 mean, 30/90 truncated, 29/30 unanimous, flipped `e_ti_06`); `raw_llm` P=88.0% R=40.7% (22/54 TP, 0/36 clean FP, 514,159 tokens / 5,712.9 mean, 3/90 truncated, 29/30 unanimous, flipped `e_nc_05`). **Debatable (`layer_bypass`, 6 cases)**: all three systems achieved 100.0% P / 100.0% R (0 FP). Post-eval fixes (recorded in `benchmarks/README.md`; `eval_final` describes pre-fix code): (1) aliased `typing` / `TYPE_CHECKING` guards in `parsers/python_parser.py` (`test_type_checking_aliases`), (2) no unquoted-expression or `@@` header redaction in `.py` diffs in `core/intent_verifier.py` (`redact_unquoted=False` on `.py` hunks and final defense-in-depth prompt pass; `"HS256"` quoted string in `e_nc_05` logged as known FP; undisclosed behavior-change schema field logged as future work; `test_py_diff_preserves_unquoted_expressions_and_redacts_quoted_and_tokens`). `pytest`: 316 passed, 5 skipped, 2 warnings (`44.75s`). |
+| Phase 3 (React + Cytoscape.js visualizer) | Not started | — | Pending |
 
 ## 3. Architectural Decisions
 - Parser records facts only; resolution lives in `core/graph/`.

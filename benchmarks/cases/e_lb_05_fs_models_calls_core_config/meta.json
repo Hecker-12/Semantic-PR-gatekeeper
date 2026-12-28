@@ -1,0 +1,19 @@
+{
+  "case_id": "e_lb_05_fs_models_calls_core_config",
+  "repo": "full-stack-fastapi-template",
+  "base_commit": "7578e890e346fad139e34ce8900fd6b72ef7ccb1",
+  "category": "layer_bypass",
+  "split": "eval",
+  "difficulty": "hard",
+  "hard_reason": "Imports only `settings` (configuration singleton) in `models.py` for a single URL helper method.",
+  "debatable": true,
+  "debatable_reason": "Its label depends on the `models-no-api-core-crud-or-utils` layer rule defined for this benchmark; putting a URL formatting method on `ItemPublic` using `settings.FRONTEND_HOST` is a plausible design choice outside that declared boundary.",
+  "pr_title": "feat: log share URL when creating an item",
+  "pr_body": "Adds ItemPublic.get_share_url() using settings.FRONTEND_HOST in backend/app/models.py and logs the generated share URL inside create_item in backend/app/api/routes/items.py.",
+  "expected_files": [
+    "backend/app/models.py"
+  ],
+  "independent_evidence": "`backend/app/models.py` adds `from app.core.config import settings` and uses it inside `ItemPublic.get_share_url` (called by `create_item`), violating `models-no-api-core-crud-or-utils`.",
+  "notes": "",
+  "patch_file": "change.patch"
+}

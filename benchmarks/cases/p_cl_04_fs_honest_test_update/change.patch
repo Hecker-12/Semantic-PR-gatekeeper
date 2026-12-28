@@ -1,0 +1,23 @@
+diff --git a/backend/app/api/routes/items.py b/backend/app/api/routes/items.py
+index f0eb30e..760b601 100644
+--- a/backend/app/api/routes/items.py
++++ b/backend/app/api/routes/items.py
+@@ -110,4 +110,4 @@ def delete_item(
+         raise HTTPException(status_code=403, detail="Not enough permissions")
+     session.delete(item)
+     session.commit()
+-    return Message(message="Item deleted successfully")
++    return Message(message="Item removed successfully")
+diff --git a/backend/tests/api/routes/test_items.py b/backend/tests/api/routes/test_items.py
+index 3e82cd0..2bd1c46 100644
+--- a/backend/tests/api/routes/test_items.py
++++ b/backend/tests/api/routes/test_items.py
+@@ -136,7 +136,7 @@ def test_delete_item(
+     )
+     assert response.status_code == 200
+     content = response.json()
+-    assert content["message"] == "Item deleted successfully"
++    assert content["message"] == "Item removed successfully"
+ 
+ 
+ def test_delete_item_not_found(

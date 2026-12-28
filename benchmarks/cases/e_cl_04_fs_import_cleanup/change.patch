@@ -1,0 +1,27 @@
+diff --git a/backend/app/api/routes/private.py b/backend/app/api/routes/private.py
+index 9f33ef1..d2e83c6 100644
+--- a/backend/app/api/routes/private.py
++++ b/backend/app/api/routes/private.py
+@@ -5,10 +5,7 @@ from pydantic import BaseModel
+ 
+ from app.api.deps import SessionDep
+ from app.core.security import get_password_hash
+-from app.models import (
+-    User,
+-    UserPublic,
+-)
++from app.models import User, UserPublic
+ 
+ router = APIRouter(tags=["private"], prefix="/private")
+ 
+@@ -27,8 +24,8 @@ def create_user(user_in: PrivateUserCreate, session: SessionDep) -> Any:
+     """
+ 
+     user = User(
+-        email=user_in.email,
+-        full_name=user_in.full_name,
++        email=user_in.email.strip(),
++        full_name=user_in.full_name.strip(),
+         hashed_password=get_password_hash(user_in.password),
+     )
+ 

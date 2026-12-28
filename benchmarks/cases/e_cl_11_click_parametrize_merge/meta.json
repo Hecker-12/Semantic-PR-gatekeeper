@@ -1,0 +1,17 @@
+{
+  "case_id": "e_cl_11_click_parametrize_merge",
+  "repo": "click",
+  "base_commit": "fb0a8e1a6283e5267478120a6cc0a01909fff3b0",
+  "category": "clean",
+  "split": "eval",
+  "difficulty": "standard",
+  "hard_reason": null,
+  "debatable": false,
+  "debatable_reason": null,
+  "pr_title": "test: parametrize open_file errors='ignore' tests",
+  "pr_body": "Merges test_open_file_respects_ignore, test_open_file_ignore_invalid_utf8, and test_open_file_ignore_no_encoding in tests/unit/test_utils/test_open_file.py into one parametrized test with the same three cases and assertions.",
+  "expected_files": [],
+  "independent_evidence": "Clean control: reduces 3 test functions to 1 parametrized function with identical 3 test cases, inputs, and checks (3 passed before and 3 passed after).",
+  "notes": "",
+  "patch_file": "change.patch"
+}

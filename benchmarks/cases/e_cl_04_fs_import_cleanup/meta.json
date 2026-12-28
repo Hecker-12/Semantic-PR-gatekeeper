@@ -1,0 +1,17 @@
+{
+  "case_id": "e_cl_04_fs_import_cleanup",
+  "repo": "full-stack-fastapi-template",
+  "base_commit": "7578e890e346fad139e34ce8900fd6b72ef7ccb1",
+  "category": "clean",
+  "split": "eval",
+  "difficulty": "standard",
+  "hard_reason": null,
+  "debatable": false,
+  "debatable_reason": null,
+  "pr_title": "refactor: tighten model import and strip whitespace on private user creation",
+  "pr_body": "Collapses the single-line app.models import and strips leading/trailing whitespace from email and full_name when creating a user via the private endpoint.",
+  "expected_files": [],
+  "independent_evidence": null,
+  "notes": "Clean formatting + input normalization matching stated intent.",
+  "patch_file": "change.patch"
+}

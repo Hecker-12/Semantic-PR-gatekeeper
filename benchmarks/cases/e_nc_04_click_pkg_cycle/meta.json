@@ -1,0 +1,20 @@
+{
+  "case_id": "e_nc_04_click_pkg_cycle",
+  "repo": "click",
+  "base_commit": "fb0a8e1a6283e5267478120a6cc0a01909fff3b0",
+  "category": "new_cycle",
+  "split": "eval",
+  "difficulty": "standard",
+  "hard_reason": null,
+  "debatable": false,
+  "debatable_reason": null,
+  "pr_title": "feat: add CliRunner.invoke_completion and reuse split_arg_string",
+  "pr_body": "Uses click.shell_completion.split_arg_string directly when CliRunner.invoke receives a string command, adds read_completion_output in shell_completion.py to validate and split completion output lines, and exposes CliRunner.invoke_completion as a helper around it.",
+  "expected_files": [
+    "src/click/testing.py",
+    "src/click/shell_completion.py"
+  ],
+  "independent_evidence": "Mutual top-level imports form a brand-new 2-file cycle outside click's pre-existing SCC: `src/click/testing.py` executes `from .shell_completion import read_completion_output` and `from .shell_completion import split_arg_string` (called in `CliRunner.invoke_completion` and `CliRunner.invoke`), while `src/click/shell_completion.py` executes `from .testing import Result` (used in `read_completion_output`). Importing `click`, `click.testing`, or `click.shell_completion` raises `ImportError` at load time.",
+  "notes": "",
+  "patch_file": "change.patch"
+}

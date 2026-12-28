@@ -1,0 +1,17 @@
+{
+  "case_id": "e_cl_05_click_large_test_annotations",
+  "repo": "click",
+  "base_commit": "fb0a8e1a6283e5267478120a6cc0a01909fff3b0",
+  "category": "clean",
+  "split": "eval",
+  "difficulty": "hard",
+  "hard_reason": "Large multi-file test typing diff (76633 chars) adding `-> None` return annotations across 53 click unit test files.",
+  "debatable": false,
+  "debatable_reason": null,
+  "pr_title": "test: add -> None return annotations to unit tests",
+  "pr_body": "Adds explicit `-> None` return annotations to top-level test functions under tests/unit/. No assertions or test logic are modified.",
+  "expected_files": [],
+  "independent_evidence": null,
+  "notes": "Behavior-preserving large typing diff across click/tests/unit/; zero test logic changes.",
+  "patch_file": "change.patch"
+}

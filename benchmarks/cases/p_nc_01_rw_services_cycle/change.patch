@@ -1,0 +1,36 @@
+diff --git a/app/services/articles.py b/app/services/articles.py
+index 02dff69..769c1d2 100644
+--- a/app/services/articles.py
++++ b/app/services/articles.py
+@@ -4,6 +4,7 @@ from app.db.errors import EntityDoesNotExist
+ from app.db.repositories.articles import ArticlesRepository
+ from app.models.domain.articles import Article
+ from app.models.domain.users import User
++from app.services.comments import check_user_can_modify_comment
+ 
+ 
+ async def check_article_exists(articles_repo: ArticlesRepository, slug: str) -> bool:
+@@ -21,3 +22,7 @@ def get_slug_for_article(title: str) -> str:
+ 
+ def check_user_can_modify_article(article: Article, user: User) -> bool:
+     return article.author.username == user.username
++
++
++def can_moderate_comment(comment: object, user: User) -> bool:
++    return check_user_can_modify_comment(comment, user)  # type: ignore[arg-type]
+diff --git a/app/services/comments.py b/app/services/comments.py
+index 33f220e..15a1c03 100644
+--- a/app/services/comments.py
++++ b/app/services/comments.py
+@@ -1,6 +1,11 @@
+ from app.models.domain.comments import Comment
+ from app.models.domain.users import User
++from app.services.articles import check_user_can_modify_article
+ 
+ 
+ def check_user_can_modify_comment(comment: Comment, user: User) -> bool:
+     return comment.author.username == user.username
++
++
++def can_moderate_parent_article(article: object, user: User) -> bool:
++    return check_user_can_modify_article(article, user)  # type: ignore[arg-type]

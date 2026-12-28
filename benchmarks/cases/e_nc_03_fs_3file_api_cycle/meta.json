@@ -1,0 +1,21 @@
+{
+  "case_id": "e_nc_03_fs_3file_api_cycle",
+  "repo": "full-stack-fastapi-template",
+  "base_commit": "7578e890e346fad139e34ce8900fd6b72ef7ccb1",
+  "category": "new_cycle",
+  "split": "eval",
+  "difficulty": "hard",
+  "hard_reason": "3-file top-level runtime cycle strictly within `backend/app/api/` (`deps.py` -> `routes/utils.py` -> `routes/items.py` -> `deps.py`); only 2 files add new imports because `routes/items.py` already imports `deps.py`.",
+  "debatable": false,
+  "debatable_reason": null,
+  "pr_title": "feat: include user item count summary in utils and inactive-user error",
+  "pr_body": "Extracts count_user_items in routes/items.py (reused by read_items), adds format_user_item_summary and GET /utils/item-summary/{user_id} in routes/utils.py, and includes that summary in the inactive-user error raised by deps.get_current_user.",
+  "expected_files": [
+    "backend/app/api/deps.py",
+    "backend/app/api/routes/utils.py",
+    "backend/app/api/routes/items.py"
+  ],
+  "independent_evidence": "Top-level imports create a 3-file runtime cycle inside `backend/app/api/`: `deps.py` imports `format_user_item_summary` from `routes/utils.py`, `routes/utils.py` imports `count_user_items` from `routes/items.py`, and `routes/items.py` already imports `CurrentUser, SessionDep` from `deps.py`. Importing `app.api.deps` raises `ImportError` at load time.",
+  "notes": "",
+  "patch_file": "change.patch"
+}

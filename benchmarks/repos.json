@@ -1,0 +1,29 @@
+{
+  "version": "1.0",
+  "repos": [
+    {
+      "id": "full-stack-fastapi-template",
+      "url": "https://github.com/fastapi/full-stack-fastapi-template.git",
+      "commit": "7578e890e346fad139e34ce8900fd6b72ef7ccb1",
+      "config_path": "benchmarks/configs/full-stack-fastapi-template.yaml",
+      "archetype": "layered_app",
+      "description": "FastAPI full-stack web application template (api, core, crud, models, utils)."
+    },
+    {
+      "id": "fastapi-realworld-example-app",
+      "url": "https://github.com/nsidnev/fastapi-realworld-example-app.git",
+      "commit": "029eb7781c60d5f563ee8990a0cbfb79b244538c",
+      "config_path": "benchmarks/configs/fastapi-realworld-example-app.yaml",
+      "archetype": "layered_app",
+      "description": "FastAPI RealWorld Conduit backend (api, services, db, models, core)."
+    },
+    {
+      "id": "click",
+      "url": "https://github.com/pallets/click.git",
+      "commit": "fb0a8e1a6283e5267478120a6cc0a01909fff3b0",
+      "config_path": "benchmarks/configs/click.yaml",
+      "archetype": "library",
+      "description": "Python CLI library (no layer rules; used for cycles, duplicates, test/intent, and clean cases)."
+    }
+  ]
+}

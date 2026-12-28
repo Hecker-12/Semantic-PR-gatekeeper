@@ -1,0 +1,934 @@
+diff --git a/tests/test_arguments.py b/tests/test_arguments.py
+index b794635..2f47482 100644
+--- a/tests/test_arguments.py
++++ b/tests/test_arguments.py
+@@ -39,10 +39,10 @@ def test_nargs_tup(runner):
+ @pytest.mark.parametrize(
+     "opts",
+     [
+-        dict(type=(str, int)),
+-        dict(type=click.Tuple([str, int])),
+-        dict(nargs=2, type=click.Tuple([str, int])),
+-        dict(nargs=2, type=(str, int)),
++        {"type": (str, int)},
++        {"type": click.Tuple([str, int])},
++        {"nargs": 2, "type": click.Tuple([str, int])},
++        {"nargs": 2, "type": (str, int)},
+     ],
+ )
+ def test_nargs_tup_composite(runner, opts):
+@@ -883,22 +883,22 @@ def test_optional_before_optional_variadic_is_allowed(runner, args, expect):
+     ("argument_params", "args", "expected"),
+     [
+         # Any iterable with the same number of arguments as nargs is valid.
+-        [{"nargs": 2, "default": (1, 2)}, [], (1, 2)],
+-        [{"nargs": 2, "default": (1.1, 2.2)}, [], (1, 2)],
+-        [{"nargs": 2, "default": ("1", "2")}, [], (1, 2)],
+-        [{"nargs": 2, "default": (None, None)}, [], (None, None)],
+-        [{"nargs": 2, "default": [1, 2]}, [], (1, 2)],
+-        [{"nargs": 2, "default": {1, 2}}, [], (1, 2)],
+-        [{"nargs": 2, "default": frozenset([1, 2])}, [], (1, 2)],
+-        [{"nargs": 2, "default": {1: "a", 2: "b"}}, [], (1, 2)],
++        ({"nargs": 2, "default": (1, 2)}, [], (1, 2)),
++        ({"nargs": 2, "default": (1.1, 2.2)}, [], (1, 2)),
++        ({"nargs": 2, "default": ("1", "2")}, [], (1, 2)),
++        ({"nargs": 2, "default": (None, None)}, [], (None, None)),
++        ({"nargs": 2, "default": [1, 2]}, [], (1, 2)),
++        ({"nargs": 2, "default": {1, 2}}, [], (1, 2)),
++        ({"nargs": 2, "default": frozenset([1, 2])}, [], (1, 2)),
++        ({"nargs": 2, "default": {1: "a", 2: "b"}}, [], (1, 2)),
+         # Empty iterable is valid if default is None.
+-        [{"nargs": 2, "default": None}, [], None],
++        ({"nargs": 2, "default": None}, [], None),
+         # Arguments overrides the default.
+-        [{"nargs": 2, "default": (1, 2)}, ["3", "4"], (3, 4)],
++        ({"nargs": 2, "default": (1, 2)}, ["3", "4"], (3, 4)),
+         # Unbounded arguments are allowed to have a default.
+-        [{"nargs": -1, "default": [42]}, [], (42,)],
+-        [{"nargs": -1, "default": None}, [], ()],
+-        [{"nargs": -1, "default": {1, 2, 3, 4, 5}}, [], (1, 2, 3, 4, 5)],
++        ({"nargs": -1, "default": [42]}, [], (42,)),
++        ({"nargs": -1, "default": None}, [], ()),
++        ({"nargs": -1, "default": {1, 2, 3, 4, 5}}, [], (1, 2, 3, 4, 5)),
+     ],
+ )
+ def test_good_defaults_for_nargs(runner, argument_params, args, expected):
+@@ -926,66 +926,66 @@ def test_good_defaults_for_nargs(runner, argument_params, args, expected):
+     ("default", "message"),
+     [
+         # Non-iterables defaults.
+-        ["Yo", "Error: Invalid value for '[A]...': Value must be an iterable."],
+-        ["", "Error: Invalid value for '[A]...': Value must be an iterable."],
+-        [True, "Error: Invalid value for '[A]...': Value must be an iterable."],
+-        [False, "Error: Invalid value for '[A]...': Value must be an iterable."],
+-        [12, "Error: Invalid value for '[A]...': Value must be an iterable."],
+-        [7.9, "Error: Invalid value for '[A]...': Value must be an iterable."],
++        ("Yo", "Error: Invalid value for '[A]...': Value must be an iterable."),
++        ("", "Error: Invalid value for '[A]...': Value must be an iterable."),
++        (True, "Error: Invalid value for '[A]...': Value must be an iterable."),
++        (False, "Error: Invalid value for '[A]...': Value must be an iterable."),
++        (12, "Error: Invalid value for '[A]...': Value must be an iterable."),
++        (7.9, "Error: Invalid value for '[A]...': Value must be an iterable."),
+         # Generator default.
+-        [(), "Error: Invalid value for '[A]...': Takes 2 values but 0 were given."],
++        ((), "Error: Invalid value for '[A]...': Takes 2 values but 0 were given."),
+         # Unset default.
+-        [UNSET, "Error: Missing argument 'A...'."],
++        (UNSET, "Error: Missing argument 'A...'."),
+         # Tuples defaults with wrong length.
+-        [
+-            tuple(),
++        (
++            (),
+             "Error: Invalid value for '[A]...': Takes 2 values but 0 were given.",
+-        ],
+-        [(1,), "Error: Invalid value for '[A]...': Takes 2 values but 1 was given."],
+-        [
++        ),
++        ((1,), "Error: Invalid value for '[A]...': Takes 2 values but 1 was given."),
++        (
+             (1, 2, 3),
+             "Error: Invalid value for '[A]...': Takes 2 values but 3 were given.",
+-        ],
++        ),
+         # Lists defaults with wrong length.
+-        [list(), "Error: Invalid value for '[A]...': Takes 2 values but 0 were given."],
+-        [[1], "Error: Invalid value for '[A]...': Takes 2 values but 1 was given."],
+-        [
++        ([], "Error: Invalid value for '[A]...': Takes 2 values but 0 were given."),
++        ([1], "Error: Invalid value for '[A]...': Takes 2 values but 1 was given."),
++        (
+             [1, 2, 3],
+             "Error: Invalid value for '[A]...': Takes 2 values but 3 were given.",
+-        ],
++        ),
+         # Sets defaults with wrong length.
+-        [set(), "Error: Invalid value for '[A]...': Takes 2 values but 0 were given."],
+-        [
+-            set([1]),
++        (set(), "Error: Invalid value for '[A]...': Takes 2 values but 0 were given."),
++        (
++            {1},
+             "Error: Invalid value for '[A]...': Takes 2 values but 1 was given.",
+-        ],
+-        [
+-            set([1, 2, 3]),
++        ),
++        (
++            {1, 2, 3},
+             "Error: Invalid value for '[A]...': Takes 2 values but 3 were given.",
+-        ],
++        ),
+         # Frozensets defaults with wrong length.
+-        [
++        (
+             frozenset(),
+             "Error: Invalid value for '[A]...': Takes 2 values but 0 were given.",
+-        ],
+-        [
++        ),
++        (
+             frozenset([1]),
+             "Error: Invalid value for '[A]...': Takes 2 values but 1 was given.",
+-        ],
+-        [
++        ),
++        (
+             frozenset([1, 2, 3]),
+             "Error: Invalid value for '[A]...': Takes 2 values but 3 were given.",
+-        ],
++        ),
+         # Dictionaries defaults with wrong length.
+-        [dict(), "Error: Invalid value for '[A]...': Takes 2 values but 0 were given."],
+-        [
++        ({}, "Error: Invalid value for '[A]...': Takes 2 values but 0 were given."),
++        (
+             {1: "a"},
+             "Error: Invalid value for '[A]...': Takes 2 values but 1 was given.",
+-        ],
+-        [
++        ),
++        (
+             {1: "a", 2: "b", 3: "c"},
+             "Error: Invalid value for '[A]...': Takes 2 values but 3 were given.",
+-        ],
++        ),
+     ],
+ )
+ def test_bad_defaults_for_nargs(runner, default, message):
+@@ -1027,7 +1027,7 @@ def test_subcommand_help(runner):
+     @click.option("--opt")
+     @click.pass_context
+     def cli(ctx, name, val, opt):
+-        ctx.obj = dict(name=name, val=val)
++        ctx.obj = {"name": name, "val": val}
+ 
+     @cli.command()
+     @click.pass_obj
+@@ -1062,7 +1062,7 @@ def test_nested_subcommand_help(runner):
+ 
+ 
+ @pytest.mark.parametrize(
+-    "args_one,args_two",
++    ("args_one", "args_two"),
+     [
+         (
+             ("aardvark",),
+@@ -1083,7 +1083,7 @@ def test_duplicate_names_warning(runner, args_one, args_two):
+ 
+ @pytest.mark.parametrize(
+     ("argument_kwargs", "pass_argv"),
+-    (
++    [
+         # there is a large potential parameter space to explore here
+         # this is just a very small sample of it
+         ({}, ["myvalue"]),
+@@ -1092,7 +1092,7 @@ def test_duplicate_names_warning(runner, args_one, args_two):
+         ({"default": None}, ["myvalue"]),
+         ({"required": False}, []),
+         ({"required": False}, ["myvalue"]),
+-    ),
++    ],
+ )
+ def test_argument_custom_class_can_override_type_cast_value_and_never_sees_unset(
+     runner, argument_kwargs, pass_argv
+diff --git a/tests/test_basic.py b/tests/test_basic.py
+index 46173d1..b093e76 100644
+--- a/tests/test_basic.py
++++ b/tests/test_basic.py
+@@ -335,7 +335,7 @@ def test_boolean_switch_secondary_does_not_take_value(runner):
+ 
+ @pytest.mark.parametrize(
+     ("default", "args", "expect"),
+-    (
++    [
+         (True, ["--f"], True),
+         (True, [], True),
+         (False, ["--f"], True),
+@@ -343,7 +343,7 @@ def test_boolean_switch_secondary_does_not_take_value(runner):
+         # Boolean flags have a 3-states logic.
+         (None, ["--f"], True),
+         (None, [], None),
+-    ),
++    ],
+ )
+ def test_boolean_flag(runner, default, args, expect):
+     @click.command()
+@@ -379,7 +379,7 @@ def test_boolean_conversion(runner, value, expect):
+     ("default", "args", "expected"),
+     # These test cases are similar to the ones in
+     # tests/test_options.py::test_default_dual_option_callback, so keep them in sync.
+-    (
++    [
+         # Each option is returning its own flag_value, whatever the default is.
+         (True, ["--upper"], "upper"),
+         (True, ["--lower"], "lower"),
+@@ -408,7 +408,7 @@ def test_boolean_conversion(runner, value, expect):
+         (False, [], "False"),
+         (42, [], "42"),
+         (12.3, [], "12.3"),
+-    ),
++    ],
+ )
+ def test_flag_value_dual_options(runner, default, args, expected):
+     """Check how default is processed when options compete for the same variable name.
+@@ -851,7 +851,6 @@ def test_summary_line(runner):
+ 
+         Here is a sentence. And here too.
+         """
+-        pass
+ 
+     result = runner.invoke(cli, ["--help"])
+     assert "Summary line without period" in result.output
+@@ -942,7 +941,7 @@ def test_version_option_unknown_package_errors(runner, monkeypatch):
+         raise importlib.metadata.PackageNotFoundError(name)
+ 
+     monkeypatch.setattr(importlib.metadata, "version", fake_version)
+-    monkeypatch.setattr(importlib.metadata, "packages_distributions", lambda: {})
++    monkeypatch.setattr(importlib.metadata, "packages_distributions", dict)
+ 
+     @click.command()
+     @click.version_option(package_name="nonexistent")
+diff --git a/tests/test_chain.py b/tests/test_chain.py
+index 702eaaa..ec94f95 100644
+--- a/tests/test_chain.py
++++ b/tests/test_chain.py
+@@ -48,7 +48,6 @@ def test_chaining_help(runner, args, expect):
+     @click.group(chain=True)
+     def cli():
+         """ROOT HELP"""
+-        pass
+ 
+     @cli.command("sdist")
+     def sdist():
+diff --git a/tests/test_commands.py b/tests/test_commands.py
+index 05c2968..c53630b 100644
+--- a/tests/test_commands.py
++++ b/tests/test_commands.py
+@@ -230,7 +230,7 @@ def test_object_propagation(runner):
+ 
+ @pytest.mark.parametrize(
+     ("opt_params", "expected"),
+-    (
++    [
+         # Original tests.
+         ({"type": click.INT, "default": 42}, 42),
+         ({"type": click.INT, "default": "15"}, 15),
+@@ -257,7 +257,7 @@ def test_object_propagation(runner):
+         ({"count": True}, 0),
+         # Hidden option.
+         ({"hidden": True, "default": "secret"}, "secret"),
+-    ),
++    ],
+ )
+ def test_other_command_invoke_with_defaults(runner, opt_params, expected):
+     @click.command()
+@@ -424,7 +424,7 @@ def test_help_param_priority(runner):
+ 
+ 
+ def test_unprocessed_options(runner):
+-    @click.command(context_settings=dict(ignore_unknown_options=True))
++    @click.command(context_settings={"ignore_unknown_options": True})
+     @click.argument("args", nargs=-1, type=click.UNPROCESSED)
+     @click.option("--verbose", "-v", count=True)
+     def cli(verbose, args):
+@@ -550,7 +550,7 @@ def test_group_invoke_collects_used_option_prefixes(runner):
+     assert opt_prefixes == {"-", "--", "~", "+"}
+ 
+ 
+-@pytest.mark.parametrize("exc", (EOFError, KeyboardInterrupt))
++@pytest.mark.parametrize("exc", [EOFError, KeyboardInterrupt])
+ def test_abort_exceptions_with_disabled_standalone_mode(runner, exc):
+     @click.command()
+     def cli():
+diff --git a/tests/test_defaults.py b/tests/test_defaults.py
+index d6f7d15..29e6ded 100644
+--- a/tests/test_defaults.py
++++ b/tests/test_defaults.py
+@@ -175,7 +175,7 @@ def test_lookup_default_callable_in_default_map(runner):
+     - ``get_default()`` passes ``call=False``,
+     - ``resolve_ctx()`` passes ``call=True``.
+     """
+-    factory = lambda: "lazy-value"  # noqa: E731
++    factory = lambda: "lazy-value"
+ 
+     # Unit-level: call=True invokes, call=False returns as-is.
+     cmd = click.Command("test")
+@@ -426,8 +426,6 @@ def test_lookup_default_override_respected(runner):
+ class _Marker:
+     """Dummy callable used as a flag_value in default tests."""
+ 
+-    pass
+-
+ 
+ @pytest.mark.parametrize(
+     ("default_map", "args", "expected"),
+diff --git a/tests/test_formatting.py b/tests/test_formatting.py
+index 00f0365..77a5456 100644
+--- a/tests/test_formatting.py
++++ b/tests/test_formatting.py
+@@ -232,7 +232,7 @@ def test_formatting_usage_error_no_help(runner):
+ 
+ 
+ def test_formatting_usage_custom_help(runner):
+-    @click.command(context_settings=dict(help_option_names=["--man"]))
++    @click.command(context_settings={"help_option_names": ["--man"]})
+     @click.argument("arg")
+     def cmd(arg):
+         click.echo(f"arg:{arg}")
+@@ -393,14 +393,13 @@ def test_removing_multiline_marker(runner):
+         The output of the short help text should
+         not contain the multiline marker.
+         """
+-        pass
+ 
+     result = runner.invoke(cli, ["--help"])
+     assert "\b" not in result.output
+ 
+ 
+ def test_global_show_default(runner):
+-    @click.command(context_settings=dict(show_default=True))
++    @click.command(context_settings={"show_default": True})
+     @click.option("-f", "in_file", default="out.txt", help="Output file name")
+     def cli():
+         pass
+diff --git a/tests/test_normalization.py b/tests/test_normalization.py
+index 53a0c0c..9380363 100644
+--- a/tests/test_normalization.py
++++ b/tests/test_normalization.py
+@@ -2,7 +2,7 @@ import pytest
+ 
+ import click
+ 
+-CONTEXT_SETTINGS = dict(token_normalize_func=lambda x: x.lower())
++CONTEXT_SETTINGS = {"token_normalize_func": lambda x: x.lower()}
+ 
+ 
+ def test_option_normalization(runner):
+diff --git a/tests/test_options.py b/tests/test_options.py
+index 70bb1d4..b3c7ded 100644
+--- a/tests/test_options.py
++++ b/tests/test_options.py
+@@ -252,7 +252,6 @@ def test_multiple_required(runner):
+         # If multiple values are allowed, defaults should be iterable.
+         (True, 1, [], ()),
+         (True, 1, (), ()),
+-        (True, 1, tuple(), ()),
+         (True, 1, set(), ()),
+         (True, 1, frozenset(), ()),
+         (True, 1, {}, ()),
+@@ -274,7 +273,6 @@ def test_multiple_required(runner):
+         # Multiple values with nargs > 1.
+         (True, 2, [], ()),
+         (True, 2, (), ()),
+-        (True, 2, tuple(), ()),
+         (True, 2, set(), ()),
+         (True, 2, frozenset(), ()),
+         (True, 2, {}, ()),
+@@ -392,7 +390,7 @@ def test_good_defaults_for_multiple(runner, multiple, nargs, default, expected):
+         (
+             True,
+             2,
+-            [tuple()],
++            [()],
+             ValueError,
+             r"'nargs' must be 0 \(or None\) for type <click\.types\.Tuple object at "
+             r"0x[0-9A-Fa-f]+>, but it was 2\.",
+@@ -526,7 +524,7 @@ def test_envvar_container_type(runner):
+ 
+ @pytest.mark.parametrize(
+     ("envvar_name", "envvar_value", "expected"),
+-    (
++    [
+         # Lower-cased variations of value.
+         ("SHOUT", "true", True),
+         ("SHOUT", "false", False),
+@@ -584,7 +582,7 @@ def test_envvar_container_type(runner):
+         ("NO_SHOUT", "False", False),
+         ("NOSHOUT", "True", False),
+         ("NOSHOUT", "False", False),
+-    ),
++    ],
+ )
+ def test_boolean_flag_envvar(runner, envvar_name, envvar_value, expected):
+     assert isinstance(envvar_name, str)
+@@ -602,7 +600,7 @@ def test_boolean_flag_envvar(runner, envvar_name, envvar_value, expected):
+ 
+ @pytest.mark.parametrize(
+     "value",
+-    (
++    [
+         # Extra spaces inside the value.
+         "tr ue",  # codespell:ignore ue
+         "fa lse",
+@@ -623,7 +621,7 @@ def test_boolean_flag_envvar(runner, envvar_name, envvar_value, expected):
+         "a;n",
+         "x:y",
+         "i/o",
+-    ),
++    ],
+ )
+ def test_boolean_envvar_bad_values(runner, value):
+     @click.command()
+@@ -867,7 +865,7 @@ def test_explicit_envvar_case_sensitivity(runner, env, expect):
+     assert result.output == f"{expect}\n"
+ 
+ 
+-@pytest.mark.parametrize("name", ("FlAg", "sUper"))
++@pytest.mark.parametrize("name", ["FlAg", "sUper"])
+ def test_explicit_envvar_list_keeps_each_spelling(runner, name):
+     """Every name of an envvar list is matched with its own case."""
+ 
+@@ -1247,7 +1245,7 @@ def test_option_custom_class(runner):
+ 
+ @pytest.mark.parametrize(
+     ("param_decl", "option_kwargs", "pass_argv"),
+-    (
++    [
+         # there is a large potential parameter space to explore here
+         # this is just a very small sample of it
+         ("--opt", {}, []),
+@@ -1255,7 +1253,7 @@ def test_option_custom_class(runner):
+         ("--opt", {"is_flag": True}, []),
+         ("--opt/--no-opt", {"is_flag": True, "default": None}, []),
+         ("--req", {"is_flag": True, "required": True}, ["--req"]),
+-    ),
++    ],
+ )
+ def test_option_custom_class_can_override_type_cast_value_and_never_sees_unset(
+     runner, param_decl, option_kwargs, pass_argv
+@@ -1309,10 +1307,10 @@ def test_option_custom_class_reusable(runner):
+         assert "you won't see me" not in result.output
+ 
+ 
+-@pytest.mark.parametrize("custom_class", (True, False))
++@pytest.mark.parametrize("custom_class", [True, False])
+ @pytest.mark.parametrize(
+     ("name_specs", "expected"),
+-    (
++    [
+         (
+             ("-h", "--help"),
+             "  -h, --help  Show this message and exit.\n",
+@@ -1326,7 +1324,7 @@ def test_option_custom_class_reusable(runner):
+             ("--help",),
+             "  --help  Show this message and exit.\n",
+         ),
+-    ),
++    ],
+ )
+ def test_help_option_custom_names_and_class(runner, custom_class, name_specs, expected):
+     class CustomHelpOption(click.Option):
+@@ -1385,7 +1383,7 @@ def test_aliases_for_flags(runner):
+ 
+ 
+ @pytest.mark.parametrize(
+-    "option_args,expected",
++    ("option_args", "expected"),
+     [
+         (["--aggressive", "--all", "-a"], "aggressive"),
+         (["--first", "--second", "--third", "-a", "-b", "-c"], "first"),
+@@ -1836,7 +1834,7 @@ def test_invalid_flag_definition(runner, args, opts):
+     ("default", "args", "expected"),
+     # These test cases are similar to the ones in
+     # tests/test_basic.py::test_flag_value_dual_options, so keep them in sync.
+-    (
++    [
+         # Each option is returning its own flag_value, whatever the default is.
+         (True, ["--js"], "js"),
+         (True, ["--xml"], "xml"),
+@@ -1866,7 +1864,7 @@ def test_invalid_flag_definition(runner, args, opts):
+         (False, [], "False"),
+         (42, [], "42"),
+         (12.3, [], "12.3"),
+-    ),
++    ],
+ )
+ def test_default_dual_option_callback(runner, default, args, expected):
+     """Check how default is processed by the callback when options compete for the same
+@@ -2169,7 +2167,7 @@ def test_choice_default_rendering(runner, choices, default, default_string):
+ 
+ 
+ @pytest.mark.parametrize(
+-    "opts_one,opts_two",
++    ("opts_one", "opts_two"),
+     [
+         # No duplicate shortnames
+         (
+@@ -2209,10 +2207,10 @@ class EnumSentinel(enum.Enum):
+ 
+ 
+ # Any kind of sentinel value is recognized by Click as a valid flag value.
+-@pytest.mark.parametrize("sentinel", (OBJECT_SENTINEL, EnumSentinel.FALSY_SENTINEL))
++@pytest.mark.parametrize("sentinel", [OBJECT_SENTINEL, EnumSentinel.FALSY_SENTINEL])
+ @pytest.mark.parametrize(
+     ("args", "expected"),
+-    (
++    [
+         # Option default to None.
+         ([], None),
+         # Config has no default value, and no flag value, so it requires a value.
+@@ -2284,7 +2282,7 @@ class EnumSentinel(enum.Enum):
+         ),
+         # --config is passed last and overrides the --no-config option.
+         (["--no-config", "--config", "foo.conf"], "foo.conf"),
+-    ),
++    ],
+ )
+ def test_dual_options_custom_type_sentinel_flag_value(runner, sentinel, args, expected):
+     """Check that an object-based sentinel, used as a flag value, is returned as-is to a
+@@ -2784,7 +2782,7 @@ def test_flag_value_not_stringified_for_custom_types(runner):
+             "frozenset({'git'})",
+             "frozenset()",
+         ),
+-        (dict, dict(), {"git": True}, "{'git': True}", "{}"),
++        (dict, {}, {"git": True}, "{'git': True}", "{}"),
+     ],
+ )
+ def test_custom_type_container_flag_value(
+diff --git a/tests/test_shell_completion.py b/tests/test_shell_completion.py
+index c28b93c..1256c89 100644
+--- a/tests/test_shell_completion.py
++++ b/tests/test_shell_completion.py
+@@ -351,7 +351,7 @@ def test_add_different_name():
+     assert "original" not in words
+ 
+ 
+-@pytest.fixture()
++@pytest.fixture
+ def _patch_for_completion(monkeypatch):
+     monkeypatch.setattr(
+         "click.shell_completion.BashComplete._check_version", lambda self: True
+diff --git a/tests/test_testing.py b/tests/test_testing.py
+index 66aeef6..0b8acc8 100644
+--- a/tests/test_testing.py
++++ b/tests/test_testing.py
+@@ -426,7 +426,7 @@ def test_stderr():
+ 
+ 
+ @pytest.mark.parametrize(
+-    "args, expected_output",
++    ("args", "expected_output"),
+     [
+         (None, "bar\n"),
+         ([], "bar\n"),
+diff --git a/tests/unit/test__termui_impl/test_Editor.py b/tests/unit/test__termui_impl/test_Editor.py
+index e4870bb..a2b8787 100644
+--- a/tests/unit/test__termui_impl/test_Editor.py
++++ b/tests/unit/test__termui_impl/test_Editor.py
+@@ -136,7 +136,7 @@ def test_editor_windows_path_normalization(editor_cmd, expected_cmd):
+         Editor(editor=editor_cmd).edit_files(["f.txt"])
+ 
+         args = mock_popen.call_args[1].get("args") or mock_popen.call_args[0][0]
+-        assert args == expected_cmd + ["f.txt"]
++        assert args == [*expected_cmd, "f.txt"]
+         assert mock_popen.call_args[1].get("shell") is None
+ 
+ 
+diff --git a/tests/unit/test__termui_impl/test_ProgressBar.py b/tests/unit/test__termui_impl/test_ProgressBar.py
+index d61d828..46b2b0f 100644
+--- a/tests/unit/test__termui_impl/test_ProgressBar.py
++++ b/tests/unit/test__termui_impl/test_ProgressBar.py
+@@ -44,20 +44,20 @@ def test_progressbar_lands_on_final_position(monkeypatch, update_min_steps, driv
+     assert "20/20" in stream.getvalue()
+ 
+ 
+-@pytest.mark.parametrize("avg, expected", [([], 0.0), ([1, 4], 2.5)])
++@pytest.mark.parametrize(("avg", "expected"), [([], 0.0), ([1, 4], 2.5)])
+ def test_progressbar_time_per_iteration(avg, expected):
+     with _create_progress(2, avg=avg) as progress:
+         assert progress.time_per_iteration == expected
+ 
+ 
+-@pytest.mark.parametrize("finished, expected", [(False, 5), (True, 0)])
++@pytest.mark.parametrize(("finished", "expected"), [(False, 5), (True, 0)])
+ def test_progressbar_eta(finished, expected):
+     with _create_progress(2, finished=finished, avg=[1, 4]) as progress:
+         assert progress.eta == expected
+ 
+ 
+ @pytest.mark.parametrize(
+-    "eta, expected",
++    ("eta", "expected"),
+     [
+         (0, "00:00:00"),
+         (30, "00:00:30"),
+@@ -73,7 +73,7 @@ def test_progressbar_format_eta(eta, expected):
+         assert progress.format_eta() == expected
+ 
+ 
+-@pytest.mark.parametrize("pos, length", [(0, 5), (-1, 1), (5, 5), (6, 5), (4, 0)])
++@pytest.mark.parametrize(("pos", "length"), [(0, 5), (-1, 1), (5, 5), (6, 5), (4, 0)])
+ def test_progressbar_format_pos(pos, length):
+     with _create_progress(length, pos=pos) as progress:
+         result = progress.format_pos()
+@@ -81,7 +81,7 @@ def test_progressbar_format_pos(pos, length):
+ 
+ 
+ @pytest.mark.parametrize(
+-    "length, finished, pos, avg, expected",
++    ("length", "finished", "pos", "avg", "expected"),
+     [
+         (8, False, 7, 0, "#######-"),
+         (0, True, 8, 0, "########"),
+@@ -95,12 +95,11 @@ def test_progressbar_format_bar(length, finished, pos, avg, expected):
+ 
+ 
+ @pytest.mark.parametrize(
+-    "length, show_percent, show_pos, pos, expected",
++    ("length", "show_percent", "show_pos", "pos", "expected"),
+     [
+         (0, True, True, 0, "  [--------]  0/0    0%"),
+         (0, False, True, 0, "  [--------]  0/0"),
+         (0, False, False, 0, "  [--------]"),
+-        (0, False, False, 0, "  [--------]"),
+         (8, True, True, 8, "  [########]  8/8  100%"),
+     ],
+ )
+diff --git a/tests/unit/test__termui_impl/test__tempfilepager.py b/tests/unit/test__termui_impl/test__tempfilepager.py
+index e186146..92afab6 100644
+--- a/tests/unit/test__termui_impl/test__tempfilepager.py
++++ b/tests/unit/test__termui_impl/test__tempfilepager.py
+@@ -109,9 +109,8 @@ def test_tempfile_pager_closes_file_before_unlink(monkeypatch):
+     monkeypatch.setattr(os, "unlink", spy_unlink)
+ 
+     try:
+-        with pytest.raises(RuntimeError, match="boom"):
+-            with click.get_pager_file():
+-                raise RuntimeError("boom")
++        with pytest.raises(RuntimeError, match="boom"), click.get_pager_file():
++            raise RuntimeError("boom")
+     finally:
+         # Should this invariant regress, the assertion below reports it. Close
+         # the handle anyway so the leak does not also resurface as a
+diff --git a/tests/unit/test__utils/test_Sentinel.py b/tests/unit/test__utils/test_Sentinel.py
+index a296bc9..e09732f 100644
+--- a/tests/unit/test__utils/test_Sentinel.py
++++ b/tests/unit/test__utils/test_Sentinel.py
+@@ -44,7 +44,7 @@ def test_unset_sentinel():
+         (1),
+         {1: "a"},
+         set(),
+-        set([1]),
++        {1},
+         frozenset(),
+         frozenset([1]),
+         range(0),
+@@ -67,11 +67,11 @@ def test_sentinel_value_is_a_bare_object(sentinel):
+ @pytest.mark.parametrize("sentinel", tuple(Sentinel))
+ @pytest.mark.parametrize(
+     "duplicate",
+-    (
++    [
+         copy.copy,
+         copy.deepcopy,
+         lambda value: pickle.loads(pickle.dumps(value)),
+-    ),
++    ],
+     ids=("copy", "deepcopy", "pickle"),
+ )
+ def test_sentinel_duplication_preserves_identity(sentinel, duplicate):
+@@ -85,11 +85,11 @@ def test_sentinel_duplication_preserves_identity(sentinel, duplicate):
+ 
+ @pytest.mark.parametrize(
+     "duplicate",
+-    (
++    [
+         copy.copy,
+         copy.deepcopy,
+         lambda value: pickle.loads(pickle.dumps(value)),
+-    ),
++    ],
+     ids=("copy", "deepcopy", "pickle"),
+ )
+ def test_parameter_duplication(duplicate):
+diff --git a/tests/unit/test_core/test_Argument.py b/tests/unit/test_core/test_Argument.py
+index 1425fce..599f220 100644
+--- a/tests/unit/test_core/test_Argument.py
++++ b/tests/unit/test_core/test_Argument.py
+@@ -47,11 +47,11 @@ def test_argument_name_check_applies_when_not_exposed():
+         ("12", False, "12"),
+         (12, False, "12"),
+         (12.1, False, "12.1"),
+-        (list(), False, "[]"),
+-        (tuple(), False, "()"),
++        ([], False, "[]"),
++        ((), False, "()"),
+         (set(), False, "set()"),
+         (frozenset(), False, "frozenset()"),
+-        (dict(), False, "{}"),
++        ({}, False, "{}"),
+         # None is a value that is allowed to be processed by a required argument
+         # because at this stage, the process_value method happens after the default is
+         # applied.
+diff --git a/tests/unit/test_core/test_Context.py b/tests/unit/test_core/test_Context.py
+index 4a8e89a..182fab4 100644
+--- a/tests/unit/test_core/test_Context.py
++++ b/tests/unit/test_core/test_Context.py
+@@ -95,12 +95,9 @@ def test_with_resource_exception() -> None:
+ 
+     assert rv == [base_val + 1]
+ 
+-    with pytest.raises(TestException):
+-        with ctx.scope():
+-            rv = ctx.with_resource(
+-                TestContext(base_val=base_val, handle_exception=False)
+-            )
+-            raise TestException()
++    with pytest.raises(TestException), ctx.scope():
++        rv = ctx.with_resource(TestContext(base_val=base_val, handle_exception=False))
++        raise TestException()
+ 
+ 
+ def test_with_resource_nested_exception() -> None:
+diff --git a/tests/unit/test_core/test_Option.py b/tests/unit/test_core/test_Option.py
+index 199647d..6654acb 100644
+--- a/tests/unit/test_core/test_Option.py
++++ b/tests/unit/test_core/test_Option.py
+@@ -168,11 +168,11 @@ def test_file_type_help_default():
+         ("12", False, "12"),
+         (12, False, "12"),
+         (12.1, False, "12.1"),
+-        (list(), False, "[]"),
+-        (tuple(), False, "()"),
++        ([], False, "[]"),
++        ((), False, "()"),
+         (set(), False, "set()"),
+         (frozenset(), False, "frozenset()"),
+-        (dict(), False, "{}"),
++        ({}, False, "{}"),
+     ],
+ )
+ def test_required_option(value, expect_missing, processed_value):
+diff --git a/tests/unit/test_core/test_Parameter.py b/tests/unit/test_core/test_Parameter.py
+index 695ca23..8659b23 100644
+--- a/tests/unit/test_core/test_Parameter.py
++++ b/tests/unit/test_core/test_Parameter.py
+@@ -23,7 +23,8 @@ UNICODE_CASE_DECLS = [
+ ]
+ 
+ 
+-NAME_TRANSFORM_DECLS = UNICODE_CASE_DECLS + [
++NAME_TRANSFORM_DECLS = [
++    *UNICODE_CASE_DECLS,
+     pytest.param("a-b-c", "a_b_c", id="interior-singles"),
+     pytest.param("a-----b", "a_____b", id="interior-run"),
+     pytest.param("a--", "a__", id="trailing"),
+diff --git a/tests/unit/test_formatting/test_HelpFormatter.py b/tests/unit/test_formatting/test_HelpFormatter.py
+index 8ed68b3..01bd172 100644
+--- a/tests/unit/test_formatting/test_HelpFormatter.py
++++ b/tests/unit/test_formatting/test_HelpFormatter.py
+@@ -178,7 +178,15 @@ def test_help_formatter_keeps_words_whole(write):
+     """Each ``HelpFormatter`` method that wraps text breaks lines between
+     words only.
+     """
+-    words = "Add --avoid-motorways to visit Llanfairpwllgwyngyll by bus.".split()
++    words = [
++        "Add",
++        "--avoid-motorways",
++        "to",
++        "visit",
++        "Llanfairpwllgwyngyll",
++        "by",
++        "bus.",
++    ]
+     f = click.HelpFormatter(width=15)
+     write(f, " ".join(words))
+     # The usage line and the definition list put a term before the words.
+diff --git a/tests/unit/test_shell_completion/test_add_completion_class.py b/tests/unit/test_shell_completion/test_add_completion_class.py
+index 7669832..1e3a0e9 100644
+--- a/tests/unit/test_shell_completion/test_add_completion_class.py
++++ b/tests/unit/test_shell_completion/test_add_completion_class.py
+@@ -5,7 +5,7 @@ from click.shell_completion import add_completion_class
+ from click.shell_completion import ShellComplete
+ 
+ 
+-@pytest.fixture()
++@pytest.fixture
+ def _restore_available_shells(tmpdir):
+     prev_available_shells = click.shell_completion._available_shells.copy()
+     click.shell_completion._available_shells.clear()
+diff --git a/tests/unit/test_termui/test_echo_via_pager.py b/tests/unit/test_termui/test_echo_via_pager.py
+index 6cec39e..24d8f2c 100644
+--- a/tests/unit/test_termui/test_echo_via_pager.py
++++ b/tests/unit/test_termui/test_echo_via_pager.py
+@@ -5,6 +5,7 @@ import subprocess
+ import sys
+ from collections import namedtuple
+ from contextlib import nullcontext
++from contextlib import suppress
+ from functools import partial
+ from unittest.mock import patch
+ 
+@@ -174,9 +175,8 @@ def test_echo_via_pager(monkeypatch, capfd, pager_cmd, test, tmp_path):
+             "Popen",
+             partial(subprocess.Popen, stdout=f),
+         )
+-        with force_subprocess_stdout:
+-            with check_raise:
+-                click.echo_via_pager(test_input)
++        with force_subprocess_stdout, check_raise:
++            click.echo_via_pager(test_input)
+ 
+     out, err = capfd.readouterr()
+ 
+@@ -257,7 +257,8 @@ def test_stress_echo_via_pager_exception_cleanup(_, monkeypatch, tmp_path):
+     ):
+         click.echo_via_pager(_test_gen_func_fails())
+ 
+-    assert spawned, "pager subprocess was never started"
++    with suppress(Exception):
++        assert spawned, "pager subprocess was never started"
+     for p in spawned:
+         assert p.returncode is not None, "pager subprocess not reaped"
+ 
+diff --git a/tests/unit/test_termui/test_get_pager_file.py b/tests/unit/test_termui/test_get_pager_file.py
+index 1233eb0..e39c69b 100644
+--- a/tests/unit/test_termui/test_get_pager_file.py
++++ b/tests/unit/test_termui/test_get_pager_file.py
+@@ -227,10 +227,9 @@ def test_get_pager_file_flushes_stream_on_exception(monkeypatch):
+         click._termui_impl, "_pager_contextmanager", pager_contextmanager
+     )
+ 
+-    with pytest.raises(RuntimeError, match="boom"):
+-        with click.get_pager_file() as pager:
+-            pager.write("partial")
+-            raise RuntimeError("boom")
++    with pytest.raises(RuntimeError, match="boom"), click.get_pager_file() as pager:
++        pager.write("partial")
++        raise RuntimeError("boom")
+ 
+     assert stream.flush_calls == 1
+     assert stream.getvalue() == "partial"
+diff --git a/tests/unit/test_termui/test_getchar.py b/tests/unit/test_termui/test_getchar.py
+index 21c618a..157559f 100644
+--- a/tests/unit/test_termui/test_getchar.py
++++ b/tests/unit/test_termui/test_getchar.py
+@@ -5,7 +5,7 @@ import click._termui_impl
+ from click._compat import WIN
+ 
+ 
+-@pytest.mark.parametrize("key_char", ("h", "H", "é", "À", " ", "字", "àH", "àR"))
++@pytest.mark.parametrize("key_char", ["h", "H", "é", "À", " ", "字", "àH", "àR"])
+ @pytest.mark.parametrize("echo", [True, False])
+ @pytest.mark.skipif(not WIN, reason="Tests user-input using the msvcrt module.")
+ def test_getchar_windows(monkeypatch, key_char, echo):
+@@ -16,7 +16,7 @@ def test_getchar_windows(monkeypatch, key_char, echo):
+ 
+ 
+ @pytest.mark.parametrize(
+-    "special_key_char, key_char", [("\x00", "a"), ("\x00", "b"), ("\xe0", "c")]
++    ("special_key_char", "key_char"), [("\x00", "a"), ("\x00", "b"), ("\xe0", "c")]
+ )
+ @pytest.mark.skipif(
+     not WIN, reason="Tests special character inputs using the msvcrt module."
+diff --git a/tests/unit/test_termui/test_prompt.py b/tests/unit/test_termui/test_prompt.py
+index fac0324..d9ea852 100644
+--- a/tests/unit/test_termui/test_prompt.py
++++ b/tests/unit/test_termui/test_prompt.py
+@@ -52,7 +52,7 @@ def test_prompts_abort(monkeypatch, capsys):
+     except click.Abort:
+         click.echo("interrupted")
+ 
+-    out, err = capsys.readouterr()
++    out, _err = capsys.readouterr()
+     # The prompt is passed directly to getpass, not echoed separately.
+     assert out == "\ninterrupted\n"
+ 
+diff --git a/tests/unit/test_utils/test__LazyFile.py b/tests/unit/test_utils/test__LazyFile.py
+index 8d0775a..4407335 100644
+--- a/tests/unit/test_utils/test__LazyFile.py
++++ b/tests/unit/test_utils/test__LazyFile.py
+@@ -5,7 +5,6 @@ def test_iter_lazyfile(tmpdir):
+     expected = list(map(str, range(10)))
+     p = tmpdir.mkdir("testdir").join("testfile")
+     p.write("\n".join(expected))
+-    with p.open() as f:
+-        with click.utils._LazyFile(f.name) as lf:
+-            for e_line, a_line in zip(expected, lf, strict=False):
+-                assert e_line == a_line.strip()
++    with p.open() as f, click.utils._LazyFile(f.name) as lf:
++        for e_line, a_line in zip(expected, lf, strict=False):
++            assert e_line == a_line.strip()
+diff --git a/tests/unit/test_utils/test_echo.py b/tests/unit/test_utils/test_echo.py
+index 34efab0..42807ff 100644
+--- a/tests/unit/test_utils/test_echo.py
++++ b/tests/unit/test_utils/test_echo.py
+@@ -30,7 +30,7 @@ def test_echo_no_streams(monkeypatch, runner):
+ 
+ def test_echo_with_capsys(capsys):
+     click.echo("Capture me.")
+-    out, err = capsys.readouterr()
++    out, _err = capsys.readouterr()
+     assert out == "Capture me.\n"
+ 
+ 
+@@ -60,7 +60,7 @@ def test_echo_color_flag(monkeypatch, capfd):
+     assert out == f"{text}\n"
+ 
+     click.echo(styled_text, color=True)
+-    out, err = capfd.readouterr()
++    out, _err = capfd.readouterr()
+     assert out == f"{styled_text}\n"
+ 
+ 

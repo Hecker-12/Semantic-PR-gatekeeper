@@ -1,0 +1,58 @@
+diff --git a/backend/app/core/config.py b/backend/app/core/config.py
+index 095f72e..d48babe 100644
+--- a/backend/app/core/config.py
++++ b/backend/app/core/config.py
+@@ -11,6 +11,8 @@ from pydantic import (
+ )
+ from pydantic_settings import BaseSettings, SettingsConfigDict
+ 
++from app.core.security import validate_jwt_algorithm
++
+ 
+ class Settings(BaseSettings):
+     model_config = SettingsConfigDict(
+@@ -23,6 +25,13 @@ class Settings(BaseSettings):
+     SECRET_KEY: str
+     # 60 minutes * 24 hours * 8 days = 8 days
+     ACCESS_TOKEN_EXPIRE_MINUTES: int = 60 * 24 * 8
++    ACCESS_TOKEN_ALGORITHM: str = "HS256"
++
++    @field_validator("ACCESS_TOKEN_ALGORITHM")
++    @classmethod
++    def _validate_jwt_algorithm(cls, value: str) -> str:
++        return validate_jwt_algorithm(value)
++
+     FRONTEND_HOST: str = "http://localhost:5173"
+     FASTAPI_ENV: Literal["development"] | None = None
+ 
+diff --git a/backend/app/core/security.py b/backend/app/core/security.py
+index b9f88ad..2f2caf8 100644
+--- a/backend/app/core/security.py
++++ b/backend/app/core/security.py
+@@ -16,13 +16,25 @@ password_hash = PasswordHash(
+ )
+ 
+ 
++SUPPORTED_ALGORITHMS = ("HS256", "HS384", "HS512")
+ ALGORITHM = "HS256"
+ 
+ 
++def validate_jwt_algorithm(algorithm: str) -> str:
++    if algorithm not in SUPPORTED_ALGORITHMS:
++        supported = ", ".join(SUPPORTED_ALGORITHMS)
++        raise ValueError(
++            f"Unsupported JWT algorithm {algorithm!r}; expected one of: {supported}"
++        )
++    return algorithm
++
++
+ def create_access_token(subject: str | Any, expires_delta: timedelta) -> str:
+     expire = datetime.now(UTC) + expires_delta
+     to_encode = {"exp": expire, "sub": str(subject)}
+-    encoded_jwt = jwt.encode(to_encode, settings.SECRET_KEY, algorithm=ALGORITHM)
++    encoded_jwt = jwt.encode(
++        to_encode, settings.SECRET_KEY, algorithm=settings.ACCESS_TOKEN_ALGORITHM
++    )
+     return encoded_jwt
+ 
+ 

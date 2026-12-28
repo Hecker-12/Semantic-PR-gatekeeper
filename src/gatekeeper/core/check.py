@@ -36,6 +36,7 @@ from gatekeeper.core.intent_verifier import (
     MAX_INTENT_FILE_BYTES,
     IntentVerificationReport,
     LLMClient,
+    format_layer_rules,
     is_sensitive_path,
     verify_intent,
 )
@@ -688,6 +689,7 @@ def _run_base_diff_check(
             blast_radius=blast_radius,
             findings=filtered_eval.findings,
             file_diffs=file_diffs,
+            layer_rules_text=format_layer_rules(config),
             model=llm_model,
             timeout_s=llm_timeout_s,
             client=llm_client,

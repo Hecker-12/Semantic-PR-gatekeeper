@@ -1,0 +1,17 @@
+{
+  "case_id": "e_cl_10_click_type_checking_only_import",
+  "repo": "click",
+  "base_commit": "fb0a8e1a6283e5267478120a6cc0a01909fff3b0",
+  "category": "clean",
+  "split": "eval",
+  "difficulty": "hard",
+  "hard_reason": "Adds an import edge from `formatting.py` back to `core.py` (which already imports `HelpFormatter`), guarded by `if t.TYPE_CHECKING:` so no runtime cycle exists.",
+  "debatable": false,
+  "debatable_reason": null,
+  "pr_title": "feat: add HelpFormatter.write_context_usage helper",
+  "pr_body": "Adds HelpFormatter.write_context_usage(ctx, args='', prefix=None) in src/click/formatting.py to format a usage line directly from a Click context's command_path.",
+  "expected_files": [],
+  "independent_evidence": "Clean control: `from .core import Context` is inside `if t.TYPE_CHECKING:` (false at runtime) and used only as a type annotation (postponed by `from __future__ import annotations`). Importing `click`, `click.core`, and `click.formatting` succeeds cleanly.",
+  "notes": "",
+  "patch_file": "change.patch"
+}

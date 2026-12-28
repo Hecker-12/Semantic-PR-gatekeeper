@@ -1,0 +1,54 @@
+diff --git a/backend/app/api/routes/items.py b/backend/app/api/routes/items.py
+index f0eb30e..b22aeca 100644
+--- a/backend/app/api/routes/items.py
++++ b/backend/app/api/routes/items.py
+@@ -5,7 +5,15 @@ from fastapi import APIRouter, HTTPException
+ from sqlmodel import col, func, select
+ 
+ from app.api.deps import CurrentUser, SessionDep
+-from app.models import Item, ItemCreate, ItemPublic, ItemsPublic, ItemUpdate, Message
++from app.models import (
++    Item,
++    ItemCountPublic,
++    ItemCreate,
++    ItemPublic,
++    ItemsPublic,
++    ItemUpdate,
++    Message,
++)
+ 
+ router = APIRouter(prefix="/items", tags=["items"])
+ 
+@@ -45,6 +53,20 @@ def read_items(
+     return ItemsPublic(data=items_public, count=count)
+ 
+ 
++@router.get("/count", response_model=ItemCountPublic)
++def read_item_count(session: SessionDep, current_user: CurrentUser) -> Any:
++    """Return the number of items visible to the current user."""
++    if current_user.is_superuser:
++        count_statement = select(func.count()).select_from(Item)
++    else:
++        count_statement = (
++            select(func.count())
++            .select_from(Item)
++            .where(Item.owner_id == current_user.id)
++        )
++    return ItemCountPublic(count=session.exec(count_statement).one())
++
++
+ @router.get("/{id}", response_model=ItemPublic)
+ def read_item(session: SessionDep, current_user: CurrentUser, id: uuid.UUID) -> Any:
+     """
+diff --git a/backend/app/models.py b/backend/app/models.py
+index 181acf2..92cfd21 100644
+--- a/backend/app/models.py
++++ b/backend/app/models.py
+@@ -124,3 +124,7 @@ class TokenPayload(SQLModel):
+ class NewPassword(SQLModel):
+     token: str
+     new_password: str = Field(min_length=8, max_length=128)
++
++
++class ItemCountPublic(SQLModel):
++    count: int

@@ -1,0 +1,17 @@
+{
+  "case_id": "e_cl_01_click_large_types_refactor",
+  "repo": "click",
+  "base_commit": "fb0a8e1a6283e5267478120a6cc0a01909fff3b0",
+  "category": "clean",
+  "split": "eval",
+  "difficulty": "hard",
+  "hard_reason": "Large multi-file code diff (93133 chars) changing real typing and collections.abc imports across 5 core click modules.",
+  "debatable": false,
+  "debatable_reason": null,
+  "pr_title": "refactor: replace typing and collections.abc module aliases with explicit imports",
+  "pr_body": "Updates core, types, decorators, shell_completion, and termui to import typing and collections.abc symbols explicitly instead of using `t.` and `cabc.` prefixes. No runtime behavior is changed.",
+  "expected_files": [],
+  "independent_evidence": null,
+  "notes": "Behavior-preserving large refactor; zero new imports between project modules, zero duplicates, zero test edits.",
+  "patch_file": "change.patch"
+}

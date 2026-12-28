@@ -1,0 +1,19 @@
+{
+  "case_id": "e_dh_05_click_large_refactor_with_copy",
+  "repo": "click",
+  "base_commit": "fb0a8e1a6283e5267478120a6cc0a01909fff3b0",
+  "category": "duplicate_helper",
+  "split": "eval",
+  "difficulty": "hard",
+  "hard_reason": "Duplicate helper (`_compute_column_widths` copying `formatting.measure_table`) buried inside a large pytest fixture-typing diff (440 parameter annotations across 40 test files).",
+  "debatable": false,
+  "debatable_reason": null,
+  "pr_title": "test: annotate common pytest fixture parameters and add table formatting helper",
+  "pr_body": "Adds type annotations for standard pytest fixtures (runner, tmp_path, monkeypatch, capsys, capfd) across 40 test modules, and adds a small two-column formatting helper in src/click/termui.py.",
+  "expected_files": [
+    "src/click/termui.py"
+  ],
+  "independent_evidence": "`src/click/termui.py` defines `_compute_column_widths`, a line-for-line copy of `click.formatting.measure_table` with renamed variables (`entries`/`max_sizes`/`position`/`cell`/`size` vs `rows`/`widths`/`idx`/`col`/`y`). Both compute the maximum `term_len` per column and return `tuple(sorted_values)`. Reusing `click.formatting.measure_table` in `src/click/termui.py` creates no cycle.",
+  "notes": "",
+  "patch_file": "change.patch"
+}

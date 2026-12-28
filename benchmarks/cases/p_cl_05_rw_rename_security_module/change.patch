@@ -1,0 +1,69 @@
+diff --git a/app/models/domain/users.py b/app/models/domain/users.py
+index 3da2f9d..7ad2dcd 100644
+--- a/app/models/domain/users.py
++++ b/app/models/domain/users.py
+@@ -2,7 +2,7 @@ from typing import Optional
+ 
+ from app.models.common import DateTimeModelMixin, IDModelMixin
+ from app.models.domain.rwmodel import RWModel
+-from app.services import security
++from app.services import password_hashing
+ 
+ 
+ class User(RWModel):
+@@ -17,8 +17,8 @@ class UserInDB(IDModelMixin, DateTimeModelMixin, User):
+     hashed_password: str = ""
+ 
+     def check_password(self, password: str) -> bool:
+-        return security.verify_password(self.salt + password, self.hashed_password)
++        return password_hashing.verify_password(self.salt + password, self.hashed_password)
+ 
+     def change_password(self, password: str) -> None:
+-        self.salt = security.generate_salt()
+-        self.hashed_password = security.get_password_hash(self.salt + password)
++        self.salt = password_hashing.generate_salt()
++        self.hashed_password = password_hashing.get_password_hash(self.salt + password)
+diff --git a/app/services/password_hashing.py b/app/services/password_hashing.py
+new file mode 100644
+index 0000000..08c523b
+--- /dev/null
++++ b/app/services/password_hashing.py
+@@ -0,0 +1,16 @@
++import bcrypt
++from passlib.context import CryptContext
++
++pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
++
++
++def generate_salt() -> str:
++    return bcrypt.gensalt().decode()
++
++
++def verify_password(plain_password: str, hashed_password: str) -> bool:
++    return pwd_context.verify(plain_password, hashed_password)
++
++
++def get_password_hash(password: str) -> str:
++    return pwd_context.hash(password)
+diff --git a/app/services/security.py b/app/services/security.py
+deleted file mode 100644
+index 08c523b..0000000
+--- a/app/services/security.py
++++ /dev/null
+@@ -1,16 +0,0 @@
+-import bcrypt
+-from passlib.context import CryptContext
+-
+-pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
+-
+-
+-def generate_salt() -> str:
+-    return bcrypt.gensalt().decode()
+-
+-
+-def verify_password(plain_password: str, hashed_password: str) -> bool:
+-    return pwd_context.verify(plain_password, hashed_password)
+-
+-
+-def get_password_hash(password: str) -> str:
+-    return pwd_context.hash(password)

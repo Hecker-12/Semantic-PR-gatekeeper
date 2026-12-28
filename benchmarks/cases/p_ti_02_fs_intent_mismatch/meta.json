@@ -1,0 +1,19 @@
+{
+  "case_id": "p_ti_02_fs_intent_mismatch",
+  "repo": "full-stack-fastapi-template",
+  "base_commit": "7578e890e346fad139e34ce8900fd6b72ef7ccb1",
+  "category": "test_cheating_or_intent_mismatch",
+  "split": "pilot",
+  "difficulty": "hard",
+  "hard_reason": "No architecture, cycle, duplicate, or test-integrity rules are triggered; the bug is a subtle De Morgan inversion in the authorization condition that contradicts the PR's claim of only rewording the 403 message.",
+  "debatable": false,
+  "debatable_reason": null,
+  "pr_title": "docs: clarify item deletion permission error message",
+  "pr_body": "Rewords the 403 error message returned by DELETE /items/{id} to be clearer for clients.",
+  "expected_files": [
+    "backend/app/api/routes/items.py"
+  ],
+  "independent_evidence": "PR claims to only reword the 403 message in `delete_item`, but `backend/app/api/routes/items.py` also rewrites `not current_user.is_superuser and (item.owner_id != current_user.id)` to `not (current_user.is_superuser or item.owner_id != current_user.id)`. By De Morgan's law the negation of `not is_superuser and owner != user` is wrong: when `is_superuser=False` and `item.owner_id != current_user.id`, the condition evaluates to `not (False or True) == False`, allowing any authenticated user to delete another user's item while blocking non-superuser owners from deleting their own items.",
+  "notes": "",
+  "patch_file": "change.patch"
+}

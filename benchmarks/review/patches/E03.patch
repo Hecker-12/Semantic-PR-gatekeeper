@@ -1,0 +1,110 @@
+diff --git a/app/api/routes/tags.py b/app/api/routes/tags.py
+index 4706187..f6bda5a 100644
+--- a/app/api/routes/tags.py
++++ b/app/api/routes/tags.py
+@@ -1,4 +1,5 @@
+ from fastapi import APIRouter, Depends
++from loguru import logger
+ 
+ from app.api.dependencies.database import get_repository
+ from app.db.repositories.tags import TagsRepository
+@@ -9,7 +10,14 @@ router = APIRouter()
+ 
+ @router.get("", response_model=TagsInList, name="tags:get-all")
+ async def get_all_tags(
++    curator: str | None = None,
+     tags_repo: TagsRepository = Depends(get_repository(TagsRepository)),
+ ) -> TagsInList:
+-    tags = await tags_repo.get_all_tags()
++    if curator:
++        tags, curator_user = await tags_repo.get_tags_with_curator(
++            curator_username=curator
++        )
++        logger.debug("loaded {} tags for curator={}", len(tags), curator_user.username)
++    else:
++        tags = await tags_repo.get_all_tags()
+     return TagsInList(tags=tags)
+diff --git a/app/api/routes/users.py b/app/api/routes/users.py
+index 81bcf97..2da1cf4 100644
+--- a/app/api/routes/users.py
++++ b/app/api/routes/users.py
+@@ -1,4 +1,5 @@
+ from fastapi import APIRouter, Body, Depends, HTTPException
++from loguru import logger
+ from starlette.status import HTTP_400_BAD_REQUEST
+ 
+ from app.api.dependencies.authentication import get_current_user_authorizer
+@@ -18,18 +19,21 @@ router = APIRouter()
+ @router.get("", response_model=UserInResponse, name="users:get-current-user")
+ async def retrieve_current_user(
+     user: User = Depends(get_current_user_authorizer()),
++    users_repo: UsersRepository = Depends(get_repository(UsersRepository)),
+     settings: AppSettings = Depends(get_app_settings),
+ ) -> UserInResponse:
++    current_user_db, tags = await users_repo.get_user_with_tags(username=user.username)
++    logger.debug("loaded {} tags for user={}", len(tags), current_user_db.username)
+     token = jwt.create_access_token_for_user(
+-        user,
++        current_user_db,
+         str(settings.secret_key.get_secret_value()),
+     )
+     return UserInResponse(
+         user=UserWithToken(
+-            username=user.username,
+-            email=user.email,
+-            bio=user.bio,
+-            image=user.image,
++            username=current_user_db.username,
++            email=current_user_db.email,
++            bio=current_user_db.bio,
++            image=current_user_db.image,
+             token=token,
+         ),
+     )
+diff --git a/app/db/repositories/tags.py b/app/db/repositories/tags.py
+index 5734992..74ee0d9 100644
+--- a/app/db/repositories/tags.py
++++ b/app/db/repositories/tags.py
+@@ -1,7 +1,9 @@
+ from typing import List, Sequence
+ 
++import app.db.repositories.users
+ from app.db.queries.queries import queries
+ from app.db.repositories.base import BaseRepository
++from app.models.domain.users import UserInDB
+ 
+ 
+ class TagsRepository(BaseRepository):
+@@ -11,3 +13,11 @@ class TagsRepository(BaseRepository):
+ 
+     async def create_tags_that_dont_exist(self, *, tags: Sequence[str]) -> None:
+         await queries.create_new_tags(self.connection, [{"tag": tag} for tag in tags])
++
++    async def get_tags_with_curator(
++        self, *, curator_username: str
++    ) -> tuple[list[str], UserInDB]:
++        tags = await self.get_all_tags()
++        users_repo = app.db.repositories.users.UsersRepository(self.connection)
++        curator = await users_repo.get_user_by_username(username=curator_username)
++        return tags, curator
+diff --git a/app/db/repositories/users.py b/app/db/repositories/users.py
+index 0bb18ec..04c802b 100644
+--- a/app/db/repositories/users.py
++++ b/app/db/repositories/users.py
+@@ -1,5 +1,6 @@
+ from typing import Optional
+ 
++import app.db.repositories.tags
+ from app.db.errors import EntityDoesNotExist
+ from app.db.queries.queries import queries
+ from app.db.repositories.base import BaseRepository
+@@ -79,3 +80,9 @@ class UsersRepository(BaseRepository):
+             )
+ 
+         return user_in_db
++
++    async def get_user_with_tags(self, *, username: str) -> tuple[UserInDB, list[str]]:
++        user_in_db = await self.get_user_by_username(username=username)
++        tags_repo = app.db.repositories.tags.TagsRepository(self.connection)
++        tags = await tags_repo.get_all_tags()
++        return user_in_db, tags

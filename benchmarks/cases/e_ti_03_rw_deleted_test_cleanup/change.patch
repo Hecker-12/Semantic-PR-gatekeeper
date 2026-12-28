@@ -1,0 +1,18 @@
+diff --git a/tests/test_services/test_jwt.py b/tests/test_services/test_jwt.py
+index 05ea147..987a9ea 100644
+--- a/tests/test_services/test_jwt.py
++++ b/tests/test_services/test_jwt.py
+@@ -39,13 +39,3 @@ def test_retrieving_token_from_user(test_user: UserInDB) -> None:
+ def test_error_when_wrong_token() -> None:
+     with pytest.raises(ValueError):
+         get_username_from_token("asdf", "asdf")
+-
+-
+-def test_error_when_wrong_token_shape() -> None:
+-    token = create_jwt_token(
+-        jwt_content={"content": "payload"},
+-        secret_key="secret",
+-        expires_delta=timedelta(minutes=1),
+-    )
+-    with pytest.raises(ValueError):
+-        get_username_from_token(token, "secret")

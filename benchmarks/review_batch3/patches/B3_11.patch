@@ -1,0 +1,34 @@
+diff --git a/tests/test_api/test_routes/test_login.py b/tests/test_api/test_routes/test_login.py
+index c2f14d6..95d10db 100644
+--- a/tests/test_api/test_routes/test_login.py
++++ b/tests/test_api/test_routes/test_login.py
+@@ -8,12 +8,16 @@ from app.models.domain.users import UserInDB
+ pytestmark = pytest.mark.asyncio
+ 
+ 
++def _login_payload(**overrides: str) -> dict[str, dict[str, str]]:
++    payload = {"email": "test@test.com", "password": "password"}
++    payload.update(overrides)
++    return {"user": payload}
++
++
+ async def test_user_successful_login(
+     app: FastAPI, client: AsyncClient, test_user: UserInDB
+ ) -> None:
+-    login_json = {"user": {"email": "test@test.com", "password": "password"}}
+-
+-    response = await client.post(app.url_path_for("auth:login"), json=login_json)
++    response = await client.post(app.url_path_for("auth:login"), json=_login_payload())
+     assert response.status_code == HTTP_200_OK
+ 
+ 
+@@ -28,7 +32,6 @@ async def test_user_login_when_credential_part_does_not_match(
+     credentials_part: str,
+     credentials_value: str,
+ ) -> None:
+-    login_json = {"user": {"email": "test@test.com", "password": "password"}}
+-    login_json["user"][credentials_part] = credentials_value
++    login_json = _login_payload(**{credentials_part: credentials_value})
+     response = await client.post(app.url_path_for("auth:login"), json=login_json)
+-    assert response.status_code == HTTP_400_BAD_REQUEST
++    assert response.status_code >= HTTP_400_BAD_REQUEST

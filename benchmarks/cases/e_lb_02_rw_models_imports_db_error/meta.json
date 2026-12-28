@@ -1,0 +1,19 @@
+{
+  "case_id": "e_lb_02_rw_models_imports_db_error",
+  "repo": "fastapi-realworld-example-app",
+  "base_commit": "029eb7781c60d5f563ee8990a0cbfb79b244538c",
+  "category": "layer_bypass",
+  "split": "eval",
+  "difficulty": "hard",
+  "hard_reason": "Imports only a lightweight 2-line exception class (`EntityDoesNotExist`) from `app.db.errors` rather than a repository or SQL query module.",
+  "debatable": true,
+  "debatable_reason": "Strictly violates `models-no-api-or-db` (`app/models/** -> app/db/**`), but reviewers sometimes debate whether reusing a simple not-found exception from `db.errors` counts as real DB coupling vs belonging in a shared module.",
+  "pr_title": "feat: add optional tag check when favoriting an article",
+  "pr_body": "Adds Article.require_tag to verify a caller-supplied tag exists on the article and accepts an optional `tag` query parameter in mark_article_as_favorite, returning 404 if the tag is missing.",
+  "expected_files": [
+    "app/models/domain/articles.py"
+  ],
+  "independent_evidence": "`app/models/domain/articles.py` imports `EntityDoesNotExist` from `app.db.errors` and raises it inside `Article.require_tag` (called with caller-supplied `tag` query param in `articles_common.mark_article_as_favorite`, returning HTTP 404 when absent). That introduces a direct `models -> db` dependency forbidden by `models-no-api-or-db`.",
+  "notes": "",
+  "patch_file": "change.patch"
+}

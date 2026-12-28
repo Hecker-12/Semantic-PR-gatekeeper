@@ -1,0 +1,23 @@
+diff --git a/backend/app/api/deps.py b/backend/app/api/deps.py
+index 5f28ec6..ef0b281 100644
+--- a/backend/app/api/deps.py
++++ b/backend/app/api/deps.py
+@@ -55,3 +55,18 @@ def get_current_active_superuser(current_user: CurrentUser) -> User:
+             status_code=403, detail="The user doesn't have enough privileges"
+         )
+     return current_user
++
++
++def decode_recovery_token(raw_token: str) -> str | None:
++    try:
++        payload = jwt.decode(
++            raw_token,
++            settings.SECRET_KEY,
++            algorithms=[security.ALGORITHM],
++        )
++    except InvalidTokenError:
++        return None
++    subject = payload.get("sub")
++    if subject is None:
++        return None
++    return str(subject)

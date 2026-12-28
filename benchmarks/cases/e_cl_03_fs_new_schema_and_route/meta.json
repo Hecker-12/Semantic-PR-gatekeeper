@@ -1,0 +1,17 @@
+{
+  "case_id": "e_cl_03_fs_new_schema_and_route",
+  "repo": "full-stack-fastapi-template",
+  "base_commit": "7578e890e346fad139e34ce8900fd6b72ef7ccb1",
+  "category": "clean",
+  "split": "eval",
+  "difficulty": "standard",
+  "hard_reason": null,
+  "debatable": false,
+  "debatable_reason": null,
+  "pr_title": "feat: add GET /items/count endpoint",
+  "pr_body": "Adds an ItemCountPublic response schema and a GET /items/count route returning the total item count for superusers or owned item count for regular users.",
+  "expected_files": [],
+  "independent_evidence": null,
+  "notes": "Follows all layer rules (`api -> models`), matches stated intent, respects ownership filtering.",
+  "patch_file": "change.patch"
+}

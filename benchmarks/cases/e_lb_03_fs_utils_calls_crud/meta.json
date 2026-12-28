@@ -1,0 +1,19 @@
+{
+  "case_id": "e_lb_03_fs_utils_calls_crud",
+  "repo": "full-stack-fastapi-template",
+  "base_commit": "7578e890e346fad139e34ce8900fd6b72ef7ccb1",
+  "category": "layer_bypass",
+  "split": "eval",
+  "difficulty": "standard",
+  "hard_reason": null,
+  "debatable": true,
+  "debatable_reason": "Its label depends on the `utils-no-api-or-crud` layer rule we defined; keeping email-lookup-and-send together in `app/utils.py` is a plausible design choice outside that declared boundary.",
+  "pr_title": "refactor: extract send_password_reset_if_registered into app.utils",
+  "pr_body": "Moves the user lookup, reset-token generation, email rendering, and send sequence from login.recover_password into app.utils.send_password_reset_if_registered.",
+  "expected_files": [
+    "backend/app/utils.py"
+  ],
+  "independent_evidence": "`backend/app/utils.py` adds `from app import crud` and calls `crud.get_user_by_email` inside `send_password_reset_if_registered` (called from `login.recover_password`), violating `utils-no-api-or-crud`.",
+  "notes": "",
+  "patch_file": "change.patch"
+}

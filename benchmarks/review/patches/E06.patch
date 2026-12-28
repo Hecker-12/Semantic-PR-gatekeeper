@@ -1,0 +1,53 @@
+diff --git a/app/api/routes/articles/articles_common.py b/app/api/routes/articles/articles_common.py
+index 3edd297..39fb1f3 100644
+--- a/app/api/routes/articles/articles_common.py
++++ b/app/api/routes/articles/articles_common.py
+@@ -4,6 +4,7 @@ from starlette import status
+ from app.api.dependencies.articles import get_article_by_slug_from_path
+ from app.api.dependencies.authentication import get_current_user_authorizer
+ from app.api.dependencies.database import get_repository
++from app.db.errors import EntityDoesNotExist
+ from app.db.repositories.articles import ArticlesRepository
+ from app.models.domain.articles import Article
+ from app.models.domain.users import User
+@@ -50,10 +51,20 @@ async def get_articles_for_user_feed(
+     name="articles:mark-article-favorite",
+ )
+ async def mark_article_as_favorite(
++    tag: str | None = Query(default=None),
+     article: Article = Depends(get_article_by_slug_from_path),
+     user: User = Depends(get_current_user_authorizer()),
+     articles_repo: ArticlesRepository = Depends(get_repository(ArticlesRepository)),
+ ) -> ArticleInResponse:
++    if tag is not None:
++        try:
++            article.require_tag(tag)
++        except EntityDoesNotExist as exc:
++            raise HTTPException(
++                status_code=status.HTTP_404_NOT_FOUND,
++                detail=str(exc),
++            ) from exc
++
+     if not article.favorited:
+         await articles_repo.add_article_into_favorites(article=article, user=user)
+ 
+diff --git a/app/models/domain/articles.py b/app/models/domain/articles.py
+index 0c032bd..7e961a0 100644
+--- a/app/models/domain/articles.py
++++ b/app/models/domain/articles.py
+@@ -1,5 +1,6 @@
+ from typing import List
+ 
++from app.db.errors import EntityDoesNotExist
+ from app.models.common import DateTimeModelMixin, IDModelMixin
+ from app.models.domain.profiles import Profile
+ from app.models.domain.rwmodel import RWModel
+@@ -14,3 +15,8 @@ class Article(IDModelMixin, DateTimeModelMixin, RWModel):
+     author: Profile
+     favorited: bool
+     favorites_count: int
++
++    def require_tag(self, tag: str) -> str:
++        if tag not in self.tags:
++            raise EntityDoesNotExist(f"tag {tag!r} not found on article {self.slug}")
++        return tag

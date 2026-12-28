@@ -1,0 +1,14 @@
+diff --git a/app/services/comments.py b/app/services/comments.py
+index 33f220e..55532e1 100644
+--- a/app/services/comments.py
++++ b/app/services/comments.py
+@@ -4,3 +4,9 @@ from app.models.domain.users import User
+ 
+ def check_user_can_modify_comment(comment: Comment, user: User) -> bool:
+     return comment.author.username == user.username
++
++
++def get_comment_article_slug(title: str) -> str:
++    from app.services.articles import get_slug_for_article
++
++    return get_slug_for_article(title)

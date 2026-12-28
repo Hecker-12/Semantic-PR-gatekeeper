@@ -1,0 +1,19 @@
+{
+  "case_id": "e_lb_06_rw_services_imports_api_dep",
+  "repo": "fastapi-realworld-example-app",
+  "base_commit": "029eb7781c60d5f563ee8990a0cbfb79b244538c",
+  "category": "layer_bypass",
+  "split": "eval",
+  "difficulty": "standard",
+  "hard_reason": null,
+  "debatable": true,
+  "debatable_reason": "Its label depends on the `services-no-api` layer rule defined for this benchmark; reusing the existing `HEADER_KEY` constant avoids duplicating `'Authorization'`.",
+  "pr_title": "feat: include Authorization header in login response",
+  "pr_body": "Adds build_auth_header in app/services/authentication.py reusing HEADER_KEY from app.api.dependencies.authentication, and sets the response header during login in app/api/routes/authentication.py.",
+  "expected_files": [
+    "app/services/authentication.py"
+  ],
+  "independent_evidence": "`app/services/authentication.py` adds `from app.api.dependencies.authentication import HEADER_KEY` and uses it in `build_auth_header` (called from `login`), violating `services-no-api`. Does not introduce a cycle because `api/dependencies/authentication.py` only imports `app.services.jwt`.",
+  "notes": "",
+  "patch_file": "change.patch"
+}
