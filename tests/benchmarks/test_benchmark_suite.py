@@ -529,6 +529,7 @@ def test_evaluate_uses_structured_fields_only_never_reviewer_focus_points() -> N
         DynamicImportLayerVerdict,
         IntentVerificationResult,
         TestCheatingFlag,
+        UndisclosedBehaviorChange,
     )
 
     empty_det = {c: CategoryPrediction() for c in VIOLATION_CATEGORIES}
@@ -539,6 +540,12 @@ def test_evaluate_uses_structured_fields_only_never_reviewer_focus_points() -> N
         scope_creep_files=(),
         test_cheating_flags=(
             TestCheatingFlag(file="tests/unit/test_a.py", reason="Weakened assert"),
+        ),
+        undisclosed_behavior_changes=(
+            UndisclosedBehaviorChange(
+                file="./backend\\app/api/routes/login.py",
+                reason="Changed 400 error to 404 enabling user enumeration.",
+            ),
         ),
         dynamic_import_layer_verdicts=(
             DynamicImportLayerVerdict(
@@ -561,6 +568,14 @@ def test_evaluate_uses_structured_fields_only_never_reviewer_focus_points() -> N
     )
     preds = _map_det_llm_predictions(empty_det, llm_res)
     assert preds["test_cheating_or_intent_mismatch"].detected is True
-    assert preds["test_cheating_or_intent_mismatch"].files == ("tests/unit/test_a.py",)
+    assert preds["test_cheating_or_intent_mismatch"].files == (
+        "backend/app/api/routes/login.py",
+        "tests/unit/test_a.py",
+    )
+    assert any(
+        "[llm:undisclosed_behavior]" in ev
+        and "backend/app/api/routes/login.py" in ev
+        for ev in preds["test_cheating_or_intent_mismatch"].evidence
+    )
     assert preds["layer_bypass"].detected is True
     assert preds["layer_bypass"].files == ("backend/app/core/security.py",)

@@ -17,6 +17,7 @@ from gatekeeper.core.intent_verifier import (
     IntentVerificationReport,
     IntentVerificationResult,
     TestCheatingFlag,
+    UndisclosedBehaviorChange,
 )
 from gatekeeper.core.rules import EvaluationResult, Finding
 
@@ -441,12 +442,19 @@ def test_cli_renders_partial_review_and_escapes_llm_output(
                 test_cheating_flags=(
                     TestCheatingFlag(file="tests/test_a.py", reason="Deleted assert in [test_a]"),
                 ),
+                undisclosed_behavior_changes=(
+                    UndisclosedBehaviorChange(
+                        file="app/login.py",
+                        reason="Changed *400* to | `404` for [unknown] <user>",
+                    ),
+                ),
                 semantic_risk_score=95,
                 reviewer_focus_points=("Check `auth` & <script> tags",),
             ),
             warnings=(
                 "PARTIAL REVIEW: Some PR content was omitted or truncated and was not reviewed by the LLM.",
                 "Dropped 1 path(s) from scope_creep_files not present in the diff.",
+                "Dropped 1 item(s) from undisclosed_behavior_changes not present in the diff.",
             ),
             truncated=("omitted 3 diff hunk(s) due to size limit (20000 -> 12000 chars)",),
             is_partial=True,
@@ -455,6 +463,7 @@ def test_cli_renders_partial_review_and_escapes_llm_output(
             secret_hunks_skipped=0,
             secrets_redacted=2,
             dropped_scope_creep_files=1,
+            dropped_undisclosed_behavior_files=1,
         ),
     )
     monkeypatch.setattr(cli_main, "run_check", lambda *args, **kwargs: fake_result)
@@ -480,6 +489,8 @@ def test_cli_renders_partial_review_and_escapes_llm_output(
     assert "[red]Injected[/red]" in text_res.output
     assert "Semantic risk score: 95/100" in text_res.output
     assert "Dropped 1 path(s) from scope_creep_files" in text_res.output
+    assert "Undisclosed behavior change: app/login.py: Changed *400* to | `404` for [unknown] <user>" in text_res.output
+    assert "Out-of-diff undisclosed behavior changes dropped: 1" in text_res.output
 
     md_res = runner.invoke(
         cli_main.app,
@@ -502,7 +513,64 @@ def test_cli_renders_partial_review_and_escapes_llm_output(
     assert r"omitted 3 diff hunk\(s\) due to size limit" in md_res.output
     assert r"\[red\]Injected\[/red\]" in md_res.output
     assert r"\<script\>" in md_res.output
+    assert "- Undisclosed behavior changes:" in md_res.output
+    assert (
+        r"app/login.py: Changed \*400\* to \| \`404\` for \[unknown\] \<user\>"
+        in md_res.output
+    )
+    assert "- Out-of-diff undisclosed behavior changes dropped: 1" in md_res.output
     assert "PASSED" in md_res.output or "Files checked: 1" in md_res.output
+
+
+def test_cli_renders_no_undisclosed_behavior_changes(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    intent = tmp_path / "intent.txt"
+    intent.write_text("Small update.", encoding="utf-8")
+
+    fake_result = CheckResult(
+        files_checked=1,
+        files_excluded=0,
+        evaluation=EvaluationResult(findings=(), passed=True),
+        preexisting_hidden=0,
+        blast_radius=(),
+        intent_verification=IntentVerificationReport(
+            model="gemini-3.5-flash-lite",
+            result=IntentVerificationResult(
+                intent_alignment="aligned",
+                intent_summary="Clean refactor.",
+                semantic_risk_score=5,
+            ),
+            payload_chars=400,
+        ),
+    )
+    monkeypatch.setattr(cli_main, "run_check", lambda *args, **kwargs: fake_result)
+
+    text_res = runner.invoke(
+        cli_main.app,
+        ["check", "--path", str(tmp_path), "--base", "main", "--llm", "--intent-file", str(intent)],
+    )
+    assert text_res.exit_code == 0
+    assert "Undisclosed behavior changes: none" in text_res.output
+
+    md_res = runner.invoke(
+        cli_main.app,
+        [
+            "check",
+            "--path",
+            str(tmp_path),
+            "--base",
+            "main",
+            "--llm",
+            "--intent-file",
+            str(intent),
+            "--format",
+            "markdown",
+        ],
+    )
+    assert md_res.exit_code == 0
+    assert "- Undisclosed behavior changes: none" in md_res.output
 
 
 def test_cli_llm_warning_does_not_change_exit_code(

@@ -24,6 +24,7 @@ from gatekeeper.core.intent_verifier import (
     DynamicImportLayerVerdict,
     IntentVerificationResult,
     TestCheatingFlag,
+    UndisclosedBehaviorChange,
     build_response_json_schema,
     build_verification_payload,
     format_layer_rules,
@@ -93,6 +94,7 @@ def _valid_reply(**overrides: Any) -> str:
         "intent_summary": "Adds a small pricing helper as requested.",
         "scope_creep_files": [],
         "test_cheating_flags": [],
+        "undisclosed_behavior_changes": [],
         "dynamic_import_layer_verdicts": [],
         "semantic_risk_score": 12,
         "reviewer_focus_points": ["Verify rounding behavior."],
@@ -570,17 +572,25 @@ def test_strict_schema_validation_and_gemini_schema_helper() -> None:
         "intent_summary",
         "scope_creep_files",
         "test_cheating_flags",
+        "undisclosed_behavior_changes",
         "dynamic_import_layer_verdicts",
         "semantic_risk_score",
         "reviewer_focus_points",
     }
+    assert "undisclosed_behavior_changes" in schema["required"]
     assert "additionalProperties" not in schema
 
-    # test_cheating_flags entries must be strict {file, reason} objects.
+    # test_cheating_flags and undisclosed_behavior_changes entries must be strict {file, reason} objects.
     valid_with_flags = IntentVerificationResult.model_validate_json(
         _valid_reply(
             test_cheating_flags=[
                 {"file": "tests/test_a.py", "reason": "Weakened equality check"}
+            ],
+            undisclosed_behavior_changes=[
+                {
+                    "file": "app/api/routes/login.py",
+                    "reason": "Changed 400 Invalid token to 404 User not found.",
+                }
             ],
             dynamic_import_layer_verdicts=[
                 {
@@ -597,6 +607,12 @@ def test_strict_schema_validation_and_gemini_schema_helper() -> None:
     assert valid_with_flags.test_cheating_flags == (
         TestCheatingFlag(file="tests/test_a.py", reason="Weakened equality check"),
     )
+    assert valid_with_flags.undisclosed_behavior_changes == (
+        UndisclosedBehaviorChange(
+            file="app/api/routes/login.py",
+            reason="Changed 400 Invalid token to 404 User not found.",
+        ),
+    )
     assert valid_with_flags.dynamic_import_layer_verdicts == (
         DynamicImportLayerVerdict(
             file="app/core/security.py",
@@ -610,6 +626,7 @@ def test_strict_schema_validation_and_gemini_schema_helper() -> None:
     valid = IntentVerificationResult.model_validate_json(_valid_reply(), strict=True)
     assert valid.intent_alignment == "aligned"
     assert valid.semantic_risk_score == 12
+    assert valid.undisclosed_behavior_changes == ()
 
     # Extra field rejected.
     with pytest.raises(Exception):
@@ -630,6 +647,13 @@ def test_strict_schema_validation_and_gemini_schema_helper() -> None:
         _valid_reply(
             test_cheating_flags=[
                 {"file": "tests/test_a.py", "reason": "x", "extra": 1}
+            ]
+        ),
+        _valid_reply(undisclosed_behavior_changes=["free text is rejected"]),
+        _valid_reply(undisclosed_behavior_changes=[{"file": "app/api/routes/login.py"}]),
+        _valid_reply(
+            undisclosed_behavior_changes=[
+                {"file": "app/api/routes/login.py", "reason": "x", "extra": 1}
             ]
         ),
     ):
@@ -667,6 +691,72 @@ def test_verify_intent_filters_out_of_diff_test_cheating_flag_files() -> None:
     )
     assert report.dropped_test_cheating_files == 2
     assert any("test_cheating_flags" in w for w in report.warnings)
+
+
+def test_verify_intent_filters_out_of_diff_undisclosed_behavior_changes_and_requires_schema_field() -> None:
+    fake = FakeLLMClient(
+        _valid_reply(
+            intent_alignment="partial",
+            undisclosed_behavior_changes=[
+                {
+                    "file": "./app\\api/routes/login.py",
+                    "reason": "Returns 404 instead of 400 for unknown email.",
+                },
+                {
+                    "file": "app/api/routes/login.py",
+                    "reason": "Returns 404 instead of 400 for unknown email.",
+                },
+                {
+                    "file": "app/ghost.py",
+                    "reason": "Hallucinated file not in diff.",
+                },
+                {
+                    "file": ".env",
+                    "reason": "Sensitive file omitted from payload.",
+                },
+            ],
+            semantic_risk_score=60,
+        )
+    )
+    report = verify_intent(
+        intent_text="Clean up login helper.",
+        changed_files=[
+            ("app/api/routes/login.py", "modified"),
+            (".env", "modified"),
+        ],
+        blast_radius=[],
+        findings=[],
+        file_diffs={},
+        client=fake,
+    )
+    assert len(fake.calls) == 1
+    sent_schema = fake.calls[0]["json_schema"]
+    assert "undisclosed_behavior_changes" in sent_schema["required"]
+    assert report.result is not None
+    assert report.result.undisclosed_behavior_changes == (
+        UndisclosedBehaviorChange(
+            file="app/api/routes/login.py",
+            reason="Returns 404 instead of 400 for unknown email.",
+        ),
+    )
+    assert report.dropped_undisclosed_behavior_files == 2
+    assert any("undisclosed_behavior_changes" in w for w in report.warnings)
+
+
+def test_system_instruction_defines_undisclosed_behavior_changes_exclusions() -> None:
+    payload = build_verification_payload(
+        intent_text="Refactor login handler.",
+        changed_files=[("app/api/routes/login.py", "modified")],
+        blast_radius=[],
+        findings=[],
+        file_diffs={},
+    )
+    inst = payload.system_instruction.lower()
+    assert "undisclosed_behavior_changes" in inst
+    assert "runtime behavior" in inst
+    assert "refactor" in inst
+    assert "formatting" in inst
+    assert "undisclosed_behavior_changes[].file" in inst
 
 
 def test_system_instruction_separates_intent_alignment_from_arch_rules() -> None:

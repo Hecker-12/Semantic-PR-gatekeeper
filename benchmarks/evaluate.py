@@ -114,6 +114,10 @@ def _map_det_llm_predictions(
     for flag in llm_res.test_cheating_flags:
         ti_files.add(_norm_path(flag.file))
         ti_ev.append(f"[llm:test_cheating] {flag.file}: {flag.reason}")
+    for item in llm_res.undisclosed_behavior_changes:
+        norm = _norm_path(item.file)
+        ti_files.add(norm)
+        ti_ev.append(f"[llm:undisclosed_behavior] {norm}: {item.reason}")
     if llm_res.scope_creep_files:
         for path in llm_res.scope_creep_files:
             ti_files.add(_norm_path(path))

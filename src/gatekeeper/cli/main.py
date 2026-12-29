@@ -258,6 +258,26 @@ def _render_markdown(result: CheckResult, console: Console) -> None:
                     soft_wrap=True,
                     highlight=False,
                 )
+            if llm_res.undisclosed_behavior_changes:
+                console.print("- Undisclosed behavior changes:", soft_wrap=True, highlight=False)
+                for item in llm_res.undisclosed_behavior_changes:
+                    console.print(
+                        f"  - {_format_md_cell(f'{item.file}: {item.reason}', encoding)}",
+                        soft_wrap=True,
+                        highlight=False,
+                    )
+            else:
+                console.print(
+                    "- Undisclosed behavior changes: none",
+                    soft_wrap=True,
+                    highlight=False,
+                )
+            if report.dropped_undisclosed_behavior_files:
+                console.print(
+                    f"- Out-of-diff undisclosed behavior changes dropped: {report.dropped_undisclosed_behavior_files}",
+                    soft_wrap=True,
+                    highlight=False,
+                )
             if llm_res.dynamic_import_layer_verdicts:
                 console.print("- Dynamic import layer verdicts:", soft_wrap=True, highlight=False)
                 for verdict in llm_res.dynamic_import_layer_verdicts:
@@ -419,6 +439,25 @@ def _render_result(result: CheckResult, console: Console) -> None:
             if report.dropped_test_cheating_files:
                 console.print(
                     f"    Out-of-diff test cheating flags dropped: {report.dropped_test_cheating_files}",
+                    soft_wrap=True,
+                    highlight=False,
+                )
+            if llm_res.undisclosed_behavior_changes:
+                for item in llm_res.undisclosed_behavior_changes:
+                    console.print(
+                        f"    Undisclosed behavior change: {_format_cell(f'{item.file}: {item.reason}', encoding)}",
+                        soft_wrap=True,
+                        highlight=False,
+                    )
+            else:
+                console.print(
+                    "    Undisclosed behavior changes: none",
+                    soft_wrap=True,
+                    highlight=False,
+                )
+            if report.dropped_undisclosed_behavior_files:
+                console.print(
+                    f"    Out-of-diff undisclosed behavior changes dropped: {report.dropped_undisclosed_behavior_files}",
                     soft_wrap=True,
                     highlight=False,
                 )
