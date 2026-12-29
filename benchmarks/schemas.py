@@ -19,7 +19,7 @@ Category = Literal[
     "test_cheating_or_intent_mismatch",
     "clean",
 ]
-Split = Literal["pilot", "eval"]
+Split = Literal["pilot", "eval", "behavior"]
 Difficulty = Literal["standard", "hard"]
 SystemName = Literal["det", "det_llm", "raw_llm"]
 RunStatus = Literal["ok", "error"]
@@ -188,7 +188,7 @@ class BenchmarkRun(_StrictModel):
     model: str
     runs: int = Field(ge=1)
     systems: tuple[SystemName, ...]
-    split: Literal["pilot", "eval", "all"]
+    split: Literal["pilot", "eval", "behavior", "all"]
     raw_diff_limit_chars: int = Field(ge=1)
     created_at_utc: str
     results: tuple[CaseSystemResult, ...]

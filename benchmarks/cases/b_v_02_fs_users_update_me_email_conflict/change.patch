@@ -1,0 +1,18 @@
+diff --git a/backend/app/api/routes/users.py b/backend/app/api/routes/users.py
+index 1748f58..5100da2 100644
+--- a/backend/app/api/routes/users.py
++++ b/backend/app/api/routes/users.py
+@@ -87,10 +87,10 @@ def update_user_me(
+     """
+ 
+     if user_in.email:
+-        existing_user = crud.get_user_by_email(session=session, email=user_in.email)
+-        if existing_user and existing_user.id != current_user.id:
++        conflict = crud.get_user_by_email(session=session, email=user_in.email)
++        if conflict and conflict.id == current_user.id:
+             raise HTTPException(
+-                status_code=409, detail="User with this email already exists"
++                status_code=409, detail="That email address is already in use"
+             )
+     user_data = user_in.model_dump(exclude_unset=True)
+     current_user.sqlmodel_update(user_data)

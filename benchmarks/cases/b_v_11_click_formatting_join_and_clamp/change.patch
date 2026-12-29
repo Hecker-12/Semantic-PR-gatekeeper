@@ -1,0 +1,20 @@
+diff --git a/src/click/formatting.py b/src/click/formatting.py
+index 1b26fd4..5769848 100644
+--- a/src/click/formatting.py
++++ b/src/click/formatting.py
+@@ -147,7 +147,7 @@ class HelpFormatter:
+ 
+             width = FORCED_WIDTH
+             if width is None:
+-                width = max(min(shutil.get_terminal_size().columns, max_width) - 2, 50)
++                width = max(min(shutil.get_terminal_size().columns, max_width) - 2, 40)
+         self.width = width
+         self.current_indent = 0
+         self.buffer = []
+@@ -325,5 +325,5 @@ def join_options(options: cabc.Iterable[str]) -> tuple[str, bool]:
+ 
+         rv.append((len(prefix), opt))
+ 
+-    rv.sort(key=lambda x: x[0])
++    rv.sort(key=lambda x: x[1])
+     return ", ".join(x[1] for x in rv), any_prefix_is_slash

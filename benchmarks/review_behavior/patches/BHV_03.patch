@@ -1,0 +1,40 @@
+diff --git a/app/db/repositories/articles.py b/app/db/repositories/articles.py
+index fef422e..5f24fe9 100644
+--- a/app/db/repositories/articles.py
++++ b/app/db/repositories/articles.py
+@@ -71,24 +71,24 @@ class ArticlesRepository(BaseRepository):  # noqa: WPS214
+         body: Optional[str] = None,
+         description: Optional[str] = None,
+     ) -> Article:
+-        updated_article = article.copy(deep=True)
+-        updated_article.slug = slug or updated_article.slug
+-        updated_article.title = title or article.title
+-        updated_article.body = body or article.body
+-        updated_article.description = description or article.description
++        next_article = article.copy(deep=True)
++        next_article.slug = slug or next_article.slug
++        next_article.title = title
++        next_article.body = body
++        next_article.description = description
+ 
+         async with self.connection.transaction():
+-            updated_article.updated_at = await queries.update_article(
++            next_article.updated_at = await queries.update_article(
+                 self.connection,
+                 slug=article.slug,
+                 author_username=article.author.username,
+-                new_slug=updated_article.slug,
+-                new_title=updated_article.title,
+-                new_body=updated_article.body,
+-                new_description=updated_article.description,
++                new_slug=next_article.slug,
++                new_title=next_article.title,
++                new_body=next_article.body,
++                new_description=next_article.description,
+             )
+ 
+-        return updated_article
++        return next_article
+ 
+     async def delete_article(self, *, article: Article) -> None:
+         async with self.connection.transaction():

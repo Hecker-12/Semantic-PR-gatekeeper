@@ -463,7 +463,7 @@ def run_benchmark(
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Run Gatekeeper Phase 3A benchmark suite.")
-    parser.add_argument("--split", choices=["pilot", "eval", "all"], default="pilot")
+    parser.add_argument("--split", choices=["pilot", "eval", "behavior", "all"], default="pilot")
     parser.add_argument("--systems", default="det,det_llm,raw_llm")
     parser.add_argument("--runs", type=int, default=1)
     parser.add_argument("--model", default=DEFAULT_MODEL)

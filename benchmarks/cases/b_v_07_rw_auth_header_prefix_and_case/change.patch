@@ -1,0 +1,25 @@
+diff --git a/app/api/dependencies/authentication.py b/app/api/dependencies/authentication.py
+index dbc8d48..28b885e 100644
+--- a/app/api/dependencies/authentication.py
++++ b/app/api/dependencies/authentication.py
+@@ -47,14 +47,16 @@ def _get_authorization_header(
+     api_key: str = Security(RWAPIKeyHeader(name=HEADER_KEY)),
+     settings: AppSettings = Depends(get_app_settings),
+ ) -> str:
+-    try:
+-        token_prefix, token = api_key.split(" ")
+-    except ValueError:
++    parts = api_key.split(" ")
++    if len(parts) == 1:
++        return parts[0]
++    if len(parts) != 2:
+         raise HTTPException(
+             status_code=status.HTTP_403_FORBIDDEN,
+             detail=strings.WRONG_TOKEN_PREFIX,
+         )
+-    if token_prefix != settings.jwt_token_prefix:
++    token_prefix, token = parts
++    if token_prefix.lower() != settings.jwt_token_prefix.lower():
+         raise HTTPException(
+             status_code=status.HTTP_403_FORBIDDEN,
+             detail=strings.WRONG_TOKEN_PREFIX,

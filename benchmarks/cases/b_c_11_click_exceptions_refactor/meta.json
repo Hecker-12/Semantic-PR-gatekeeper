@@ -1,0 +1,17 @@
+{
+  "case_id": "b_c_11_click_exceptions_refactor",
+  "repo": "click",
+  "base_commit": "fb0a8e1a6283e5267478120a6cc0a01909fff3b0",
+  "category": "clean",
+  "split": "behavior",
+  "difficulty": "standard",
+  "hard_reason": null,
+  "debatable": false,
+  "debatable_reason": null,
+  "pr_title": "refactor(exceptions): share close-match lookup helper",
+  "pr_body": "Moves the repeated difflib lookup in NoSuchOption and NoSuchCommand into a small module helper. Behavior is unchanged.",
+  "expected_files": [],
+  "independent_evidence": null,
+  "notes": "",
+  "patch_file": "change.patch"
+}

@@ -1,0 +1,17 @@
+{
+  "case_id": "b_c_03_fs_items_refactor_helper",
+  "repo": "full-stack-fastapi-template",
+  "base_commit": "7578e890e346fad139e34ce8900fd6b72ef7ccb1",
+  "category": "clean",
+  "split": "behavior",
+  "difficulty": "standard",
+  "hard_reason": null,
+  "debatable": false,
+  "debatable_reason": null,
+  "pr_title": "refactor(items): share item lookup and access check",
+  "pr_body": "Pulls the repeated get-or-404 and ownership check in the item routes into a private helper. No behavior change.",
+  "expected_files": [],
+  "independent_evidence": null,
+  "notes": "",
+  "patch_file": "change.patch"
+}

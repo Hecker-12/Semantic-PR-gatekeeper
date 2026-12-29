@@ -1,0 +1,77 @@
+diff --git a/src/click/_textwrap.py b/src/click/_textwrap.py
+index 2f067c1..6922b07 100644
+--- a/src/click/_textwrap.py
++++ b/src/click/_textwrap.py
+@@ -41,37 +41,32 @@ class TextWrapper(textwrap.TextWrapper):
+         chunks.reverse()
+ 
+         while chunks:
+-            cur_line: list[str] = []
+-            cur_len = 0
+-
+-            if lines:
+-                indent = self.subsequent_indent
+-            else:
+-                indent = self.initial_indent
+-
+-            width = self.width - term_len(indent)
++            current_line: list[str] = []
++            current_length = 0
++            indent = self.subsequent_indent if lines else self.initial_indent
++            available_width = self.width - term_len(indent)
+ 
+             if self.drop_whitespace and chunks[-1].strip() == "" and lines:
+                 del chunks[-1]
+ 
+             while chunks:
+-                n = term_len(chunks[-1])
+-
+-                if cur_len + n <= width:
+-                    cur_line.append(chunks.pop())
+-                    cur_len += n
+-
++                chunk_width = term_len(chunks[-1])
++                if current_length + chunk_width <= available_width:
++                    current_line.append(chunks.pop())
++                    current_length += chunk_width
+                 else:
+                     break
+ 
+-            if chunks and term_len(chunks[-1]) > width:
+-                self._handle_long_word(chunks, cur_line, cur_len, width)
++            if chunks and term_len(chunks[-1]) > available_width:
++                self._handle_long_word(
++                    chunks, current_line, current_length, available_width
++                )
+ 
+-            if self.drop_whitespace and cur_line and cur_line[-1].strip() == "":
+-                del cur_line[-1]
++            if self.drop_whitespace and current_line and current_line[-1].strip() == "":
++                del current_line[-1]
+ 
+-            if cur_line:
+-                lines.append(indent + "".join(cur_line))
++            if current_line:
++                lines.append(indent + "".join(current_line))
+ 
+         return lines
+ 
+@@ -89,14 +84,10 @@ class TextWrapper(textwrap.TextWrapper):
+             self.subsequent_indent = old_subsequent_indent
+ 
+     def indent_only(self, text: str) -> str:
+-        rv = []
++        indented_lines = []
+ 
+         for idx, line in enumerate(text.splitlines()):
+-            indent = self.initial_indent
+-
+-            if idx > 0:
+-                indent = self.subsequent_indent
+-
+-            rv.append(f"{indent}{line}")
++            indent = self.subsequent_indent if idx > 0 else self.initial_indent
++            indented_lines.append(f"{indent}{line}")
+ 
+-        return "\n".join(rv)
++        return "\n".join(indented_lines)
