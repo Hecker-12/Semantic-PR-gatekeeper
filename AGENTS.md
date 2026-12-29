@@ -2,7 +2,7 @@
 
 ## Core Architecture Principle
 - Neuro-symbolic discipline: Never use an LLM for anything deterministic AST parsing or graph algorithms can prove (imports, cycles, layer rules, blast radius).
-- Follow strict layering: `cli/` and `api/` -> `core/` (graph, rules, risk) -> `parsers/` & `storage/`. Never let `cli/` or `api/` talk to SQLite directly.
+- Follow strict layering: `cli/` and `api/` -> `core/` (graph, rules, checks, LLM verifier) -> `parsers/` & `storage/`. Never let `cli/` or `api/` talk to SQLite directly.
 
 ## Python & Dependency Standards
 - Target Python 3.11+ with strict type hints and Pydantic v2 models.
@@ -14,3 +14,12 @@
 - Never weaken or delete existing assertions to make tests pass.
 - Do not modify files outside the approved implementation plan without asking.
 - Update docs/PROGRESS.md at the end of every task. Record only what was actually run or verified.
+
+## Working Rules
+- Before starting, run "git fetch" and confirm the required commits are on origin/main. If a stated prerequisite is missing, stop and say so.
+- Work on a feature branch. Never commit to main, and commit or push only when asked.
+- If an existing assertion must change, stop and show which one and why.
+- Report only what you ran, with the command and result. Say what you could not verify.
+- Never edit benchmarks/cases/ or benchmarks/results/ unless the task says so.
+- Never print, log or commit API keys or other secrets.
+- When fixing a bug, add the failing test first.
