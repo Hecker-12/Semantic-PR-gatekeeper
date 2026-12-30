@@ -460,7 +460,6 @@ def test_cli_renders_partial_review_and_escapes_llm_output(
             is_partial=True,
             payload_chars=15000,
             sensitive_files_skipped=1,
-            secret_hunks_skipped=0,
             secrets_redacted=2,
             dropped_scope_creep_files=1,
             dropped_undisclosed_behavior_files=1,
