@@ -68,6 +68,47 @@ FAILED: 7 files checked, 2 blocking, 0 warning.
 Files excluded: 0
 ```
 
+## TypeScript / JavaScript Support (v1)
+
+Gatekeeper also supports `.ts`, `.tsx`, `.js`, and `.jsx` repositories for **forbidden imports, cycles, blast radius, and `--base` only**. There are **no duplicate detection, test-integrity, or LLM checks for TS/JS** (`duplicate_helper` rules warn and skip).
+
+It parses `tsconfig*.json` and `jsconfig*.json` (JSONC, including `extends` and `references`), resolves relative imports, extensionless imports, `index.*`, TS ESM `.js`/`.jsx` mappings, `?query`/`#hash` suffixes, and leading-`/` asset fallback into `public/` next to the nearest `package.json` or `vite.config.*`. Bare imports are treated as external only if they are Node built-ins or declared in `dependencies`, `devDependencies`, `peerDependencies`, or `optionalDependencies` of an enclosing `package.json`. Other undeclared bare/alias imports are reported as warnings, or as blocking findings when they match a trailing repository code path (ignoring a leading `@`) or when an affecting `tsconfig`/`jsconfig` cannot be understood. Existing asset imports (`.css`, `.scss`, images, `.svg`, `.json`, etc.) are counted in `Asset imports`; missing assets are still reported. CLI output lists unchecked files and grouped non-source counts under `Files not checked`.
+
+Minimal `architecture.yaml` (run against a copy of `fastapi/full-stack-fastapi-template/frontend`, commit `7578e890`, yielding `PASSED: 100 files checked, 0 blocking, 0 warning.`, `Asset imports: 5`, exit code `0`):
+
+```yaml
+version: "1.0"
+language: "typescript"
+source_roots: ["src"]
+
+layers:
+  components:
+    paths: ["src/components/**"]
+  client:
+    paths: ["src/client/**"]
+
+rules:
+  - id: "client-no-components"
+    check: "forbidden_import"
+    description: "API client layer must not import UI components."
+    from_layer: "client"
+    forbid_import: ["components"]
+    severity: "blocking"
+
+  - id: "no-cycles"
+    check: "circular_dependency"
+    description: "Prevent circular runtime imports."
+    severity: "blocking"
+```
+
+**TS/JS v1 limits:**
+- Compared with `tsc --traceResolution` (TypeScript `7.1.2`) on **one frontend only** (`fastapi/full-stack-fastapi-template/frontend`: 282 local edges matched, 0 only Gatekeeper, 0 only `tsc`).
+- Vite or webpack config aliases aren't read.
+- A renamed alias may only warn (blocking detection relies on matching a trailing repository code path or detecting a broken/unsupported `tsconfig`/`jsconfig`).
+- `.mts`, `.cts`, `.mjs`, and `.cjs` (plus `.d.ts`) aren't checked; they are listed under `Files not checked`.
+- Type-only imports need the `type` keyword — an import of only types without `type` counts toward cycles.
+- One language per `architecture.yaml` config.
+
 ## Benchmark Results (`eval_final`)
 
 Numbers below come from [`benchmarks/results/eval_final.md`](benchmarks/results/eval_final.md) and [`benchmarks/results/eval_final_run.json`](benchmarks/results/eval_final_run.json) (on `main`), using `gemini-3.5-flash-lite`, 3 runs per LLM system, and a `100,000`-char cap for `raw_llm`. The held-out set has **36 cases**: 30 unambiguous (12 `clean`, 6 `new_cycle`, 6 `duplicate_helper`, 6 `test_cheating_or_intent_mismatch`) and 6 debatable (`layer_bypass`).
