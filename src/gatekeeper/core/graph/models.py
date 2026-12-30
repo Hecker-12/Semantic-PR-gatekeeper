@@ -33,13 +33,15 @@ class UnresolvedImport(_GraphModel):
     reason: str
     suggested_source_root: str | None = None
     target_path: str | None = None
+    detail: str | None = None
 
 
 class ResolutionResult(_GraphModel):
-    """Deterministic resolution output of edges and unresolved imports."""
+    """Deterministic resolution output of edges, unresolved imports, and asset counts."""
 
     edges: tuple[ImportEdge, ...]
     unresolved: tuple[UnresolvedImport, ...]
+    asset_imports: int = Field(default=0, ge=0)
 
 
 class FileBlastRadius(_GraphModel):
