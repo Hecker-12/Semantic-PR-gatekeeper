@@ -291,13 +291,14 @@ def test_excluded_files_are_not_parsed_or_checked(
     )
 
     parsed_paths: list[str] = []
-    orig_parse_file = check_mod.parse_file
+    parser = check_mod.get_parser("python")
+    orig_parse_file = parser.parse_file
 
     def spy_parse_file(py_path: Path, root: Path):  # type: ignore[no-untyped-def]
         parsed_paths.append(py_path.relative_to(root).as_posix())
         return orig_parse_file(py_path, root)
 
-    monkeypatch.setattr(check_mod, "parse_file", spy_parse_file)
+    monkeypatch.setattr(parser, "parse_file", spy_parse_file)
 
     result = run_check(tmp_path)
     assert result.files_checked == 2

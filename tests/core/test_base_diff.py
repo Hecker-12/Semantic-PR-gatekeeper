@@ -508,8 +508,9 @@ def test_base_diff_excludes_files_without_reading_or_parsing(
     bad_sha = _git(repo, "rev-parse", "HEAD:legacy/bad.py")
     read_sha_calls: list[str] = []
     parsed_paths: list[str] = []
+    parser = check_mod.get_parser("python")
     orig_read_blobs = check_mod.read_blobs
-    orig_parse_source = check_mod.parse_source
+    orig_parse_source = parser.parse_source
 
     def spy_read_blobs(root: Path, shas):  # type: ignore[no-untyped-def]
         sha_list = list(shas)
@@ -521,7 +522,7 @@ def test_base_diff_excludes_files_without_reading_or_parsing(
         return orig_parse_source(source, path)
 
     monkeypatch.setattr(check_mod, "read_blobs", spy_read_blobs)
-    monkeypatch.setattr(check_mod, "parse_source", spy_parse_source)
+    monkeypatch.setattr(parser, "parse_source", spy_parse_source)
 
     res = run_check(repo, base="main")
     assert res.evaluation.passed is True

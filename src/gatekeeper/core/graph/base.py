@@ -23,6 +23,8 @@ class ImportResolver(Protocol):
         files: Iterable[ParsedFile],
         source_roots: Sequence[str] = (".",),
         excluded_paths: Sequence[str] = (),
+        *,
+        project_context: object | None = None,
     ) -> ResolutionResult:
         """Resolve static imports across parsed files without touching the filesystem."""
         ...

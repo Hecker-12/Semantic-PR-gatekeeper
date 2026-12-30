@@ -791,22 +791,30 @@ class TsJsImportResolver:
         source_roots: Sequence[str] = (".",),
         excluded_paths: Sequence[str] = (),
         *,
-        tsconfigs: TsConfigSet | None = None,
-        unchecked_paths: Iterable[str] = (),
-        workspace_packages: Iterable[str] = (),
-        app_roots: Iterable[str] = (),
-        package_dependencies: Mapping[str, frozenset[str]] | None = None,
+        project_context: object | None = None,
     ) -> ResolutionResult:
         """Resolve static TS/JS imports across parsed files without filesystem access."""
+        from gatekeeper.parsers.ts_js_project import TsJsProjectContext
+
+        if project_context is None:
+            ctx = TsJsProjectContext()
+        elif isinstance(project_context, TsJsProjectContext):
+            ctx = project_context
+        else:
+            raise TypeError(
+                "TsJsImportResolver expects a TsJsProjectContext or None, "
+                f"got {type(project_context).__name__}."
+            )
+
         return resolve_ts_js_imports(
             files,
             source_roots=source_roots,
             excluded_paths=excluded_paths,
-            tsconfigs=tsconfigs,
-            unchecked_paths=unchecked_paths,
-            workspace_packages=workspace_packages,
-            app_roots=app_roots,
-            package_dependencies=package_dependencies,
+            tsconfigs=ctx.tsconfigs,
+            unchecked_paths=ctx.unchecked_paths,
+            workspace_packages=ctx.workspace_packages,
+            app_roots=ctx.app_roots,
+            package_dependencies=ctx.package_dependencies,
         )
 
 

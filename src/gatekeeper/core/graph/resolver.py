@@ -616,8 +616,14 @@ class PythonImportResolver:
         files: Iterable[ParsedFile],
         source_roots: Sequence[str] = (".",),
         excluded_paths: Sequence[str] = (),
+        *,
+        project_context: object | None = None,
     ) -> ResolutionResult:
         """Resolve static Python imports across parsed files without filesystem access."""
+        if project_context is not None:
+            raise TypeError(
+                f"PythonImportResolver does not accept project_context, got {type(project_context).__name__}."
+            )
         return resolve_imports(
             files,
             source_roots=source_roots,

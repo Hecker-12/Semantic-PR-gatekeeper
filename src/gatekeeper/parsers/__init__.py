@@ -26,6 +26,15 @@ from gatekeeper.parsers.ts_js_parser import (
     parse_ts_js_file,
     parse_ts_js_source,
 )
+from gatekeeper.parsers.ts_js_project import (
+    TsJsProjectContext,
+    is_app_root_marker,
+    is_package_json_name,
+    is_ts_js_checked_path,
+    is_ts_js_metadata_file,
+    is_tsconfig_name,
+    load_ts_js_project,
+)
 from gatekeeper.parsers.tsconfig import (
     TsConfig,
     TsConfigSet,
@@ -47,8 +56,15 @@ __all__ = [
     "TsConfig",
     "TsConfigSet",
     "TsJsParser",
+    "TsJsProjectContext",
     "TsPathAlias",
     "get_parser",
+    "is_app_root_marker",
+    "is_package_json_name",
+    "is_ts_js_checked_path",
+    "is_ts_js_metadata_file",
+    "is_tsconfig_name",
+    "load_ts_js_project",
     "load_tsconfigs",
     "module_name_from_path",
     "parse_file",
