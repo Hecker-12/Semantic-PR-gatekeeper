@@ -74,6 +74,12 @@ def _render_markdown(result: CheckResult, console: Console) -> None:
         soft_wrap=True,
         highlight=False,
     )
+    if result.language != "python" or result.asset_imports > 0:
+        console.print(
+            f"- Asset imports: {result.asset_imports}",
+            soft_wrap=True,
+            highlight=False,
+        )
     console.print(
         f"- Blocking findings: {blocking_count}",
         soft_wrap=True,
@@ -149,13 +155,47 @@ def _render_markdown(result: CheckResult, console: Console) -> None:
                     highlight=False,
                 )
             if len(result.blast_radius) > 10:
+                changed_label = (
+                    "changed Python files"
+                    if result.language == "python"
+                    else "changed source files"
+                )
                 console.print(
-                    f"Showing top 10 of {len(result.blast_radius)} changed Python files.",
+                    f"Showing top 10 of {len(result.blast_radius)} {changed_label}.",
                     soft_wrap=True,
                     highlight=False,
                 )
         else:
-            console.print("No changed Python files.", soft_wrap=True, highlight=False)
+            empty_label = (
+                "No changed Python files."
+                if result.language == "python"
+                else "No changed source files."
+            )
+            console.print(empty_label, soft_wrap=True, highlight=False)
+
+    if result.unchecked_files or result.unchecked_summary:
+        console.print("", soft_wrap=True, highlight=False)
+        console.print("### Files Not Checked", soft_wrap=True, highlight=False)
+        for skipped in result.unchecked_files[:50]:
+            console.print(
+                f"- {_format_md_cell(skipped.path, encoding)}: "
+                f"{_format_md_cell(skipped.reason, encoding)}",
+                soft_wrap=True,
+                highlight=False,
+            )
+        if len(result.unchecked_files) > 50:
+            console.print(
+                f"- ... and {len(result.unchecked_files) - 50} more listed files",
+                soft_wrap=True,
+                highlight=False,
+            )
+        for grp in result.unchecked_summary:
+            console.print(
+                f"- {grp.count} {_format_md_cell(grp.label, encoding)} files: "
+                f"{_format_md_cell(grp.reason, encoding)}",
+                soft_wrap=True,
+                highlight=False,
+            )
 
     if result.intent_verification is not None:
         report = result.intent_verification
@@ -350,6 +390,34 @@ def _render_result(result: CheckResult, console: Console) -> None:
         soft_wrap=True,
         highlight=False,
     )
+    if result.language != "python" or result.asset_imports > 0:
+        console.print(
+            f"Asset imports: {result.asset_imports}",
+            soft_wrap=True,
+            highlight=False,
+        )
+    if result.unchecked_files or result.unchecked_summary:
+        console.print("Files not checked:", soft_wrap=True, highlight=False)
+        for skipped in result.unchecked_files[:50]:
+            console.print(
+                f"    {_format_cell(skipped.path, encoding)}: "
+                f"{_format_cell(skipped.reason, encoding)}",
+                soft_wrap=True,
+                highlight=False,
+            )
+        if len(result.unchecked_files) > 50:
+            console.print(
+                f"    ... and {len(result.unchecked_files) - 50} more listed files",
+                soft_wrap=True,
+                highlight=False,
+            )
+        for grp in result.unchecked_summary:
+            console.print(
+                f"    {grp.count} {_format_cell(grp.label, encoding)} files: "
+                f"{_format_cell(grp.reason, encoding)}",
+                soft_wrap=True,
+                highlight=False,
+            )
     if result.blast_radius:
         console.print(
             "Blast radius (advisory; approximate due to dynamic imports, re-exports, and dotted package imports):",
@@ -566,7 +634,7 @@ def check(
         ),
     ] = DEFAULT_LLM_TIMEOUT_S,
 ) -> None:
-    """Analyze a Python repository against architecture rules."""
+    """Analyze a repository against architecture rules."""
     out_console = Console(soft_wrap=True, emoji=False)
     err_console = Console(stderr=True, soft_wrap=True)
 

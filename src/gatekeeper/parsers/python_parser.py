@@ -15,6 +15,12 @@ from pathlib import Path, PurePath
 import tree_sitter_python as tsp
 from tree_sitter import Language, Node, Parser, Query, QueryCursor
 
+from gatekeeper.parsers.base import (
+    node_text as _node_text,
+    normalize_source as _normalize_source,
+    register_parser,
+    resolve_rel_path,
+)
 from gatekeeper.parsers.fingerprint import fingerprint_module
 from gatekeeper.parsers.models import (
     Definition,
@@ -69,10 +75,7 @@ def module_name_from_path(rel_path: PurePath) -> str | None:
 
 def parse_file(path: Path, root: Path) -> ParsedFile:
     """Read and parse a Python file relative to a repository root."""
-    resolved_root = root.resolve()
-    resolved_path = path.resolve()
-    resolved_path.relative_to(resolved_root)
-    rel_path = Path(os.path.abspath(path)).relative_to(os.path.abspath(root))
+    resolved_path, rel_path = resolve_rel_path(path, root)
     return parse_source(resolved_path.read_bytes(), rel_path)
 
 
@@ -183,18 +186,6 @@ def parse_source(source: bytes, rel_path: PurePath) -> ParsedFile:
         error_lines=error_lines,
         function_fingerprints=function_fingerprints,
     )
-
-
-def _normalize_source(source: bytes) -> bytes:
-    """Strip a leading UTF-8 BOM and normalize CRLF and lone CR line endings to LF."""
-    if source.startswith(_UTF8_BOM):
-        source = source[len(_UTF8_BOM) :]
-    return source.replace(b"\r\n", b"\n").replace(b"\r", b"\n")
-
-
-def _node_text(node: Node, source: bytes) -> str:
-    """Decode the exact source slice for a Tree-sitter node."""
-    return source[node.start_byte : node.end_byte].decode("utf-8", errors="replace")
 
 
 def _ident_text(node: Node, source: bytes) -> str:
@@ -659,3 +650,21 @@ def _parse_definition(def_node: Node, source: bytes) -> Definition | None:
         decorators=decorators,
         bases=bases,
     )
+
+
+class PythonParser:
+    """`SourceParser` adapter wrapping the deterministic Python parser."""
+
+    language: str = "python"
+    extensions: frozenset[str] = frozenset({".py"})
+
+    def parse_source(self, source: bytes, rel_path: PurePath) -> ParsedFile:
+        """Parse Python source bytes into a structured ParsedFile."""
+        return parse_source(source, rel_path)
+
+    def parse_file(self, path: Path, root: Path) -> ParsedFile:
+        """Read and parse a Python file relative to a repository root."""
+        return parse_file(path, root)
+
+
+register_parser(PythonParser())

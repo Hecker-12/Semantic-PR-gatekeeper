@@ -223,7 +223,7 @@ def evaluate(
     if circular_rules:
         findings.extend(_evaluate_circular_dependencies(circular_rules, resolution.edges))
 
-    if duplicate_rules:
+    if duplicate_rules and config.language == "python":
         findings.extend(_evaluate_duplicate_helpers(duplicate_rules, parsed_files))
 
     findings.extend(_collect_builtin_findings(parsed_files, resolution))
@@ -513,7 +513,7 @@ def diff_evaluations(
                 )
 
     # Evaluate duplicate helpers by fingerprint multiset so moved/shifted copies hide.
-    if duplicate_rules:
+    if duplicate_rules and config.language == "python":
         base_groups = _collect_eligible_functions(base_files_t)
         head_groups = _collect_eligible_functions(head_files_t)
         candidates: list[tuple[_IndexedFunction, _IndexedFunction]] = []
@@ -552,16 +552,22 @@ def _collect_builtin_findings(
     findings: list[Finding] = []
     py_version = f"{sys.version_info.major}.{sys.version_info.minor}"
 
+    seen_tsconfig_errors: set[tuple[str, str]] = set()
+
     for pf in files:
         if pf.has_syntax_errors:
             line = pf.error_lines[0] if pf.error_lines else None
+            if pf.language == "python":
+                checker_label = f"Python {py_version}"
+            else:
+                checker_label = f"tree-sitter {pf.language}"
             findings.append(
                 Finding(
                     rule_id="syntax-error",
                     severity="blocking",
                     message=(
                         f"Syntax error detected in {pf.path} "
-                        f"(checked with Python {py_version})"
+                        f"(checked with {checker_label})"
                     ),
                     path=pf.path,
                     line=line,
@@ -611,6 +617,81 @@ def _collect_builtin_findings(
                     path=item.source,
                     line=item.line,
                     related=(suggested,) if suggested else (),
+                )
+            )
+        elif item.reason == "tsconfig_error":
+            detail = item.detail or "could not be understood"
+            dedupe_key = (item.requested, detail)
+            if dedupe_key in seen_tsconfig_errors:
+                continue
+            seen_tsconfig_errors.add(dedupe_key)
+            findings.append(
+                Finding(
+                    rule_id="tsconfig-error",
+                    severity="blocking",
+                    message=f"Invalid or unsupported tsconfig '{item.requested}': {detail}",
+                    path=item.requested,
+                    line=1,
+                    related=(),
+                )
+            )
+        elif item.reason == "alias_config_error":
+            findings.append(
+                Finding(
+                    rule_id="alias-config-error",
+                    severity="blocking",
+                    message=(
+                        f"Unresolved local or alias import '{item.requested}' "
+                        "(alias config could not be understood)"
+                    ),
+                    path=item.source,
+                    line=item.line,
+                    related=(item.requested,),
+                )
+            )
+        elif item.reason == "possible_missing_alias":
+            target_desc = item.target_path or item.requested
+            findings.append(
+                Finding(
+                    rule_id="possible-missing-alias",
+                    severity="blocking",
+                    message=(
+                        f"Unresolved bare/alias import '{item.requested}' matches "
+                        f"repository code path '{target_desc}' (missing alias config?)"
+                    ),
+                    path=item.source,
+                    line=item.line,
+                    related=(item.target_path,) if item.target_path else (item.requested,),
+                )
+            )
+        elif item.reason == "unchecked_extension":
+            target_desc = item.target_path or item.requested
+            findings.append(
+                Finding(
+                    rule_id="unresolved-import",
+                    severity="warning",
+                    message=(
+                        f"Import '{item.requested}' targets unchecked file "
+                        f"'{target_desc}' (unchecked_extension)"
+                    ),
+                    path=item.source,
+                    line=item.line,
+                    related=(item.target_path,) if item.target_path else (item.requested,),
+                )
+            )
+        elif item.reason == "workspace_package_unresolved":
+            extra = f" - {item.detail}" if item.detail else ""
+            findings.append(
+                Finding(
+                    rule_id="unresolved-import",
+                    severity="warning",
+                    message=(
+                        f"Unresolved workspace package import '{item.requested}' "
+                        f"({item.reason}){extra}"
+                    ),
+                    path=item.source,
+                    line=item.line,
+                    related=(item.requested,),
                 )
             )
         else:

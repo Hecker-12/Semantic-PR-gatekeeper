@@ -11,6 +11,8 @@ from typing import Annotated, Any, Literal
 import yaml
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator, model_validator
 
+from gatekeeper.parsers import get_parser
+
 
 class ConfigError(Exception):
     """Raised when architecture configuration is invalid or paths fail validation."""
@@ -208,7 +210,7 @@ class ArchitectureConfig(_ConfigModel):
     """Validated repository architecture configuration."""
 
     version: Literal["1.0"]
-    language: Literal["python"]
+    language: Literal["python", "typescript", "javascript"]
     source_roots: tuple[str, ...] = Field(min_length=1)
     exclude: tuple[str, ...] = ()
     layers: dict[str, LayerConfig]
@@ -311,27 +313,49 @@ def validate_exclude_layer_overlap(path: str, config: ArchitectureConfig) -> Non
         )
 
 
+def _language_extensions(language: str) -> tuple[str, ...]:
+    """Return sorted supported file suffixes for `language` from the parser registry."""
+    return tuple(sorted(get_parser(language).extensions))
+
+
+def _matches_language_extension(path: str, exts: tuple[str, ...], language: str) -> bool:
+    if language == "python":
+        return path.endswith(".py")
+    lower = path.lower()
+    if lower.endswith(".d.ts"):
+        return False
+    return lower.endswith(exts)
+
+
 def validate_source_roots(config: ArchitectureConfig, paths: Iterable[str]) -> None:
-    """Verify every configured source root contains at least one `.py` file."""
-    py_parts_list = [
+    """Verify every configured source root contains at least one checked source file."""
+    exts = _language_extensions(config.language)
+    matched_parts_list = [
         PurePosixPath(p).parts
         for p in paths
-        if "\\" not in p and p.endswith(".py") and PurePosixPath(p).parts
+        if "\\" not in p
+        and _matches_language_extension(p, exts, config.language)
+        and PurePosixPath(p).parts
     ]
 
     for root in config.source_roots:
         root_parts = () if root == "." else PurePosixPath(root).parts
         root_len = len(root_parts)
-        has_py = any(
+        has_source = any(
             len(p_parts) > root_len and p_parts[:root_len] == root_parts
-            for p_parts in py_parts_list
+            for p_parts in matched_parts_list
         )
-        if not has_py:
-            raise ConfigError(f"Source root {root!r} contains no Python (.py) files.")
+        if not has_source:
+            if config.language == "python":
+                raise ConfigError(f"Source root {root!r} contains no Python (.py) files.")
+            ext_label = ", ".join(exts)
+            raise ConfigError(
+                f"Source root {root!r} contains no {config.language} ({ext_label}) files."
+            )
 
 
 def validate_layers(config: ArchitectureConfig, paths: Iterable[str]) -> None:
-    """Verify every layer referenced by a forbidden_import rule matches >=1 `.py` path."""
+    """Verify every layer referenced by a forbidden_import rule matches >=1 source file."""
     referenced_layers: set[str] = set()
     for rule in config.rules:
         if isinstance(rule, ForbiddenImportRule):
@@ -341,9 +365,10 @@ def validate_layers(config: ArchitectureConfig, paths: Iterable[str]) -> None:
     if not referenced_layers:
         return
 
+    exts = _language_extensions(config.language)
     matched_layers: set[str] = set()
     for path in paths:
-        if not path.endswith(".py"):
+        if not _matches_language_extension(path, exts, config.language):
             continue
         matched = layer_of(path, config)
         if matched is not None:
@@ -351,6 +376,11 @@ def validate_layers(config: ArchitectureConfig, paths: Iterable[str]) -> None:
 
     for layer_name in sorted(referenced_layers):
         if layer_name not in matched_layers:
+            if config.language == "python":
+                raise ConfigError(
+                    f"Layer {layer_name!r} referenced by a forbidden_import rule matched no '.py' files."
+                )
+            ext_label = ", ".join(exts)
             raise ConfigError(
-                f"Layer {layer_name!r} referenced by a forbidden_import rule matched no '.py' files."
+                f"Layer {layer_name!r} referenced by a forbidden_import rule matched no {ext_label} files."
             )

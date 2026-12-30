@@ -1,8 +1,8 @@
-# Semantic PR Risk & Architecture Gatekeeper
+﻿# Semantic PR Risk & Architecture Gatekeeper
 
 Diff-based PR review misses structural regressions that only appear across the full repository graph, such as new import cycles, layer violations, and copy-pasted helpers. An LLM reading only the diff cannot see unchanged code, so it can miss problems that depend on the rest of the repository. Gatekeeper splits deterministic checks from LLM judgment: Tree-sitter, stdlib `ast`, and NetworkX prove import rules, cycles, duplicate helpers, blast radius, and test-integrity changes, while an opt-in advisory LLM compares the stated PR intent against a redacted, budgeted diff. Any blocking deterministic finding fails the check regardless of the LLM's output.
 
-**Result on 36 held-out changes:** of 18 clear-cut violations, the deterministic checks caught 11 and a raw-diff LLM caught about 7 per run. The checks also raised false alarms on 3 of 12 clean changes; the LLM raised none. Adding an LLM to the checks barely helped.
+**Result on 36 held-out Python changes:** of 18 clear-cut violations, the deterministic checks caught 11 and a raw-diff LLM caught about 7 per run. The checks also raised false alarms on 3 of 12 clean changes; the LLM raised none. Adding an LLM to the checks barely helped.
 
 ## Pipeline
 
@@ -67,6 +67,47 @@ BLOCKING  no-circular-imports  services/a.py:3
 FAILED: 7 files checked, 2 blocking, 0 warning.
 Files excluded: 0
 ```
+
+## TypeScript / JavaScript Support (v1)
+
+Gatekeeper also supports `.ts`, `.tsx`, `.js`, and `.jsx` repositories for **forbidden imports, cycles, blast radius, and `--base` only**. There are **no duplicate detection, test-integrity, or LLM checks for TS/JS** (`duplicate_helper` rules warn and skip).
+
+It parses `tsconfig*.json` and `jsconfig*.json` (JSONC, including `extends` and `references`), resolves relative imports, extensionless imports, `index.*`, TS ESM `.js`/`.jsx` mappings, `?query`/`#hash` suffixes, and leading-`/` asset fallback into `public/` next to the nearest `package.json` or `vite.config.*`. Bare imports are treated as external only if they are Node built-ins or declared in `dependencies`, `devDependencies`, `peerDependencies`, or `optionalDependencies` of an enclosing `package.json`. Other undeclared bare/alias imports are reported as warnings, or as blocking findings when they match a trailing repository code path (ignoring a leading `@`) or when an affecting `tsconfig`/`jsconfig` cannot be understood. Existing asset imports (`.css`, `.scss`, images, `.svg`, `.json`, etc.) are counted in `Asset imports`; missing assets are still reported. CLI output lists unchecked files and grouped non-source counts under `Files not checked`.
+
+Minimal `architecture.yaml` (run against a copy of `fastapi/full-stack-fastapi-template/frontend`, commit `7578e890`, yielding `PASSED: 100 files checked, 0 blocking, 0 warning.`, `Asset imports: 5`, exit code `0`):
+
+```yaml
+version: "1.0"
+language: "typescript"
+source_roots: ["src"]
+
+layers:
+  components:
+    paths: ["src/components/**"]
+  client:
+    paths: ["src/client/**"]
+
+rules:
+  - id: "client-no-components"
+    check: "forbidden_import"
+    description: "API client layer must not import UI components."
+    from_layer: "client"
+    forbid_import: ["components"]
+    severity: "blocking"
+
+  - id: "no-cycles"
+    check: "circular_dependency"
+    description: "Prevent circular runtime imports."
+    severity: "blocking"
+```
+
+**TS/JS v1 limits:**
+- Compared with `tsc --traceResolution` (TypeScript `7.1.2`) on **one frontend only** (`fastapi/full-stack-fastapi-template/frontend`: 282 local edges matched, 0 only Gatekeeper, 0 only `tsc`).
+- Vite or webpack config aliases aren't read.
+- A renamed alias may only warn (blocking detection relies on matching a trailing repository code path or detecting a broken/unsupported `tsconfig`/`jsconfig`).
+- `.mts`, `.cts`, `.mjs`, and `.cjs` (plus `.d.ts`) aren't checked; they are listed under `Files not checked`.
+- Type-only imports need the `type` keyword — an import of only types without `type` counts toward cycles.
+- One language per `architecture.yaml` config.
 
 ## Benchmark Results (`eval_final`)
 

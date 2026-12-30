@@ -1,5 +1,11 @@
 """AST and configuration parsers."""
 
+from gatekeeper.parsers.base import (
+    SourceParser,
+    get_parser,
+    register_parser,
+    registered_parser_languages,
+)
 from gatekeeper.parsers.models import (
     Definition,
     DynamicImport,
@@ -9,9 +15,23 @@ from gatekeeper.parsers.models import (
     ParsedFile,
 )
 from gatekeeper.parsers.python_parser import (
+    PythonParser,
     module_name_from_path,
     parse_file,
     parse_source,
+)
+from gatekeeper.parsers.ts_js_parser import (
+    TS_JS_EXTENSIONS,
+    TsJsParser,
+    parse_ts_js_file,
+    parse_ts_js_source,
+)
+from gatekeeper.parsers.tsconfig import (
+    TsConfig,
+    TsConfigSet,
+    TsPathAlias,
+    load_tsconfigs,
+    strip_jsonc,
 )
 
 __all__ = [
@@ -21,7 +41,21 @@ __all__ = [
     "ImportedName",
     "ImportStatement",
     "ParsedFile",
+    "PythonParser",
+    "SourceParser",
+    "TS_JS_EXTENSIONS",
+    "TsConfig",
+    "TsConfigSet",
+    "TsJsParser",
+    "TsPathAlias",
+    "get_parser",
+    "load_tsconfigs",
     "module_name_from_path",
     "parse_file",
     "parse_source",
+    "parse_ts_js_file",
+    "parse_ts_js_source",
+    "register_parser",
+    "registered_parser_languages",
+    "strip_jsonc",
 ]
