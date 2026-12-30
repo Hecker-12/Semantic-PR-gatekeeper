@@ -1,0 +1,12 @@
+diff --git a/src/click/formatting.py b/src/click/formatting.py
+index 1b26fd4..f4babcf 100644
+--- a/src/click/formatting.py
++++ b/src/click/formatting.py
+@@ -212,6 +212,7 @@ class HelpFormatter:
+ 
+     def write_heading(self, heading: str) -> None:
+         """Writes a heading into the buffer."""
++        heading = heading.rstrip(":")
+         self.write(f"{'':>{self.current_indent}}{heading}:\n")
+ 
+     def write_paragraph(self) -> None:

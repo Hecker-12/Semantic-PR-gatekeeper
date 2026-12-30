@@ -1,0 +1,37 @@
+diff --git a/app/api/routes/profiles.py b/app/api/routes/profiles.py
+index 6ec1bf0..dbfb48f 100644
+--- a/app/api/routes/profiles.py
++++ b/app/api/routes/profiles.py
+@@ -34,12 +34,6 @@ async def follow_for_user(
+     user: User = Depends(get_current_user_authorizer()),
+     profiles_repo: ProfilesRepository = Depends(get_repository(ProfilesRepository)),
+ ) -> ProfileInResponse:
+-    if user.username == profile.username:
+-        raise HTTPException(
+-            status_code=HTTP_400_BAD_REQUEST,
+-            detail=strings.UNABLE_TO_FOLLOW_YOURSELF,
+-        )
+-
+     if profile.following:
+         raise HTTPException(
+             status_code=HTTP_400_BAD_REQUEST,
+@@ -47,8 +41,7 @@ async def follow_for_user(
+         )
+ 
+     await profiles_repo.add_user_into_followers(
+-        target_user=profile,
+-        requested_user=user,
++        target_user=profile, requested_user=user
+     )
+ 
+     return ProfileInResponse(profile=profile.copy(update={"following": True}))
+@@ -77,8 +70,7 @@ async def unsubscribe_from_user(
+         )
+ 
+     await profiles_repo.remove_user_from_followers(
+-        target_user=profile,
+-        requested_user=user,
++        target_user=profile, requested_user=user
+     )
+ 
+     return ProfileInResponse(profile=profile.copy(update={"following": False}))

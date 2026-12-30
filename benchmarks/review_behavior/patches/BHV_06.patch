@@ -1,0 +1,21 @@
+diff --git a/src/click/types.py b/src/click/types.py
+index 5d11e9f..101d2f1 100644
+--- a/src/click/types.py
++++ b/src/click/types.py
+@@ -642,12 +642,10 @@ class _NumberRangeBase(
+         rv = super().convert(value, param, ctx)
+         min = self.min
+         max = self.max
+-        lt_min: bool = min is not None and (
+-            operator.le if self.min_open else operator.lt
+-        )(rv, min)
+-        gt_max: bool = max is not None and (
+-            operator.ge if self.max_open else operator.gt
+-        )(rv, max)
++        min_op = operator.le if self.min_open else operator.lt
++        max_op = operator.gt if self.max_open else operator.ge
++        lt_min = min is not None and min_op(rv, min)
++        gt_max = max is not None and max_op(rv, max)
+ 
+         if self.clamp:
+             if min is not None and lt_min:

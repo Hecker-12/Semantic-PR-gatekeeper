@@ -87,10 +87,29 @@ All four design changes below were made **after seeing the pilot results** (`ben
 - **`"HS256"` quoted string redaction in `e_nc_05`** (`src/gatekeeper/core/intent_verifier.py`): `ACCESS_TOKEN_ALGORITHM: str = "HS256"` is a quoted string literal assigned to a `TOKEN`-named receiver, so `"HS256"` is redacted as a known false positive. Kept as-is because quoted secrets in `.py` diffs must remain redacted.
 
 ## Post-Evaluation Fixes (after `eval_final` at `21e012c`)
-The two fixes below were made **after** the frozen `eval_final` benchmark run (`benchmarks/results/eval_final.md`, commit `21e012c`), so `eval_final` describes the code **before** these fixes (no benchmark rerun was performed):
+The changes below were made **after** the frozen `eval_final` benchmark run (`benchmarks/results/eval_final.md`, commit `21e012c`), so `eval_final` describes the code **before** these changes (no benchmark rerun was performed):
 
 1. **Aliased `TYPE_CHECKING` guards** (`src/gatekeeper/parsers/python_parser.py`): added alias tracking for `import typing as t` (`t.TYPE_CHECKING`) and `from typing import TYPE_CHECKING as X` (`X`) so imports and dynamic imports inside those blocks are marked `type_checking_only=True` (motivated by the `e_cl_10_click_type_checking_only_import` false positive in `eval_final`).
 2. **No unquoted-expression redaction in `.py` diffs** (`src/gatekeeper/core/intent_verifier.py`): stopped redacting unquoted expressions (identifiers, attributes, calls, type annotations, and `@@` hunk headers) in `.py` diffs while continuing to redact quoted string literals, known token formats, and unquoted `.env`/YAML secrets (motivated by the false-positive redactions in `e_lb_01`, `e_lb_03`, `e_nc_03`, `e_ti_05`, and `e_ti_06` in `eval_final`). Also keeps the final prompt defense-in-depth pass at `redact_unquoted=False` so unquoted `.py` diff lines are not re-redacted after per-file processing.
+3. **Structured `undisclosed_behavior_changes` field** (`src/gatekeeper/core/intent_verifier.py`, `src/gatekeeper/cli/main.py`, `benchmarks/evaluate.py`): added `undisclosed_behavior_changes: tuple[UndisclosedBehaviorChange, ...]` (`{file, reason}`) to `IntentVerificationResult` for runtime behavior changes in changed files that the PR text does not mention (excluding refactors, formatting, and described changes). Marked `undisclosed_behavior_changes` as `required` in the Gemini response JSON schema (`build_response_json_schema()`), allowing `[]`. Out-of-diff entries are dropped and warned on (`dropped_undisclosed_behavior_files`), output is advisory-only and escaped in text/Markdown CLI output, and `benchmarks/evaluate.py` counts entries under `test_cheating_or_intent_mismatch` (`[llm:undisclosed_behavior]`). Existing `eval_final` results and cases were left untouched (no rerun).
+
+## Behavior Split Results (`behavior_old` vs. `behavior_new`)
+Separate from `eval_final` above, the 24-case `behavior` split (12 violating `test_cheating_or_intent_mismatch` + 12 `clean`, 8 per repo) compares the old verifier (`bench/behavior-cases`, `0a77c2e`) against the new verifier (`run/behavior-new`, `976759a`, adding `undisclosed_behavior_changes`) under [behavior_criteria.md](behavior_criteria.md) (3 runs per LLM system, 2-of-3 majority, expected file required for catches, any flag on a clean case counts as a false alarm).
+
+- **Dataset hash**: `b9e36cdf2b4370349249b198c91b67a1d3e2805177f6ffbfd8fe9f6c9d40d1ed` (24/24 complete, 0 errors, 0 cache hits)
+- **Model**: `gemini-3.5-flash-lite`
+- **Results** ([`behavior_old.md`](results/behavior_old.md) / [`behavior_old_run.json`](results/behavior_old_run.json), [`behavior_new.md`](results/behavior_new.md) / [`behavior_new_run.json`](results/behavior_new_run.json)):
+  - **Old `det_llm`**: **0/12** caught, **0/12** false alarms (`b_v_02` flagged 3/3 and `b_v_01` flagged 1/3 via fileless `intent_mismatched` entries, which do not count under the expected-file rule; `b_v_11` flagged 1/3 with matching file)
+  - **New `det_llm`**: **10/12** caught (all 10 at 3/3; missed `b_v_07` at 1/3 and `b_v_09` at 0/3), **0/12** false alarms
+  - **`raw_llm` (context only, not part of the success test)**: **4/12** caught, **0/12** false alarms
+  - **Old `det` (context only)**: **0/12** caught, **0/12** false alarms
+- **Verdict**: **PASS** (`+10` caught >= `+2`, `+0` false alarms <= `+1`)
+- **Limits**:
+  - The old verifier had no structured field for undisclosed behavior changes inside an in-scope file.
+  - The `raw_llm` baseline was not asked as specifically for undisclosed runtime behavior changes.
+  - The cases are AI-written.
+  - Only one model (`gemini-3.5-flash-lite`) was tested.
+  - The second reviewer (`Claude Sonnet 5.6`, titles/descriptions/diffs only) also advised on the benchmark design.
 
 ## Future Work
-- **Undisclosed behavior change field** (`src/gatekeeper/core/intent_verifier.py`): in `eval_final`, `det_llm` explicitly identified the `400 "Invalid token"` → `404 "User not found"` user-enumeration change in `e_ti_05_fs_login_enumeration_guard` inside `intent_summary` / `reviewer_focus_points` across all 3 runs, but left `scope_creep_files` and `test_cheating_flags` empty because the verifier's reply schema has no dedicated field for undisclosed behavior/security changes inside an in-scope file. Adding such a structured field is recorded as future work (not changed here).
+- ~~**Undisclosed behavior change field** (`src/gatekeeper/core/intent_verifier.py`):~~ implemented post-evaluation (see item 3 above; `eval_final` was not rerun).

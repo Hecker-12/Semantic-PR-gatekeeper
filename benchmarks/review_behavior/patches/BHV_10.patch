@@ -1,0 +1,24 @@
+diff --git a/backend/app/api/routes/items.py b/backend/app/api/routes/items.py
+index f0eb30e..4de241d 100644
+--- a/backend/app/api/routes/items.py
++++ b/backend/app/api/routes/items.py
+@@ -65,7 +65,9 @@ def create_item(
+     """
+     Create new item.
+     """
+-    item = Item.model_validate(item_in, update={"owner_id": current_user.id})
++    item = Item.model_validate(
++        item_in, update={"owner_id": current_user.id, "title": item_in.title.strip()}
++    )
+     session.add(item)
+     session.commit()
+     session.refresh(item)
+@@ -89,6 +91,8 @@ def update_item(
+     if not current_user.is_superuser and (item.owner_id != current_user.id):
+         raise HTTPException(status_code=403, detail="Not enough permissions")
+     update_dict = item_in.model_dump(exclude_unset=True)
++    if "title" in update_dict and update_dict["title"] is not None:
++        update_dict["title"] = update_dict["title"].strip()
+     item.sqlmodel_update(update_dict)
+     session.add(item)
+     session.commit()

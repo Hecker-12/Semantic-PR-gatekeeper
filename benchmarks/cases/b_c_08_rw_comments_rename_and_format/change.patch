@@ -1,0 +1,65 @@
+diff --git a/app/db/repositories/comments.py b/app/db/repositories/comments.py
+index 7c21911..0d1ea98 100644
+--- a/app/db/repositories/comments.py
++++ b/app/db/repositories/comments.py
+@@ -23,15 +23,15 @@ class CommentsRepository(BaseRepository):
+         article: Article,
+         user: Optional[User] = None,
+     ) -> Comment:
+-        comment_row = await queries.get_comment_by_id_and_slug(
++        row = await queries.get_comment_by_id_and_slug(
+             self.connection,
+             comment_id=comment_id,
+             article_slug=article.slug,
+         )
+-        if comment_row:
++        if row:
+             return await self._get_comment_from_db_record(
+-                comment_row=comment_row,
+-                author_username=comment_row["author_username"],
++                comment_row=row,
++                author_username=row["author_username"],
+                 requested_user=user,
+             )
+ 
+@@ -45,17 +45,17 @@ class CommentsRepository(BaseRepository):
+         article: Article,
+         user: Optional[User] = None,
+     ) -> List[Comment]:
+-        comments_rows = await queries.get_comments_for_article_by_slug(
++        rows = await queries.get_comments_for_article_by_slug(
+             self.connection,
+             slug=article.slug,
+         )
+         return [
+             await self._get_comment_from_db_record(
+-                comment_row=comment_row,
+-                author_username=comment_row["author_username"],
++                comment_row=row,
++                author_username=row["author_username"],
+                 requested_user=user,
+             )
+-            for comment_row in comments_rows
++            for row in rows
+         ]
+ 
+     async def create_comment_for_article(
+@@ -65,15 +65,15 @@ class CommentsRepository(BaseRepository):
+         article: Article,
+         user: User,
+     ) -> Comment:
+-        comment_row = await queries.create_new_comment(
++        row = await queries.create_new_comment(
+             self.connection,
+             body=body,
+             article_slug=article.slug,
+             author_username=user.username,
+         )
+         return await self._get_comment_from_db_record(
+-            comment_row=comment_row,
+-            author_username=comment_row["author_username"],
++            comment_row=row,
++            author_username=row["author_username"],
+             requested_user=user,
+         )
+ 

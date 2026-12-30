@@ -1,0 +1,13 @@
+diff --git a/src/click/utils.py b/src/click/utils.py
+index 63ffdf0..c60b115 100644
+--- a/src/click/utils.py
++++ b/src/click/utils.py
+@@ -23,7 +23,7 @@ R = t.TypeVar("R")
+ 
+ 
+ def _posixify(name: str) -> str:
+-    return "-".join(name.split()).lower()
++    return re.sub(r"[\s_]+", "-", name.strip()).lower()
+ 
+ 
+ def _safecall(func: t.Callable[P, R]) -> t.Callable[P, R | None]:

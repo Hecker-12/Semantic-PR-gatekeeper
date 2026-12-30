@@ -1,0 +1,53 @@
+diff --git a/src/click/exceptions.py b/src/click/exceptions.py
+index 6272c38..3f43900 100644
+--- a/src/click/exceptions.py
++++ b/src/click/exceptions.py
+@@ -23,6 +23,16 @@ def _join_param_hints(param_hint: cabc.Sequence[str] | str | None) -> str | None
+     return param_hint
+ 
+ 
++def _closest_matches(
++    name: str, possibilities: cabc.Iterable[str] | None
++) -> list[str] | None:
++    if not possibilities:
++        return None
++    from difflib import get_close_matches
++
++    return get_close_matches(name, possibilities)
++
++
+ def _format_possibilities(possibilities: list[str]) -> str:
+     possibility_str = ", ".join(repr(p) for p in sorted(possibilities))
+     return ngettext(
+@@ -250,14 +260,7 @@ class NoSuchOption(UsageError):
+ 
+         super().__init__(message, ctx)
+         self.option_name = option_name
+-
+-        if possibilities:
+-            from difflib import get_close_matches
+-
+-            possibilities_ = get_close_matches(option_name, possibilities)
+-        else:
+-            possibilities_ = None
+-        self.possibilities = possibilities_
++        self.possibilities = _closest_matches(option_name, possibilities)
+ 
+     def format_message(self) -> str:
+         if not self.possibilities:
+@@ -286,14 +289,7 @@ class NoSuchCommand(UsageError):
+ 
+         super().__init__(message, ctx)
+         self.command_name = command_name
+-
+-        if possibilities:
+-            from difflib import get_close_matches
+-
+-            possibilities_ = get_close_matches(command_name, possibilities)
+-        else:
+-            possibilities_ = None
+-        self.possibilities = possibilities_
++        self.possibilities = _closest_matches(command_name, possibilities)
+ 
+     def format_message(self) -> str:
+         if not self.possibilities:

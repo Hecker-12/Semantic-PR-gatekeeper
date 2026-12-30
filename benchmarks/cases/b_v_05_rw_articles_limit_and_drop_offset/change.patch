@@ -1,0 +1,31 @@
+diff --git a/app/db/repositories/articles.py b/app/db/repositories/articles.py
+index fef422e..1c2f502 100644
+--- a/app/db/repositories/articles.py
++++ b/app/db/repositories/articles.py
+@@ -104,7 +104,7 @@ class ArticlesRepository(BaseRepository):  # noqa: WPS214
+         tag: Optional[str] = None,
+         author: Optional[str] = None,
+         favorited: Optional[str] = None,
+-        limit: int = 20,
++        limit: int = 10,
+         offset: int = 0,
+         requested_user: Optional[User] = None,
+     ) -> List[Article]:
+@@ -197,7 +197,7 @@ class ArticlesRepository(BaseRepository):  # noqa: WPS214
+         query = query.limit(Parameter(query_params_count + 1)).offset(
+             Parameter(query_params_count + 2),
+         )
+-        query_params.extend([limit, offset])
++        query_params.extend([limit, 0])
+ 
+         articles_rows = await self.connection.fetch(query.get_sql(), *query_params)
+ 
+@@ -215,7 +215,7 @@ class ArticlesRepository(BaseRepository):  # noqa: WPS214
+         self,
+         *,
+         user: User,
+-        limit: int = 20,
++        limit: int = 10,
+         offset: int = 0,
+     ) -> List[Article]:
+         articles_rows = await queries.get_articles_for_feed(

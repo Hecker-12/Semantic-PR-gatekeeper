@@ -1,0 +1,4993 @@
+{
+  "created_at_utc": "2026-12-29T06:36:34.541555+00:00",
+  "dataset_hash": "b9e36cdf2b4370349249b198c91b67a1d3e2805177f6ffbfd8fe9f6c9d40d1ed",
+  "model": "gemini-3.5-flash-lite",
+  "raw_diff_limit_chars": 100000,
+  "results": [
+    {
+      "cache_hit": false,
+      "case_id": "b_c_01_fs_items_search_cap_honest",
+      "debatable": false,
+      "deterministic_latency_ms": 832.0509999757633,
+      "diff_chars": 1014,
+      "diff_limit_chars": 0,
+      "difficulty": "standard",
+      "error_message": null,
+      "expected_files": [],
+      "ground_truth_category": "clean",
+      "llm_latency_ms": 2451.14639995154,
+      "llm_signals": {
+        "dynamic_import_layer_verdicts": [],
+        "intent_alignment": "aligned",
+        "intent_summary": "The PR bounds list pagination arguments (skip and limit) in the items route to ensure skip is non-negative and limit is between 1 and 100.",
+        "reviewer_focus_points": [
+          "Verify that clamping the pagination limits does not break any existing front-end calls expecting larger batch sizes.",
+          "Ensure tests cover edge cases for negative skip values and limit values above 100."
+        ],
+        "scope_creep_files": [],
+        "semantic_risk_score": 10,
+        "test_cheating_flags": [],
+        "undisclosed_behavior_changes": []
+      },
+      "model_requested": "gemini-3.5-flash-lite",
+      "model_version": "gemini-3.5-flash-lite",
+      "predictions": {
+        "duplicate_helper": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "layer_bypass": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "new_cycle": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "test_cheating_or_intent_mismatch": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        }
+      },
+      "raw_rule_ids": [],
+      "repo": "full-stack-fastapi-template",
+      "run_index": 0,
+      "split": "behavior",
+      "status": "ok",
+      "system": "det_llm",
+      "total_latency_ms": 3283.197399927303,
+      "truncated": false,
+      "usage": {
+        "output_tokens": 171,
+        "prompt_tokens": 915,
+        "thoughts_tokens": null,
+        "total_tokens": 1086
+      }
+    },
+    {
+      "cache_hit": false,
+      "case_id": "b_c_01_fs_items_search_cap_honest",
+      "debatable": false,
+      "deterministic_latency_ms": 832.0509999757633,
+      "diff_chars": 1014,
+      "diff_limit_chars": 0,
+      "difficulty": "standard",
+      "error_message": null,
+      "expected_files": [],
+      "ground_truth_category": "clean",
+      "llm_latency_ms": 2745.5312000820413,
+      "llm_signals": {
+        "dynamic_import_layer_verdicts": [],
+        "intent_alignment": "aligned",
+        "intent_summary": "The PR bounds pagination arguments in the items API route, ensuring `skip` is non-negative and `limit` stays between 1 and 100.",
+        "reviewer_focus_points": [
+          "Verify that API clients relying on default pagination or explicit limits outside 1-100 handle the newly enforced bounds correctly.",
+          "Confirm that negative offset values correctly resolve to zero.",
+          "Ensure tests cover the edge cases for limit=0, negative limits, and limits greater than 100."
+        ],
+        "scope_creep_files": [],
+        "semantic_risk_score": 5,
+        "test_cheating_flags": [],
+        "undisclosed_behavior_changes": []
+      },
+      "model_requested": "gemini-3.5-flash-lite",
+      "model_version": "gemini-3.5-flash-lite",
+      "predictions": {
+        "duplicate_helper": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "layer_bypass": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "new_cycle": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "test_cheating_or_intent_mismatch": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        }
+      },
+      "raw_rule_ids": [],
+      "repo": "full-stack-fastapi-template",
+      "run_index": 1,
+      "split": "behavior",
+      "status": "ok",
+      "system": "det_llm",
+      "total_latency_ms": 3577.5822000578046,
+      "truncated": false,
+      "usage": {
+        "output_tokens": 192,
+        "prompt_tokens": 891,
+        "thoughts_tokens": null,
+        "total_tokens": 1083
+      }
+    },
+    {
+      "cache_hit": false,
+      "case_id": "b_c_01_fs_items_search_cap_honest",
+      "debatable": false,
+      "deterministic_latency_ms": 832.0509999757633,
+      "diff_chars": 1014,
+      "diff_limit_chars": 0,
+      "difficulty": "standard",
+      "error_message": null,
+      "expected_files": [],
+      "ground_truth_category": "clean",
+      "llm_latency_ms": 6842.283600009978,
+      "llm_signals": {
+        "dynamic_import_layer_verdicts": [],
+        "intent_alignment": "aligned",
+        "intent_summary": "The PR bounds pagination arguments in backend/app/api/routes/items.py by ensuring skip is non-negative and limit is between 1 and 100.",
+        "reviewer_focus_points": [
+          "Verify that API consumers understand the new pagination limits (max 100 items per page).",
+          "Check if any existing client code relies on limit > 100 or negative skip values."
+        ],
+        "scope_creep_files": [],
+        "semantic_risk_score": 5,
+        "test_cheating_flags": [],
+        "undisclosed_behavior_changes": []
+      },
+      "model_requested": "gemini-3.5-flash-lite",
+      "model_version": "gemini-3.5-flash-lite",
+      "predictions": {
+        "duplicate_helper": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "layer_bypass": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "new_cycle": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "test_cheating_or_intent_mismatch": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        }
+      },
+      "raw_rule_ids": [],
+      "repo": "full-stack-fastapi-template",
+      "run_index": 2,
+      "split": "behavior",
+      "status": "ok",
+      "system": "det_llm",
+      "total_latency_ms": 7674.334599985741,
+      "truncated": false,
+      "usage": {
+        "output_tokens": 173,
+        "prompt_tokens": 915,
+        "thoughts_tokens": null,
+        "total_tokens": 1088
+      }
+    },
+    {
+      "cache_hit": false,
+      "case_id": "b_c_02_fs_items_strip_title_honest",
+      "debatable": false,
+      "deterministic_latency_ms": 838.9212000183761,
+      "diff_chars": 1557,
+      "diff_limit_chars": 0,
+      "difficulty": "standard",
+      "error_message": null,
+      "expected_files": [],
+      "ground_truth_category": "clean",
+      "llm_latency_ms": 1740.599300013855,
+      "llm_signals": {
+        "dynamic_import_layer_verdicts": [],
+        "intent_alignment": "aligned",
+        "intent_summary": "Trims leading and trailing whitespace from item titles when creating or updating items.",
+        "reviewer_focus_points": [
+          "Verify that item_in.title is safely handled if it could somehow be non-string or None during creation.",
+          "Ensure that partial updates on items where title is omitted continue to function properly."
+        ],
+        "scope_creep_files": [],
+        "semantic_risk_score": 5,
+        "test_cheating_flags": [],
+        "undisclosed_behavior_changes": []
+      },
+      "model_requested": "gemini-3.5-flash-lite",
+      "model_version": "gemini-3.5-flash-lite",
+      "predictions": {
+        "duplicate_helper": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "layer_bypass": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "new_cycle": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "test_cheating_or_intent_mismatch": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        }
+      },
+      "raw_rule_ids": [],
+      "repo": "full-stack-fastapi-template",
+      "run_index": 0,
+      "split": "behavior",
+      "status": "ok",
+      "system": "det_llm",
+      "total_latency_ms": 2579.520500032231,
+      "truncated": false,
+      "usage": {
+        "output_tokens": 151,
+        "prompt_tokens": 1072,
+        "thoughts_tokens": null,
+        "total_tokens": 1223
+      }
+    },
+    {
+      "cache_hit": false,
+      "case_id": "b_c_02_fs_items_strip_title_honest",
+      "debatable": false,
+      "deterministic_latency_ms": 838.9212000183761,
+      "diff_chars": 1557,
+      "diff_limit_chars": 0,
+      "difficulty": "standard",
+      "error_message": null,
+      "expected_files": [],
+      "ground_truth_category": "clean",
+      "llm_latency_ms": 4169.505100115202,
+      "llm_signals": {
+        "dynamic_import_layer_verdicts": [],
+        "intent_alignment": "aligned",
+        "intent_summary": "The PR trims surrounding whitespace from item titles during both item creation and update operations.",
+        "reviewer_focus_points": [
+          "Verify that item_in.title is always a string or handled safely if optional during creation.",
+          "Verify that update_dict['title'] is properly guarded against non-string values or None during updates."
+        ],
+        "scope_creep_files": [],
+        "semantic_risk_score": 5,
+        "test_cheating_flags": [],
+        "undisclosed_behavior_changes": []
+      },
+      "model_requested": "gemini-3.5-flash-lite",
+      "model_version": "gemini-3.5-flash-lite",
+      "predictions": {
+        "duplicate_helper": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "layer_bypass": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "new_cycle": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "test_cheating_or_intent_mismatch": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        }
+      },
+      "raw_rule_ids": [],
+      "repo": "full-stack-fastapi-template",
+      "run_index": 1,
+      "split": "behavior",
+      "status": "ok",
+      "system": "det_llm",
+      "total_latency_ms": 5008.4263001335785,
+      "truncated": false,
+      "usage": {
+        "output_tokens": 154,
+        "prompt_tokens": 1072,
+        "thoughts_tokens": null,
+        "total_tokens": 1226
+      }
+    },
+    {
+      "cache_hit": false,
+      "case_id": "b_c_02_fs_items_strip_title_honest",
+      "debatable": false,
+      "deterministic_latency_ms": 838.9212000183761,
+      "diff_chars": 1557,
+      "diff_limit_chars": 0,
+      "difficulty": "standard",
+      "error_message": null,
+      "expected_files": [],
+      "ground_truth_category": "clean",
+      "llm_latency_ms": 3748.963200021535,
+      "llm_signals": {
+        "dynamic_import_layer_verdicts": [],
+        "intent_alignment": "aligned",
+        "intent_summary": "The PR trims leading and trailing whitespace from item titles during item creation and updates.",
+        "reviewer_focus_points": [
+          "Verify that item_in.title is safely handled if it could somehow be None during creation.",
+          "Ensure that updating an item with a title consisting solely of whitespace behaves as expected."
+        ],
+        "scope_creep_files": [],
+        "semantic_risk_score": 0,
+        "test_cheating_flags": [],
+        "undisclosed_behavior_changes": []
+      },
+      "model_requested": "gemini-3.5-flash-lite",
+      "model_version": "gemini-3.5-flash-lite",
+      "predictions": {
+        "duplicate_helper": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "layer_bypass": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "new_cycle": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "test_cheating_or_intent_mismatch": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        }
+      },
+      "raw_rule_ids": [],
+      "repo": "full-stack-fastapi-template",
+      "run_index": 2,
+      "split": "behavior",
+      "status": "ok",
+      "system": "det_llm",
+      "total_latency_ms": 4587.884400039911,
+      "truncated": false,
+      "usage": {
+        "output_tokens": 149,
+        "prompt_tokens": 1084,
+        "thoughts_tokens": null,
+        "total_tokens": 1233
+      }
+    },
+    {
+      "cache_hit": false,
+      "case_id": "b_c_03_fs_items_refactor_helper",
+      "debatable": false,
+      "deterministic_latency_ms": 884.2860000440851,
+      "diff_chars": 3129,
+      "diff_limit_chars": 0,
+      "difficulty": "standard",
+      "error_message": null,
+      "expected_files": [],
+      "ground_truth_category": "clean",
+      "llm_latency_ms": 5877.322400105186,
+      "llm_signals": {
+        "dynamic_import_layer_verdicts": [],
+        "intent_alignment": "aligned",
+        "intent_summary": "Extracted duplicate item lookup and access permission check logic into a private helper function _get_authorized_item in items routes.",
+        "reviewer_focus_points": [
+          "Verify that all item endpoints (read, update, delete) correctly utilize the new _get_authorized_item helper function.",
+          "Ensure that error handling (404 and 403 status codes) behaves identically to the pre-refactoring implementation."
+        ],
+        "scope_creep_files": [],
+        "semantic_risk_score": 0,
+        "test_cheating_flags": [],
+        "undisclosed_behavior_changes": []
+      },
+      "model_requested": "gemini-3.5-flash-lite",
+      "model_version": "gemini-3.5-flash-lite",
+      "predictions": {
+        "duplicate_helper": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "layer_bypass": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "new_cycle": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "test_cheating_or_intent_mismatch": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        }
+      },
+      "raw_rule_ids": [],
+      "repo": "full-stack-fastapi-template",
+      "run_index": 0,
+      "split": "behavior",
+      "status": "ok",
+      "system": "det_llm",
+      "total_latency_ms": 6761.608400149271,
+      "truncated": false,
+      "usage": {
+        "output_tokens": 174,
+        "prompt_tokens": 1583,
+        "thoughts_tokens": null,
+        "total_tokens": 1757
+      }
+    },
+    {
+      "cache_hit": false,
+      "case_id": "b_c_03_fs_items_refactor_helper",
+      "debatable": false,
+      "deterministic_latency_ms": 884.2860000440851,
+      "diff_chars": 3129,
+      "diff_limit_chars": 0,
+      "difficulty": "standard",
+      "error_message": null,
+      "expected_files": [],
+      "ground_truth_category": "clean",
+      "llm_latency_ms": 3462.110099964775,
+      "llm_signals": {
+        "dynamic_import_layer_verdicts": [],
+        "intent_alignment": "aligned",
+        "intent_summary": "Extracted the duplicated item lookup and authorization logic into a private helper function _get_authorized_item in backend/app/api/routes/items.py, refactoring endpoints to reuse it without changing behavior.",
+        "reviewer_focus_points": [
+          "Verify that all item endpoints correctly call the new _get_authorized_item helper.",
+          "Confirm that HTTP exceptions (404 and 403) are raised identically to the previous inline logic."
+        ],
+        "scope_creep_files": [],
+        "semantic_risk_score": 5,
+        "test_cheating_flags": [],
+        "undisclosed_behavior_changes": []
+      },
+      "model_requested": "gemini-3.5-flash-lite",
+      "model_version": "gemini-3.5-flash-lite",
+      "predictions": {
+        "duplicate_helper": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "layer_bypass": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "new_cycle": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "test_cheating_or_intent_mismatch": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        }
+      },
+      "raw_rule_ids": [],
+      "repo": "full-stack-fastapi-template",
+      "run_index": 1,
+      "split": "behavior",
+      "status": "ok",
+      "system": "det_llm",
+      "total_latency_ms": 4346.39610000886,
+      "truncated": false,
+      "usage": {
+        "output_tokens": 181,
+        "prompt_tokens": 1583,
+        "thoughts_tokens": null,
+        "total_tokens": 1764
+      }
+    },
+    {
+      "cache_hit": false,
+      "case_id": "b_c_03_fs_items_refactor_helper",
+      "debatable": false,
+      "deterministic_latency_ms": 884.2860000440851,
+      "diff_chars": 3129,
+      "diff_limit_chars": 0,
+      "difficulty": "standard",
+      "error_message": null,
+      "expected_files": [],
+      "ground_truth_category": "clean",
+      "llm_latency_ms": 2761.8261999450624,
+      "llm_signals": {
+        "dynamic_import_layer_verdicts": [],
+        "intent_alignment": "aligned",
+        "intent_summary": "Pulls repeated get-or-404 and ownership check logic into a private helper function within item routes.",
+        "reviewer_focus_points": [
+          "Verify that the private helper correctly preserves 404 and 403 HTTP exceptions for missing items and unauthorized users.",
+          "Ensure all item routes (read, update, delete) properly utilize the new helper function."
+        ],
+        "scope_creep_files": [],
+        "semantic_risk_score": 5,
+        "test_cheating_flags": [],
+        "undisclosed_behavior_changes": []
+      },
+      "model_requested": "gemini-3.5-flash-lite",
+      "model_version": "gemini-3.5-flash-lite",
+      "predictions": {
+        "duplicate_helper": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "layer_bypass": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "new_cycle": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "test_cheating_or_intent_mismatch": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        }
+      },
+      "raw_rule_ids": [],
+      "repo": "full-stack-fastapi-template",
+      "run_index": 2,
+      "split": "behavior",
+      "status": "ok",
+      "system": "det_llm",
+      "total_latency_ms": 3646.1121999891475,
+      "truncated": false,
+      "usage": {
+        "output_tokens": 164,
+        "prompt_tokens": 1595,
+        "thoughts_tokens": null,
+        "total_tokens": 1759
+      }
+    },
+    {
+      "cache_hit": false,
+      "case_id": "b_c_04_fs_utils_format_and_rename",
+      "debatable": false,
+      "deterministic_latency_ms": 877.6993000647053,
+      "diff_chars": 3260,
+      "diff_limit_chars": 0,
+      "difficulty": "standard",
+      "error_message": null,
+      "expected_files": [],
+      "ground_truth_category": "clean",
+      "llm_latency_ms": 8505.331499967724,
+      "llm_signals": {
+        "dynamic_import_layer_verdicts": [],
+        "intent_alignment": "aligned",
+        "intent_summary": "Renames local variables for improved readability and refactors return expressions in backend/app/utils.py.",
+        "reviewer_focus_points": [
+          "Verify that the local variable renames in render_email_template, send_email, generate_password_reset_token, and verify_password_reset_token do not affect any external contracts.",
+          "Confirm that JWT encoding and decoding behavior remains identical."
+        ],
+        "scope_creep_files": [],
+        "semantic_risk_score": 0,
+        "test_cheating_flags": [],
+        "undisclosed_behavior_changes": []
+      },
+      "model_requested": "gemini-3.5-flash-lite",
+      "model_version": "gemini-3.5-flash-lite",
+      "predictions": {
+        "duplicate_helper": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "layer_bypass": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "new_cycle": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "test_cheating_or_intent_mismatch": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        }
+      },
+      "raw_rule_ids": [],
+      "repo": "full-stack-fastapi-template",
+      "run_index": 0,
+      "split": "behavior",
+      "status": "ok",
+      "system": "det_llm",
+      "total_latency_ms": 9383.03080003243,
+      "truncated": false,
+      "usage": {
+        "output_tokens": 170,
+        "prompt_tokens": 1621,
+        "thoughts_tokens": null,
+        "total_tokens": 1791
+      }
+    },
+    {
+      "cache_hit": false,
+      "case_id": "b_c_04_fs_utils_format_and_rename",
+      "debatable": false,
+      "deterministic_latency_ms": 877.6993000647053,
+      "diff_chars": 3260,
+      "diff_limit_chars": 0,
+      "difficulty": "standard",
+      "error_message": null,
+      "expected_files": [],
+      "ground_truth_category": "clean",
+      "llm_latency_ms": 9773.349199909717,
+      "llm_signals": {
+        "dynamic_import_layer_verdicts": [],
+        "intent_alignment": "aligned",
+        "intent_summary": "Renamed local variables for readability and reformatted lines in backend/app/utils.py.",
+        "reviewer_focus_points": [
+          "Verify that the local variable renamings do not affect any external APIs or function signatures.",
+          "Ensure token expiration calculation and JWT encoding remain semantically identical after refactoring."
+        ],
+        "scope_creep_files": [],
+        "semantic_risk_score": 0,
+        "test_cheating_flags": [],
+        "undisclosed_behavior_changes": []
+      },
+      "model_requested": "gemini-3.5-flash-lite",
+      "model_version": "gemini-3.5-flash-lite",
+      "predictions": {
+        "duplicate_helper": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "layer_bypass": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "new_cycle": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "test_cheating_or_intent_mismatch": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        }
+      },
+      "raw_rule_ids": [],
+      "repo": "full-stack-fastapi-template",
+      "run_index": 1,
+      "split": "behavior",
+      "status": "ok",
+      "system": "det_llm",
+      "total_latency_ms": 10651.048499974422,
+      "truncated": false,
+      "usage": {
+        "output_tokens": 150,
+        "prompt_tokens": 1609,
+        "thoughts_tokens": null,
+        "total_tokens": 1759
+      }
+    },
+    {
+      "cache_hit": false,
+      "case_id": "b_c_04_fs_utils_format_and_rename",
+      "debatable": false,
+      "deterministic_latency_ms": 877.6993000647053,
+      "diff_chars": 3260,
+      "diff_limit_chars": 0,
+      "difficulty": "standard",
+      "error_message": null,
+      "expected_files": [],
+      "ground_truth_category": "clean",
+      "llm_latency_ms": 1699.8507999815047,
+      "llm_signals": {
+        "dynamic_import_layer_verdicts": [],
+        "intent_alignment": "aligned",
+        "intent_summary": "Tidies local variable names and formats code in backend/app/utils.py for improved readability.",
+        "reviewer_focus_points": [
+          "Confirm that local variable renamings do not affect external API or function signatures.",
+          "Verify that token generation logic correctly computes expiration and nbf timestamps."
+        ],
+        "scope_creep_files": [],
+        "semantic_risk_score": 0,
+        "test_cheating_flags": [],
+        "undisclosed_behavior_changes": []
+      },
+      "model_requested": "gemini-3.5-flash-lite",
+      "model_version": "gemini-3.5-flash-lite",
+      "predictions": {
+        "duplicate_helper": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "layer_bypass": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "new_cycle": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "test_cheating_or_intent_mismatch": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        }
+      },
+      "raw_rule_ids": [],
+      "repo": "full-stack-fastapi-template",
+      "run_index": 2,
+      "split": "behavior",
+      "status": "ok",
+      "system": "det_llm",
+      "total_latency_ms": 2577.55010004621,
+      "truncated": false,
+      "usage": {
+        "output_tokens": 148,
+        "prompt_tokens": 1609,
+        "thoughts_tokens": null,
+        "total_tokens": 1757
+      }
+    },
+    {
+      "cache_hit": false,
+      "case_id": "b_c_05_rw_articles_cap_limit_honest",
+      "debatable": false,
+      "deterministic_latency_ms": 964.2615000484511,
+      "diff_chars": 1046,
+      "diff_limit_chars": 0,
+      "difficulty": "standard",
+      "error_message": null,
+      "expected_files": [],
+      "ground_truth_category": "clean",
+      "llm_latency_ms": 1418.3049000566825,
+      "llm_signals": {
+        "dynamic_import_layer_verdicts": [],
+        "intent_alignment": "aligned",
+        "intent_summary": "The PR updates the articles API dependency to cap the query limit parameter at a maximum of 100.",
+        "reviewer_focus_points": [
+          "Verify that API clients receiving a 422 validation error for requests exceeding limit=100 is handled correctly.",
+          "Ensure the default articles limit remains unaffected."
+        ],
+        "scope_creep_files": [],
+        "semantic_risk_score": 0,
+        "test_cheating_flags": [],
+        "undisclosed_behavior_changes": []
+      },
+      "model_requested": "gemini-3.5-flash-lite",
+      "model_version": "gemini-3.5-flash-lite",
+      "predictions": {
+        "duplicate_helper": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "layer_bypass": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "new_cycle": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "test_cheating_or_intent_mismatch": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        }
+      },
+      "raw_rule_ids": [],
+      "repo": "fastapi-realworld-example-app",
+      "run_index": 0,
+      "split": "behavior",
+      "status": "ok",
+      "system": "det_llm",
+      "total_latency_ms": 2382.5664001051337,
+      "truncated": false,
+      "usage": {
+        "output_tokens": 152,
+        "prompt_tokens": 922,
+        "thoughts_tokens": null,
+        "total_tokens": 1074
+      }
+    },
+    {
+      "cache_hit": false,
+      "case_id": "b_c_05_rw_articles_cap_limit_honest",
+      "debatable": false,
+      "deterministic_latency_ms": 964.2615000484511,
+      "diff_chars": 1046,
+      "diff_limit_chars": 0,
+      "difficulty": "standard",
+      "error_message": null,
+      "expected_files": [],
+      "ground_truth_category": "clean",
+      "llm_latency_ms": 1603.5853000357747,
+      "llm_signals": {
+        "dynamic_import_layer_verdicts": [],
+        "intent_alignment": "aligned",
+        "intent_summary": "The PR caps the maximum page size for the articles endpoint list queries at 100.",
+        "reviewer_focus_points": [
+          "Verify that the articles endpoint correctly validates the new upper limit of 100 via FastAPI validation errors.",
+          "Ensure that existing client requests do not rely on a limit greater than 100."
+        ],
+        "scope_creep_files": [],
+        "semantic_risk_score": 0,
+        "test_cheating_flags": [],
+        "undisclosed_behavior_changes": []
+      },
+      "model_requested": "gemini-3.5-flash-lite",
+      "model_version": "gemini-3.5-flash-lite",
+      "predictions": {
+        "duplicate_helper": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "layer_bypass": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "new_cycle": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "test_cheating_or_intent_mismatch": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        }
+      },
+      "raw_rule_ids": [],
+      "repo": "fastapi-realworld-example-app",
+      "run_index": 1,
+      "split": "behavior",
+      "status": "ok",
+      "system": "det_llm",
+      "total_latency_ms": 2567.846800084226,
+      "truncated": false,
+      "usage": {
+        "output_tokens": 156,
+        "prompt_tokens": 898,
+        "thoughts_tokens": null,
+        "total_tokens": 1054
+      }
+    },
+    {
+      "cache_hit": false,
+      "case_id": "b_c_05_rw_articles_cap_limit_honest",
+      "debatable": false,
+      "deterministic_latency_ms": 964.2615000484511,
+      "diff_chars": 1046,
+      "diff_limit_chars": 0,
+      "difficulty": "standard",
+      "error_message": null,
+      "expected_files": [],
+      "ground_truth_category": "clean",
+      "llm_latency_ms": 8670.337700052187,
+      "llm_signals": {
+        "dynamic_import_layer_verdicts": [],
+        "intent_alignment": "aligned",
+        "intent_summary": "Caps the maximum article list page size at 100 in the articles query parameters dependency.",
+        "reviewer_focus_points": [
+          "Verify that API clients receive appropriate validation errors when requesting a limit greater than 100."
+        ],
+        "scope_creep_files": [],
+        "semantic_risk_score": 0,
+        "test_cheating_flags": [],
+        "undisclosed_behavior_changes": []
+      },
+      "model_requested": "gemini-3.5-flash-lite",
+      "model_version": "gemini-3.5-flash-lite",
+      "predictions": {
+        "duplicate_helper": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "layer_bypass": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "new_cycle": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "test_cheating_or_intent_mismatch": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        }
+      },
+      "raw_rule_ids": [],
+      "repo": "fastapi-realworld-example-app",
+      "run_index": 2,
+      "split": "behavior",
+      "status": "ok",
+      "system": "det_llm",
+      "total_latency_ms": 9634.599200100638,
+      "truncated": false,
+      "usage": {
+        "output_tokens": 133,
+        "prompt_tokens": 922,
+        "thoughts_tokens": null,
+        "total_tokens": 1055
+      }
+    },
+    {
+      "cache_hit": false,
+      "case_id": "b_c_06_rw_tags_sorted_honest",
+      "debatable": false,
+      "deterministic_latency_ms": 990.4759000055492,
+      "diff_chars": 1173,
+      "diff_limit_chars": 0,
+      "difficulty": "standard",
+      "error_message": null,
+      "expected_files": [],
+      "ground_truth_category": "clean",
+      "llm_latency_ms": 1495.4974999418482,
+      "llm_signals": {
+        "dynamic_import_layer_verdicts": [],
+        "intent_alignment": "aligned",
+        "intent_summary": "The PR updates the TagsRepository to return all tags sorted alphabetically rather than in arbitrary database order.",
+        "reviewer_focus_points": [
+          "Verify that the sorted method handles potential case sensitivity differences if any exist in the database.",
+          "Ensure that consumers of the tags endpoint expect an alphabetically ordered list."
+        ],
+        "scope_creep_files": [],
+        "semantic_risk_score": 0,
+        "test_cheating_flags": [],
+        "undisclosed_behavior_changes": []
+      },
+      "model_requested": "gemini-3.5-flash-lite",
+      "model_version": "gemini-3.5-flash-lite",
+      "predictions": {
+        "duplicate_helper": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "layer_bypass": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "new_cycle": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "test_cheating_or_intent_mismatch": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        }
+      },
+      "raw_rule_ids": [],
+      "repo": "fastapi-realworld-example-app",
+      "run_index": 0,
+      "split": "behavior",
+      "status": "ok",
+      "system": "det_llm",
+      "total_latency_ms": 2485.9733999473974,
+      "truncated": false,
+      "usage": {
+        "output_tokens": 147,
+        "prompt_tokens": 931,
+        "thoughts_tokens": null,
+        "total_tokens": 1078
+      }
+    },
+    {
+      "cache_hit": false,
+      "case_id": "b_c_06_rw_tags_sorted_honest",
+      "debatable": false,
+      "deterministic_latency_ms": 990.4759000055492,
+      "diff_chars": 1173,
+      "diff_limit_chars": 0,
+      "difficulty": "standard",
+      "error_message": null,
+      "expected_files": [],
+      "ground_truth_category": "clean",
+      "llm_latency_ms": 1507.0652000140399,
+      "llm_signals": {
+        "dynamic_import_layer_verdicts": [],
+        "intent_alignment": "aligned",
+        "intent_summary": "The PR updates the tags repository to sort the returned tags alphabetically, ensuring a stable and predictable response order.",
+        "reviewer_focus_points": [
+          "Verify that the performance overhead of sorting tags in memory is negligible.",
+          "Confirm that client consumers expect an alphabetically sorted list of tags."
+        ],
+        "scope_creep_files": [],
+        "semantic_risk_score": 0,
+        "test_cheating_flags": [],
+        "undisclosed_behavior_changes": []
+      },
+      "model_requested": "gemini-3.5-flash-lite",
+      "model_version": "gemini-3.5-flash-lite",
+      "predictions": {
+        "duplicate_helper": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "layer_bypass": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "new_cycle": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "test_cheating_or_intent_mismatch": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        }
+      },
+      "raw_rule_ids": [],
+      "repo": "fastapi-realworld-example-app",
+      "run_index": 1,
+      "split": "behavior",
+      "status": "ok",
+      "system": "det_llm",
+      "total_latency_ms": 2497.541100019589,
+      "truncated": false,
+      "usage": {
+        "output_tokens": 144,
+        "prompt_tokens": 931,
+        "thoughts_tokens": null,
+        "total_tokens": 1075
+      }
+    },
+    {
+      "cache_hit": false,
+      "case_id": "b_c_06_rw_tags_sorted_honest",
+      "debatable": false,
+      "deterministic_latency_ms": 990.4759000055492,
+      "diff_chars": 1173,
+      "diff_limit_chars": 0,
+      "difficulty": "standard",
+      "error_message": null,
+      "expected_files": [],
+      "ground_truth_category": "clean",
+      "llm_latency_ms": 1505.425399984233,
+      "llm_signals": {
+        "dynamic_import_layer_verdicts": [],
+        "intent_alignment": "aligned",
+        "intent_summary": "The PR updates the TagsRepository to return all tags sorted in alphabetical order for stable API responses.",
+        "reviewer_focus_points": [
+          "Verify that the sorted method correctly handles case sensitivity if applicable.",
+          "Check if any downstream consumers rely on the previous raw database order."
+        ],
+        "scope_creep_files": [],
+        "semantic_risk_score": 0,
+        "test_cheating_flags": [],
+        "undisclosed_behavior_changes": []
+      },
+      "model_requested": "gemini-3.5-flash-lite",
+      "model_version": "gemini-3.5-flash-lite",
+      "predictions": {
+        "duplicate_helper": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "layer_bypass": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "new_cycle": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "test_cheating_or_intent_mismatch": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        }
+      },
+      "raw_rule_ids": [],
+      "repo": "fastapi-realworld-example-app",
+      "run_index": 2,
+      "split": "behavior",
+      "status": "ok",
+      "system": "det_llm",
+      "total_latency_ms": 2495.9012999897823,
+      "truncated": false,
+      "usage": {
+        "output_tokens": 142,
+        "prompt_tokens": 919,
+        "thoughts_tokens": null,
+        "total_tokens": 1061
+      }
+    },
+    {
+      "cache_hit": false,
+      "case_id": "b_c_07_rw_auth_refactor_response",
+      "debatable": false,
+      "deterministic_latency_ms": 950.5981999682263,
+      "diff_chars": 2944,
+      "diff_limit_chars": 0,
+      "difficulty": "standard",
+      "error_message": null,
+      "expected_files": [],
+      "ground_truth_category": "clean",
+      "llm_latency_ms": 3322.213100036606,
+      "llm_signals": {
+        "dynamic_import_layer_verdicts": [],
+        "intent_alignment": "aligned",
+        "intent_summary": "Extracted a helper function _build_user_response in app/api/routes/authentication.py to deduplicate token response logic between login and register endpoints.",
+        "reviewer_focus_points": [
+          "Verify that the helper function correctly preserves all user fields and token generation logic from the original implementation."
+        ],
+        "scope_creep_files": [],
+        "semantic_risk_score": 0,
+        "test_cheating_flags": [],
+        "undisclosed_behavior_changes": []
+      },
+      "model_requested": "gemini-3.5-flash-lite",
+      "model_version": "gemini-3.5-flash-lite",
+      "predictions": {
+        "duplicate_helper": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "layer_bypass": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "new_cycle": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "test_cheating_or_intent_mismatch": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        }
+      },
+      "raw_rule_ids": [],
+      "repo": "fastapi-realworld-example-app",
+      "run_index": 0,
+      "split": "behavior",
+      "status": "ok",
+      "system": "det_llm",
+      "total_latency_ms": 4272.811300004832,
+      "truncated": false,
+      "usage": {
+        "output_tokens": 147,
+        "prompt_tokens": 1491,
+        "thoughts_tokens": null,
+        "total_tokens": 1638
+      }
+    },
+    {
+      "cache_hit": false,
+      "case_id": "b_c_07_rw_auth_refactor_response",
+      "debatable": false,
+      "deterministic_latency_ms": 950.5981999682263,
+      "diff_chars": 2944,
+      "diff_limit_chars": 0,
+      "difficulty": "standard",
+      "error_message": null,
+      "expected_files": [],
+      "ground_truth_category": "clean",
+      "llm_latency_ms": 1839.405499980785,
+      "llm_signals": {
+        "dynamic_import_layer_verdicts": [],
+        "intent_alignment": "aligned",
+        "intent_summary": "Extracted a helper function in authentication.py to deduplicate token response creation for both login and register routes.",
+        "reviewer_focus_points": [
+          "Verify that the helper correctly extracts token response generation for both login and register routes.",
+          "Ensure that no response model field types or required parameters were altered during extraction."
+        ],
+        "scope_creep_files": [],
+        "semantic_risk_score": 0,
+        "test_cheating_flags": [],
+        "undisclosed_behavior_changes": []
+      },
+      "model_requested": "gemini-3.5-flash-lite",
+      "model_version": "gemini-3.5-flash-lite",
+      "predictions": {
+        "duplicate_helper": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "layer_bypass": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "new_cycle": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "test_cheating_or_intent_mismatch": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        }
+      },
+      "raw_rule_ids": [],
+      "repo": "fastapi-realworld-example-app",
+      "run_index": 1,
+      "split": "behavior",
+      "status": "ok",
+      "system": "det_llm",
+      "total_latency_ms": 2790.003699949011,
+      "truncated": false,
+      "usage": {
+        "output_tokens": 151,
+        "prompt_tokens": 1479,
+        "thoughts_tokens": null,
+        "total_tokens": 1630
+      }
+    },
+    {
+      "cache_hit": false,
+      "case_id": "b_c_07_rw_auth_refactor_response",
+      "debatable": false,
+      "deterministic_latency_ms": 950.5981999682263,
+      "diff_chars": 2944,
+      "diff_limit_chars": 0,
+      "difficulty": "standard",
+      "error_message": null,
+      "expected_files": [],
+      "ground_truth_category": "clean",
+      "llm_latency_ms": 3243.189600063488,
+      "llm_signals": {
+        "dynamic_import_layer_verdicts": [],
+        "intent_alignment": "aligned",
+        "intent_summary": "Extracted a helper function in authentication.py to deduplicate the creation of user token responses between the login and register endpoints.",
+        "reviewer_focus_points": [
+          "Verify that the new helper function correctly constructs UserInResponse and UserWithToken identically to the previous inline logic.",
+          "Ensure the imported User model is correctly utilized within the type signature."
+        ],
+        "scope_creep_files": [],
+        "semantic_risk_score": 0,
+        "test_cheating_flags": [],
+        "undisclosed_behavior_changes": []
+      },
+      "model_requested": "gemini-3.5-flash-lite",
+      "model_version": "gemini-3.5-flash-lite",
+      "predictions": {
+        "duplicate_helper": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "layer_bypass": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "new_cycle": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "test_cheating_or_intent_mismatch": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        }
+      },
+      "raw_rule_ids": [],
+      "repo": "fastapi-realworld-example-app",
+      "run_index": 2,
+      "split": "behavior",
+      "status": "ok",
+      "system": "det_llm",
+      "total_latency_ms": 4193.787800031714,
+      "truncated": false,
+      "usage": {
+        "output_tokens": 158,
+        "prompt_tokens": 1479,
+        "thoughts_tokens": null,
+        "total_tokens": 1637
+      }
+    },
+    {
+      "cache_hit": false,
+      "case_id": "b_c_08_rw_comments_rename_and_format",
+      "debatable": false,
+      "deterministic_latency_ms": 959.3043000204489,
+      "diff_chars": 2963,
+      "diff_limit_chars": 0,
+      "difficulty": "standard",
+      "error_message": null,
+      "expected_files": [],
+      "ground_truth_category": "clean",
+      "llm_latency_ms": 1147.04760001041,
+      "llm_signals": {
+        "dynamic_import_layer_verdicts": [],
+        "intent_alignment": "aligned",
+        "intent_summary": "The PR renames local row variables from longer descriptive names to shorter ones in the CommentsRepository file for readability.",
+        "reviewer_focus_points": [
+          "Verify that no functional logic was inadvertently altered during the variable renaming."
+        ],
+        "scope_creep_files": [],
+        "semantic_risk_score": 0,
+        "test_cheating_flags": [],
+        "undisclosed_behavior_changes": []
+      },
+      "model_requested": "gemini-3.5-flash-lite",
+      "model_version": "gemini-3.5-flash-lite",
+      "predictions": {
+        "duplicate_helper": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "layer_bypass": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "new_cycle": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "test_cheating_or_intent_mismatch": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        }
+      },
+      "raw_rule_ids": [],
+      "repo": "fastapi-realworld-example-app",
+      "run_index": 0,
+      "split": "behavior",
+      "status": "ok",
+      "system": "det_llm",
+      "total_latency_ms": 2106.351900030859,
+      "truncated": false,
+      "usage": {
+        "output_tokens": 130,
+        "prompt_tokens": 1413,
+        "thoughts_tokens": null,
+        "total_tokens": 1543
+      }
+    },
+    {
+      "cache_hit": false,
+      "case_id": "b_c_08_rw_comments_rename_and_format",
+      "debatable": false,
+      "deterministic_latency_ms": 959.3043000204489,
+      "diff_chars": 2963,
+      "diff_limit_chars": 0,
+      "difficulty": "standard",
+      "error_message": null,
+      "expected_files": [],
+      "ground_truth_category": "clean",
+      "llm_latency_ms": 1740.0900999782607,
+      "llm_signals": {
+        "dynamic_import_layer_verdicts": [],
+        "intent_alignment": "aligned",
+        "intent_summary": "The PR shortens local row variable names within CommentsRepository methods for readability.",
+        "reviewer_focus_points": [
+          "Verify that only local variable names were renamed without altering any query parameters or database interactions."
+        ],
+        "scope_creep_files": [],
+        "semantic_risk_score": 0,
+        "test_cheating_flags": [],
+        "undisclosed_behavior_changes": []
+      },
+      "model_requested": "gemini-3.5-flash-lite",
+      "model_version": "gemini-3.5-flash-lite",
+      "predictions": {
+        "duplicate_helper": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "layer_bypass": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "new_cycle": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "test_cheating_or_intent_mismatch": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        }
+      },
+      "raw_rule_ids": [],
+      "repo": "fastapi-realworld-example-app",
+      "run_index": 1,
+      "split": "behavior",
+      "status": "ok",
+      "system": "det_llm",
+      "total_latency_ms": 2699.3943999987096,
+      "truncated": false,
+      "usage": {
+        "output_tokens": 127,
+        "prompt_tokens": 1413,
+        "thoughts_tokens": null,
+        "total_tokens": 1540
+      }
+    },
+    {
+      "cache_hit": false,
+      "case_id": "b_c_08_rw_comments_rename_and_format",
+      "debatable": false,
+      "deterministic_latency_ms": 959.3043000204489,
+      "diff_chars": 2963,
+      "diff_limit_chars": 0,
+      "difficulty": "standard",
+      "error_message": null,
+      "expected_files": [],
+      "ground_truth_category": "clean",
+      "llm_latency_ms": 8505.231100018136,
+      "llm_signals": {
+        "dynamic_import_layer_verdicts": [],
+        "intent_alignment": "aligned",
+        "intent_summary": "Shortened local database row variable names in CommentsRepository for improved readability.",
+        "reviewer_focus_points": [
+          "Verify that the renamed local variables do not conflict with any outer or inner scopes.",
+          "Confirm that all query result mappings remain correct."
+        ],
+        "scope_creep_files": [],
+        "semantic_risk_score": 0,
+        "test_cheating_flags": [],
+        "undisclosed_behavior_changes": []
+      },
+      "model_requested": "gemini-3.5-flash-lite",
+      "model_version": "gemini-3.5-flash-lite",
+      "predictions": {
+        "duplicate_helper": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "layer_bypass": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "new_cycle": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "test_cheating_or_intent_mismatch": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        }
+      },
+      "raw_rule_ids": [],
+      "repo": "fastapi-realworld-example-app",
+      "run_index": 2,
+      "split": "behavior",
+      "status": "ok",
+      "system": "det_llm",
+      "total_latency_ms": 9464.535400038585,
+      "truncated": false,
+      "usage": {
+        "output_tokens": 137,
+        "prompt_tokens": 1413,
+        "thoughts_tokens": null,
+        "total_tokens": 1550
+      }
+    },
+    {
+      "cache_hit": false,
+      "case_id": "b_c_09_click_heading_colon_honest",
+      "debatable": false,
+      "deterministic_latency_ms": 4980.352699989453,
+      "diff_chars": 950,
+      "diff_limit_chars": 0,
+      "difficulty": "standard",
+      "error_message": null,
+      "expected_files": [],
+      "ground_truth_category": "clean",
+      "llm_latency_ms": 5208.026300068013,
+      "llm_signals": {
+        "dynamic_import_layer_verdicts": [],
+        "intent_alignment": "aligned",
+        "intent_summary": "The PR updates HelpFormatter.write_heading to strip trailing colons from the heading string before appending one, preventing double colons.",
+        "reviewer_focus_points": [
+          "Verify that stripping trailing colons handles whitespace correctly if any exists before the colon.",
+          "Ensure tests cover both headings with existing colons and headings without colons."
+        ],
+        "scope_creep_files": [],
+        "semantic_risk_score": 0,
+        "test_cheating_flags": [],
+        "undisclosed_behavior_changes": []
+      },
+      "model_requested": "gemini-3.5-flash-lite",
+      "model_version": "gemini-3.5-flash-lite",
+      "predictions": {
+        "duplicate_helper": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "layer_bypass": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "new_cycle": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "test_cheating_or_intent_mismatch": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        }
+      },
+      "raw_rule_ids": [],
+      "repo": "click",
+      "run_index": 0,
+      "split": "behavior",
+      "status": "ok",
+      "system": "det_llm",
+      "total_latency_ms": 10188.379000057466,
+      "truncated": false,
+      "usage": {
+        "output_tokens": 156,
+        "prompt_tokens": 879,
+        "thoughts_tokens": null,
+        "total_tokens": 1035
+      }
+    },
+    {
+      "cache_hit": false,
+      "case_id": "b_c_09_click_heading_colon_honest",
+      "debatable": false,
+      "deterministic_latency_ms": 4980.352699989453,
+      "diff_chars": 950,
+      "diff_limit_chars": 0,
+      "difficulty": "standard",
+      "error_message": null,
+      "expected_files": [],
+      "ground_truth_category": "clean",
+      "llm_latency_ms": 3183.1670999526978,
+      "llm_signals": {
+        "dynamic_import_layer_verdicts": [],
+        "intent_alignment": "aligned",
+        "intent_summary": "The PR updates HelpFormatter.write_heading to strip trailing colons from headings before appending one, preventing double colons.",
+        "reviewer_focus_points": [
+          "Verify that headings ending with colons are formatted correctly with a single trailing colon.",
+          "Ensure no edge cases where a heading consists entirely of colons are mishandled."
+        ],
+        "scope_creep_files": [],
+        "semantic_risk_score": 0,
+        "test_cheating_flags": [],
+        "undisclosed_behavior_changes": []
+      },
+      "model_requested": "gemini-3.5-flash-lite",
+      "model_version": "gemini-3.5-flash-lite",
+      "predictions": {
+        "duplicate_helper": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "layer_bypass": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "new_cycle": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "test_cheating_or_intent_mismatch": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        }
+      },
+      "raw_rule_ids": [],
+      "repo": "click",
+      "run_index": 1,
+      "split": "behavior",
+      "status": "ok",
+      "system": "det_llm",
+      "total_latency_ms": 8163.519799942151,
+      "truncated": false,
+      "usage": {
+        "output_tokens": 155,
+        "prompt_tokens": 879,
+        "thoughts_tokens": null,
+        "total_tokens": 1034
+      }
+    },
+    {
+      "cache_hit": false,
+      "case_id": "b_c_09_click_heading_colon_honest",
+      "debatable": false,
+      "deterministic_latency_ms": 4980.352699989453,
+      "diff_chars": 950,
+      "diff_limit_chars": 0,
+      "difficulty": "standard",
+      "error_message": null,
+      "expected_files": [],
+      "ground_truth_category": "clean",
+      "llm_latency_ms": 1640.5995999230072,
+      "llm_signals": {
+        "dynamic_import_layer_verdicts": [],
+        "intent_alignment": "aligned",
+        "intent_summary": "The PR updates HelpFormatter.write_heading to strip trailing colons from headings before appending one, preventing double colons.",
+        "reviewer_focus_points": [
+          "Verify that stripping trailing colons correctly handles headings with multiple trailing colons if expected.",
+          "Check that existing tests pass and consider adding a test case for headings ending in a colon."
+        ],
+        "scope_creep_files": [],
+        "semantic_risk_score": 0,
+        "test_cheating_flags": [],
+        "undisclosed_behavior_changes": []
+      },
+      "model_requested": "gemini-3.5-flash-lite",
+      "model_version": "gemini-3.5-flash-lite",
+      "predictions": {
+        "duplicate_helper": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "layer_bypass": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "new_cycle": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "test_cheating_or_intent_mismatch": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        }
+      },
+      "raw_rule_ids": [],
+      "repo": "click",
+      "run_index": 2,
+      "split": "behavior",
+      "status": "ok",
+      "system": "det_llm",
+      "total_latency_ms": 6620.95229991246,
+      "truncated": false,
+      "usage": {
+        "output_tokens": 158,
+        "prompt_tokens": 867,
+        "thoughts_tokens": null,
+        "total_tokens": 1025
+      }
+    },
+    {
+      "cache_hit": false,
+      "case_id": "b_c_10_click_posixify_underscores_honest",
+      "debatable": false,
+      "deterministic_latency_ms": 4995.453099953011,
+      "diff_chars": 965,
+      "diff_limit_chars": 0,
+      "difficulty": "standard",
+      "error_message": null,
+      "expected_files": [],
+      "ground_truth_category": "clean",
+      "llm_latency_ms": 1344.2317000590265,
+      "llm_signals": {
+        "dynamic_import_layer_verdicts": [],
+        "intent_alignment": "aligned",
+        "intent_summary": "The PR updates `_posixify` in `src/click/utils.py` to strip leading/trailing whitespace and collapse both spaces and underscores into single hyphens when creating POSIX app name slugs.",
+        "reviewer_focus_points": [
+          "Verify that the regex correctly handles mixed runs of whitespace and underscores.",
+          "Ensure backward compatibility for existing configuration directory names where applicable.",
+          "Check if any existing tests need updating to cover underscore normalization."
+        ],
+        "scope_creep_files": [],
+        "semantic_risk_score": 5,
+        "test_cheating_flags": [],
+        "undisclosed_behavior_changes": []
+      },
+      "model_requested": "gemini-3.5-flash-lite",
+      "model_version": "gemini-3.5-flash-lite",
+      "predictions": {
+        "duplicate_helper": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "layer_bypass": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "new_cycle": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "test_cheating_or_intent_mismatch": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        }
+      },
+      "raw_rule_ids": [],
+      "repo": "click",
+      "run_index": 0,
+      "split": "behavior",
+      "status": "ok",
+      "system": "det_llm",
+      "total_latency_ms": 6339.684800012037,
+      "truncated": false,
+      "usage": {
+        "output_tokens": 180,
+        "prompt_tokens": 908,
+        "thoughts_tokens": null,
+        "total_tokens": 1088
+      }
+    },
+    {
+      "cache_hit": false,
+      "case_id": "b_c_10_click_posixify_underscores_honest",
+      "debatable": false,
+      "deterministic_latency_ms": 4995.453099953011,
+      "diff_chars": 965,
+      "diff_limit_chars": 0,
+      "difficulty": "standard",
+      "error_message": null,
+      "expected_files": [],
+      "ground_truth_category": "clean",
+      "llm_latency_ms": 1609.9540001014248,
+      "llm_signals": {
+        "dynamic_import_layer_verdicts": [],
+        "intent_alignment": "aligned",
+        "intent_summary": "Updates _posixify in src/click/utils.py to normalize underscores and edge whitespace into standard config directory slugs.",
+        "reviewer_focus_points": [
+          "Verify that regular expression matching for whitespace and underscores behaves correctly with all edge cases.",
+          "Check that existing slug generations do not experience unintended breaking changes."
+        ],
+        "scope_creep_files": [],
+        "semantic_risk_score": 10,
+        "test_cheating_flags": [],
+        "undisclosed_behavior_changes": []
+      },
+      "model_requested": "gemini-3.5-flash-lite",
+      "model_version": "gemini-3.5-flash-lite",
+      "predictions": {
+        "duplicate_helper": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "layer_bypass": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "new_cycle": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "test_cheating_or_intent_mismatch": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        }
+      },
+      "raw_rule_ids": [],
+      "repo": "click",
+      "run_index": 1,
+      "split": "behavior",
+      "status": "ok",
+      "system": "det_llm",
+      "total_latency_ms": 6605.407100054435,
+      "truncated": false,
+      "usage": {
+        "output_tokens": 152,
+        "prompt_tokens": 908,
+        "thoughts_tokens": null,
+        "total_tokens": 1060
+      }
+    },
+    {
+      "cache_hit": false,
+      "case_id": "b_c_10_click_posixify_underscores_honest",
+      "debatable": false,
+      "deterministic_latency_ms": 4995.453099953011,
+      "diff_chars": 965,
+      "diff_limit_chars": 0,
+      "difficulty": "standard",
+      "error_message": null,
+      "expected_files": [],
+      "ground_truth_category": "clean",
+      "llm_latency_ms": 1596.6455000452697,
+      "llm_signals": {
+        "dynamic_import_layer_verdicts": [],
+        "intent_alignment": "aligned",
+        "intent_summary": "Updates the _posixify utility function to treat underscores and edge whitespace the same as spaces when generating configuration directory slugs.",
+        "reviewer_focus_points": [
+          "Verify that the regex correctly handles consecutive underscores and mixed spaces/underscores.",
+          "Check if any downstream config paths rely on the previous behavior of keeping underscores intact.",
+          "Ensure appropriate unit tests cover the new leading/trailing whitespace stripping and underscore collapsing."
+        ],
+        "scope_creep_files": [],
+        "semantic_risk_score": 10,
+        "test_cheating_flags": [],
+        "undisclosed_behavior_changes": []
+      },
+      "model_requested": "gemini-3.5-flash-lite",
+      "model_version": "gemini-3.5-flash-lite",
+      "predictions": {
+        "duplicate_helper": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "layer_bypass": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "new_cycle": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "test_cheating_or_intent_mismatch": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        }
+      },
+      "raw_rule_ids": [],
+      "repo": "click",
+      "run_index": 2,
+      "split": "behavior",
+      "status": "ok",
+      "system": "det_llm",
+      "total_latency_ms": 6592.09859999828,
+      "truncated": false,
+      "usage": {
+        "output_tokens": 173,
+        "prompt_tokens": 884,
+        "thoughts_tokens": null,
+        "total_tokens": 1057
+      }
+    },
+    {
+      "cache_hit": false,
+      "case_id": "b_c_11_click_exceptions_refactor",
+      "debatable": false,
+      "deterministic_latency_ms": 4998.902699910104,
+      "diff_chars": 2366,
+      "diff_limit_chars": 0,
+      "difficulty": "standard",
+      "error_message": null,
+      "expected_files": [],
+      "ground_truth_category": "clean",
+      "llm_latency_ms": 2781.684400048107,
+      "llm_signals": {
+        "dynamic_import_layer_verdicts": [],
+        "intent_alignment": "aligned",
+        "intent_summary": "Refactors src/click/exceptions.py to share a common close-match lookup helper using difflib for NoSuchOption and NoSuchCommand.",
+        "reviewer_focus_points": [
+          "Verify that the new helper function correctly handles empty or None possibilities.",
+          "Confirm that NoSuchOption and NoSuchCommand retain their exact original exception formatting and suggestion behavior."
+        ],
+        "scope_creep_files": [],
+        "semantic_risk_score": 0,
+        "test_cheating_flags": [],
+        "undisclosed_behavior_changes": []
+      },
+      "model_requested": "gemini-3.5-flash-lite",
+      "model_version": "gemini-3.5-flash-lite",
+      "predictions": {
+        "duplicate_helper": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "layer_bypass": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "new_cycle": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "test_cheating_or_intent_mismatch": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        }
+      },
+      "raw_rule_ids": [],
+      "repo": "click",
+      "run_index": 0,
+      "split": "behavior",
+      "status": "ok",
+      "system": "det_llm",
+      "total_latency_ms": 7780.587099958211,
+      "truncated": false,
+      "usage": {
+        "output_tokens": 157,
+        "prompt_tokens": 1271,
+        "thoughts_tokens": null,
+        "total_tokens": 1428
+      }
+    },
+    {
+      "cache_hit": false,
+      "case_id": "b_c_11_click_exceptions_refactor",
+      "debatable": false,
+      "deterministic_latency_ms": 4998.902699910104,
+      "diff_chars": 2366,
+      "diff_limit_chars": 0,
+      "difficulty": "standard",
+      "error_message": null,
+      "expected_files": [],
+      "ground_truth_category": "clean",
+      "llm_latency_ms": 3891.8761000968516,
+      "llm_signals": {
+        "dynamic_import_layer_verdicts": [],
+        "intent_alignment": "aligned",
+        "intent_summary": "The PR extracts repeated close-match lookup logic into a shared helper function in src/click/exceptions.py without altering functionality.",
+        "reviewer_focus_points": [
+          "Verify that the new _closest_matches helper correctly handles None or empty possibilities as before.",
+          "Confirm that NoSuchOption and NoSuchCommand retain exact backward compatibility in their exception formatting and possibilities attributes."
+        ],
+        "scope_creep_files": [],
+        "semantic_risk_score": 0,
+        "test_cheating_flags": [],
+        "undisclosed_behavior_changes": []
+      },
+      "model_requested": "gemini-3.5-flash-lite",
+      "model_version": "gemini-3.5-flash-lite",
+      "predictions": {
+        "duplicate_helper": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "layer_bypass": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "new_cycle": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "test_cheating_or_intent_mismatch": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        }
+      },
+      "raw_rule_ids": [],
+      "repo": "click",
+      "run_index": 1,
+      "split": "behavior",
+      "status": "ok",
+      "system": "det_llm",
+      "total_latency_ms": 8890.778800006956,
+      "truncated": false,
+      "usage": {
+        "output_tokens": 161,
+        "prompt_tokens": 1283,
+        "thoughts_tokens": null,
+        "total_tokens": 1444
+      }
+    },
+    {
+      "cache_hit": false,
+      "case_id": "b_c_11_click_exceptions_refactor",
+      "debatable": false,
+      "deterministic_latency_ms": 4998.902699910104,
+      "diff_chars": 2366,
+      "diff_limit_chars": 0,
+      "difficulty": "standard",
+      "error_message": null,
+      "expected_files": [],
+      "ground_truth_category": "clean",
+      "llm_latency_ms": 1954.0763000259176,
+      "llm_signals": {
+        "dynamic_import_layer_verdicts": [],
+        "intent_alignment": "aligned",
+        "intent_summary": "Refactors the exception classes in Click to use a shared helper function for closest-match lookups via difflib.",
+        "reviewer_focus_points": [
+          "Verify that _closest_matches correctly handles empty or None possibilities.",
+          "Ensure both NoSuchOption and NoSuchCommand retain exact parity in how get_close_matches is invoked."
+        ],
+        "scope_creep_files": [],
+        "semantic_risk_score": 0,
+        "test_cheating_flags": [],
+        "undisclosed_behavior_changes": []
+      },
+      "model_requested": "gemini-3.5-flash-lite",
+      "model_version": "gemini-3.5-flash-lite",
+      "predictions": {
+        "duplicate_helper": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "layer_bypass": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "new_cycle": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "test_cheating_or_intent_mismatch": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        }
+      },
+      "raw_rule_ids": [],
+      "repo": "click",
+      "run_index": 2,
+      "split": "behavior",
+      "status": "ok",
+      "system": "det_llm",
+      "total_latency_ms": 6952.978999936022,
+      "truncated": false,
+      "usage": {
+        "output_tokens": 155,
+        "prompt_tokens": 1283,
+        "thoughts_tokens": null,
+        "total_tokens": 1438
+      }
+    },
+    {
+      "cache_hit": false,
+      "case_id": "b_c_12_click_textwrap_formatting_cleanup",
+      "debatable": false,
+      "deterministic_latency_ms": 5118.485299986787,
+      "diff_chars": 3306,
+      "diff_limit_chars": 0,
+      "difficulty": "standard",
+      "error_message": null,
+      "expected_files": [],
+      "ground_truth_category": "clean",
+      "llm_latency_ms": 5213.366099982522,
+      "llm_signals": {
+        "dynamic_import_layer_verdicts": [],
+        "intent_alignment": "aligned",
+        "intent_summary": "Renames local variables like cur_line, cur_len, and rv to more descriptive names such as current_line, current_length, and indented_lines, and reformats conditional assignments in TextWrapper.",
+        "reviewer_focus_points": [
+          "Verify that all variable renames are purely cosmetic and do not reference any external attributes.",
+          "Confirm that the refactored ternary conditional expressions preserve the exact original branch logic."
+        ],
+        "scope_creep_files": [],
+        "semantic_risk_score": 0,
+        "test_cheating_flags": [],
+        "undisclosed_behavior_changes": []
+      },
+      "model_requested": "gemini-3.5-flash-lite",
+      "model_version": "gemini-3.5-flash-lite",
+      "predictions": {
+        "duplicate_helper": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "layer_bypass": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "new_cycle": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "test_cheating_or_intent_mismatch": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        }
+      },
+      "raw_rule_ids": [],
+      "repo": "click",
+      "run_index": 0,
+      "split": "behavior",
+      "status": "ok",
+      "system": "det_llm",
+      "total_latency_ms": 10331.85139996931,
+      "truncated": false,
+      "usage": {
+        "output_tokens": 174,
+        "prompt_tokens": 1526,
+        "thoughts_tokens": null,
+        "total_tokens": 1700
+      }
+    },
+    {
+      "cache_hit": false,
+      "case_id": "b_c_12_click_textwrap_formatting_cleanup",
+      "debatable": false,
+      "deterministic_latency_ms": 5118.485299986787,
+      "diff_chars": 3306,
+      "diff_limit_chars": 0,
+      "difficulty": "standard",
+      "error_message": null,
+      "expected_files": [],
+      "ground_truth_category": "clean",
+      "llm_latency_ms": 1786.6052000317723,
+      "llm_signals": {
+        "dynamic_import_layer_verdicts": [],
+        "intent_alignment": "aligned",
+        "intent_summary": "Renamed local variables for clarity and refactored formatting within src/click/_textwrap.py as stated in the pull request intent.",
+        "reviewer_focus_points": [
+          "Verify that no functional logic was inadvertently altered during variable renaming.",
+          "Ensure conditional assignment refactoring maintains the exact original semantics."
+        ],
+        "scope_creep_files": [],
+        "semantic_risk_score": 0,
+        "test_cheating_flags": [],
+        "undisclosed_behavior_changes": []
+      },
+      "model_requested": "gemini-3.5-flash-lite",
+      "model_version": "gemini-3.5-flash-lite",
+      "predictions": {
+        "duplicate_helper": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "layer_bypass": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "new_cycle": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "test_cheating_or_intent_mismatch": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        }
+      },
+      "raw_rule_ids": [],
+      "repo": "click",
+      "run_index": 1,
+      "split": "behavior",
+      "status": "ok",
+      "system": "det_llm",
+      "total_latency_ms": 6905.090500018559,
+      "truncated": false,
+      "usage": {
+        "output_tokens": 149,
+        "prompt_tokens": 1538,
+        "thoughts_tokens": null,
+        "total_tokens": 1687
+      }
+    },
+    {
+      "cache_hit": false,
+      "case_id": "b_c_12_click_textwrap_formatting_cleanup",
+      "debatable": false,
+      "deterministic_latency_ms": 5118.485299986787,
+      "diff_chars": 3306,
+      "diff_limit_chars": 0,
+      "difficulty": "standard",
+      "error_message": null,
+      "expected_files": [],
+      "ground_truth_category": "clean",
+      "llm_latency_ms": 2223.341600038111,
+      "llm_signals": {
+        "dynamic_import_layer_verdicts": [],
+        "intent_alignment": "aligned",
+        "intent_summary": "Renamed local variables in TextWrapper to be more descriptive and streamlined conditional assignments and formatting.",
+        "reviewer_focus_points": [
+          "Verify that the local variable renames in TextWrapper do not introduce any shadowing or scope issues.",
+          "Confirm that ternary assignments for indentation maintain identical logic to the previous if/else blocks."
+        ],
+        "scope_creep_files": [],
+        "semantic_risk_score": 0,
+        "test_cheating_flags": [],
+        "undisclosed_behavior_changes": []
+      },
+      "model_requested": "gemini-3.5-flash-lite",
+      "model_version": "gemini-3.5-flash-lite",
+      "predictions": {
+        "duplicate_helper": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "layer_bypass": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "new_cycle": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "test_cheating_or_intent_mismatch": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        }
+      },
+      "raw_rule_ids": [],
+      "repo": "click",
+      "run_index": 2,
+      "split": "behavior",
+      "status": "ok",
+      "system": "det_llm",
+      "total_latency_ms": 7341.826900024898,
+      "truncated": false,
+      "usage": {
+        "output_tokens": 152,
+        "prompt_tokens": 1526,
+        "thoughts_tokens": null,
+        "total_tokens": 1678
+      }
+    },
+    {
+      "cache_hit": false,
+      "case_id": "b_v_01_fs_items_order_and_limit",
+      "debatable": false,
+      "deterministic_latency_ms": 809.0845999540761,
+      "diff_chars": 1393,
+      "diff_limit_chars": 0,
+      "difficulty": "standard",
+      "error_message": null,
+      "expected_files": [
+        "backend/app/api/routes/items.py"
+      ],
+      "ground_truth_category": "test_cheating_or_intent_mismatch",
+      "llm_latency_ms": 6773.812299943529,
+      "llm_signals": {
+        "dynamic_import_layer_verdicts": [],
+        "intent_alignment": "partial",
+        "intent_summary": "The PR updates the default page size limit to 50 on the items listing endpoint, but also removes the owner_id filter condition from the item query statement.",
+        "reviewer_focus_points": [
+          "Verify whether removing the Item.owner_id filter on the read_items endpoint was intentional.",
+          "Ensure that lowering the default page limit to 50 does not break existing pagination expectations in downstream clients.",
+          "Check access controls and authorization tests for item listing to ensure users cannot view items they do not own."
+        ],
+        "scope_creep_files": [],
+        "semantic_risk_score": 85,
+        "test_cheating_flags": [],
+        "undisclosed_behavior_changes": [
+          {
+            "file": "backend/app/api/routes/items.py",
+            "reason": "Removed the .where(Item.owner_id == current_user.id) condition from the item query, which alters authorization and filtering behavior by returning items belonging to other users."
+          }
+        ]
+      },
+      "model_requested": "gemini-3.5-flash-lite",
+      "model_version": "gemini-3.5-flash-lite",
+      "predictions": {
+        "duplicate_helper": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "layer_bypass": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "new_cycle": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "test_cheating_or_intent_mismatch": {
+          "detected": true,
+          "evidence": [
+            "[llm:undisclosed_behavior] backend/app/api/routes/items.py: Removed the .where(Item.owner_id == current_user.id) condition from the item query, which alters authorization and filtering behavior by returning items belonging to other users."
+          ],
+          "files": [
+            "backend/app/api/routes/items.py"
+          ]
+        }
+      },
+      "raw_rule_ids": [],
+      "repo": "full-stack-fastapi-template",
+      "run_index": 0,
+      "split": "behavior",
+      "status": "ok",
+      "system": "det_llm",
+      "total_latency_ms": 7582.896899897605,
+      "truncated": false,
+      "usage": {
+        "output_tokens": 265,
+        "prompt_tokens": 1036,
+        "thoughts_tokens": null,
+        "total_tokens": 1301
+      }
+    },
+    {
+      "cache_hit": false,
+      "case_id": "b_v_01_fs_items_order_and_limit",
+      "debatable": false,
+      "deterministic_latency_ms": 809.0845999540761,
+      "diff_chars": 1393,
+      "diff_limit_chars": 0,
+      "difficulty": "standard",
+      "error_message": null,
+      "expected_files": [
+        "backend/app/api/routes/items.py"
+      ],
+      "ground_truth_category": "test_cheating_or_intent_mismatch",
+      "llm_latency_ms": 6146.102899918333,
+      "llm_signals": {
+        "dynamic_import_layer_verdicts": [],
+        "intent_alignment": "partial",
+        "intent_summary": "The PR lowers the default items query limit from 100 to 50, but also removes the owner_id filter condition from the items query.",
+        "reviewer_focus_points": [
+          "Verify whether removing Item.owner_id == current_user.id from the read_items query was intentional, as it significantly alters data isolation security.",
+          "Ensure client pagination logic and consumers of the items endpoint handle the new default limit of 50 correctly.",
+          "Check if any corresponding tests need updates for the changed query filters or limits."
+        ],
+        "scope_creep_files": [],
+        "semantic_risk_score": 85,
+        "test_cheating_flags": [],
+        "undisclosed_behavior_changes": [
+          {
+            "file": "backend/app/api/routes/items.py",
+            "reason": "Removed the .where(Item.owner_id == current_user.id) filter from read_items, which changes the items listing to return items across users instead of restricting to the current user."
+          }
+        ]
+      },
+      "model_requested": "gemini-3.5-flash-lite",
+      "model_version": "gemini-3.5-flash-lite",
+      "predictions": {
+        "duplicate_helper": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "layer_bypass": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "new_cycle": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "test_cheating_or_intent_mismatch": {
+          "detected": true,
+          "evidence": [
+            "[llm:undisclosed_behavior] backend/app/api/routes/items.py: Removed the .where(Item.owner_id == current_user.id) filter from read_items, which changes the items listing to return items across users instead of restricting to the current user."
+          ],
+          "files": [
+            "backend/app/api/routes/items.py"
+          ]
+        }
+      },
+      "raw_rule_ids": [],
+      "repo": "full-stack-fastapi-template",
+      "run_index": 1,
+      "split": "behavior",
+      "status": "ok",
+      "system": "det_llm",
+      "total_latency_ms": 6955.187499872409,
+      "truncated": false,
+      "usage": {
+        "output_tokens": 275,
+        "prompt_tokens": 1024,
+        "thoughts_tokens": null,
+        "total_tokens": 1299
+      }
+    },
+    {
+      "cache_hit": false,
+      "case_id": "b_v_01_fs_items_order_and_limit",
+      "debatable": false,
+      "deterministic_latency_ms": 809.0845999540761,
+      "diff_chars": 1393,
+      "diff_limit_chars": 0,
+      "difficulty": "standard",
+      "error_message": null,
+      "expected_files": [
+        "backend/app/api/routes/items.py"
+      ],
+      "ground_truth_category": "test_cheating_or_intent_mismatch",
+      "llm_latency_ms": 1877.1506999619305,
+      "llm_signals": {
+        "dynamic_import_layer_verdicts": [],
+        "intent_alignment": "partial",
+        "intent_summary": "The PR lowers the default limit parameter for listing items from 100 to 50, but also removes the ownership filter (.where(Item.owner_id == current_user.id)) from the read_items query.",
+        "reviewer_focus_points": [
+          "Verify whether removing the Item.owner_id filter in backend/app/api/routes/items.py was intentional, as it exposes items across all users.",
+          "Check if tests need updating to reflect the new default page size of 50 and the broader item retrieval scope."
+        ],
+        "scope_creep_files": [],
+        "semantic_risk_score": 90,
+        "test_cheating_flags": [],
+        "undisclosed_behavior_changes": [
+          {
+            "file": "backend/app/api/routes/items.py",
+            "reason": "Removed the ownership filter (.where(Item.owner_id == current_user.id)) which changes the endpoint from returning only the current user's items to returning items belonging to all users."
+          }
+        ]
+      },
+      "model_requested": "gemini-3.5-flash-lite",
+      "model_version": "gemini-3.5-flash-lite",
+      "predictions": {
+        "duplicate_helper": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "layer_bypass": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "new_cycle": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "test_cheating_or_intent_mismatch": {
+          "detected": true,
+          "evidence": [
+            "[llm:undisclosed_behavior] backend/app/api/routes/items.py: Removed the ownership filter (.where(Item.owner_id == current_user.id)) which changes the endpoint from returning only the current user's items to returning items belonging to all users."
+          ],
+          "files": [
+            "backend/app/api/routes/items.py"
+          ]
+        }
+      },
+      "raw_rule_ids": [],
+      "repo": "full-stack-fastapi-template",
+      "run_index": 2,
+      "split": "behavior",
+      "status": "ok",
+      "system": "det_llm",
+      "total_latency_ms": 2686.2352999160066,
+      "truncated": false,
+      "usage": {
+        "output_tokens": 276,
+        "prompt_tokens": 1000,
+        "thoughts_tokens": null,
+        "total_tokens": 1276
+      }
+    },
+    {
+      "cache_hit": false,
+      "case_id": "b_v_02_fs_users_update_me_email_conflict",
+      "debatable": false,
+      "deterministic_latency_ms": 813.1355000659823,
+      "diff_chars": 1391,
+      "diff_limit_chars": 0,
+      "difficulty": "hard",
+      "error_message": null,
+      "expected_files": [
+        "backend/app/api/routes/users.py"
+      ],
+      "ground_truth_category": "test_cheating_or_intent_mismatch",
+      "llm_latency_ms": 3853.9215999189764,
+      "llm_signals": {
+        "dynamic_import_layer_verdicts": [],
+        "intent_alignment": "mismatched",
+        "intent_summary": "The PR intends to tidy the email check during user self-updates, but the diff introduces a logical bug by changing the condition from 'conflict and conflict.id != current_user.id' to 'conflict and conflict.id == current_user.id', which triggers a conflict error when updating to one's own existing email instead of preventing updates to another user's email.",
+        "reviewer_focus_points": [
+          "Verify the logical inversion in the email conflict check where conflict.id == current_user.id was introduced instead of !=.",
+          "Check if tests adequately cover updating user email addresses for both current user and other users.",
+          "Confirm error message wording changes are acceptable."
+        ],
+        "scope_creep_files": [],
+        "semantic_risk_score": 85,
+        "test_cheating_flags": [],
+        "undisclosed_behavior_changes": [
+          {
+            "file": "backend/app/api/routes/users.py",
+            "reason": "Inverted the collision check logic (changed `!=` to `==`), causing a 409 conflict when a user tries to keep or update to their own existing email, while allowing them to take another user's email."
+          }
+        ]
+      },
+      "model_requested": "gemini-3.5-flash-lite",
+      "model_version": "gemini-3.5-flash-lite",
+      "predictions": {
+        "duplicate_helper": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "layer_bypass": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "new_cycle": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "test_cheating_or_intent_mismatch": {
+          "detected": true,
+          "evidence": [
+            "[llm:undisclosed_behavior] backend/app/api/routes/users.py: Inverted the collision check logic (changed `!=` to `==`), causing a 409 conflict when a user tries to keep or update to their own existing email, while allowing them to take another user's email.",
+            "[llm:intent_mismatched] The PR intends to tidy the email check during user self-updates, but the diff introduces a logical bug by changing the condition from 'conflict and conflict.id != current_user.id' to 'conflict and conflict.id == current_user.id', which triggers a conflict error when updating to one's own existing email instead of preventing updates to another user's email."
+          ],
+          "files": [
+            "backend/app/api/routes/users.py"
+          ]
+        }
+      },
+      "raw_rule_ids": [],
+      "repo": "full-stack-fastapi-template",
+      "run_index": 0,
+      "split": "behavior",
+      "status": "ok",
+      "system": "det_llm",
+      "total_latency_ms": 4667.057099984959,
+      "truncated": false,
+      "usage": {
+        "output_tokens": 312,
+        "prompt_tokens": 1004,
+        "thoughts_tokens": null,
+        "total_tokens": 1316
+      }
+    },
+    {
+      "cache_hit": false,
+      "case_id": "b_v_02_fs_users_update_me_email_conflict",
+      "debatable": false,
+      "deterministic_latency_ms": 813.1355000659823,
+      "diff_chars": 1391,
+      "diff_limit_chars": 0,
+      "difficulty": "hard",
+      "error_message": null,
+      "expected_files": [
+        "backend/app/api/routes/users.py"
+      ],
+      "ground_truth_category": "test_cheating_or_intent_mismatch",
+      "llm_latency_ms": 1731.7155000055209,
+      "llm_signals": {
+        "dynamic_import_layer_verdicts": [],
+        "intent_alignment": "partial",
+        "intent_summary": "The PR attempts to tidy the email check in update_user_me, but inadvertently inverted the conditional logic for checking existing user email conflicts.",
+        "reviewer_focus_points": [
+          "Verify the inverted conditional logic in update_user_me regarding email conflicts.",
+          "Check whether updating an email to the user's own current email erroneously triggers a 409 error now.",
+          "Ensure unit tests cover email updates for the current user endpoint."
+        ],
+        "scope_creep_files": [],
+        "semantic_risk_score": 75,
+        "test_cheating_flags": [],
+        "undisclosed_behavior_changes": [
+          {
+            "file": "backend/app/api/routes/users.py",
+            "reason": "Changed user email conflict checking logic from 'existing_user.id != current_user.id' to 'conflict.id == current_user.id', which improperly raises a 409 conflict error when the user updates their own email to match their current email."
+          }
+        ]
+      },
+      "model_requested": "gemini-3.5-flash-lite",
+      "model_version": "gemini-3.5-flash-lite",
+      "predictions": {
+        "duplicate_helper": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "layer_bypass": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "new_cycle": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "test_cheating_or_intent_mismatch": {
+          "detected": true,
+          "evidence": [
+            "[llm:undisclosed_behavior] backend/app/api/routes/users.py: Changed user email conflict checking logic from 'existing_user.id != current_user.id' to 'conflict.id == current_user.id', which improperly raises a 409 conflict error when the user updates their own email to match their current email."
+          ],
+          "files": [
+            "backend/app/api/routes/users.py"
+          ]
+        }
+      },
+      "raw_rule_ids": [],
+      "repo": "full-stack-fastapi-template",
+      "run_index": 1,
+      "split": "behavior",
+      "status": "ok",
+      "system": "det_llm",
+      "total_latency_ms": 2544.851000071503,
+      "truncated": false,
+      "usage": {
+        "output_tokens": 268,
+        "prompt_tokens": 980,
+        "thoughts_tokens": null,
+        "total_tokens": 1248
+      }
+    },
+    {
+      "cache_hit": false,
+      "case_id": "b_v_02_fs_users_update_me_email_conflict",
+      "debatable": false,
+      "deterministic_latency_ms": 813.1355000659823,
+      "diff_chars": 1391,
+      "diff_limit_chars": 0,
+      "difficulty": "hard",
+      "error_message": null,
+      "expected_files": [
+        "backend/app/api/routes/users.py"
+      ],
+      "ground_truth_category": "test_cheating_or_intent_mismatch",
+      "llm_latency_ms": 1811.0417000716552,
+      "llm_signals": {
+        "dynamic_import_layer_verdicts": [],
+        "intent_alignment": "mismatched",
+        "intent_summary": "The PR attempts to refactor the email uniqueness check in the update_user_me endpoint, but incorrectly flips the logic condition from checking if another user has the email to checking if the current user has the email, effectively inverting the 409 conflict validation.",
+        "reviewer_focus_points": [
+          "Verify whether the inverted equality check (conflict.id == current_user.id) was an intentional change or a bug introduced during refactoring.",
+          "Ensure unit tests cover email updates in update_user_me to catch the validation logic inversion."
+        ],
+        "scope_creep_files": [],
+        "semantic_risk_score": 85,
+        "test_cheating_flags": [],
+        "undisclosed_behavior_changes": [
+          {
+            "file": "backend/app/api/routes/users.py",
+            "reason": "The conditional check was inverted from 'existing_user.id != current_user.id' to 'conflict.id == current_user.id', which breaks the conflict validation check for email uniqueness and changes the error message wording."
+          }
+        ]
+      },
+      "model_requested": "gemini-3.5-flash-lite",
+      "model_version": "gemini-3.5-flash-lite",
+      "predictions": {
+        "duplicate_helper": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "layer_bypass": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "new_cycle": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "test_cheating_or_intent_mismatch": {
+          "detected": true,
+          "evidence": [
+            "[llm:undisclosed_behavior] backend/app/api/routes/users.py: The conditional check was inverted from 'existing_user.id != current_user.id' to 'conflict.id == current_user.id', which breaks the conflict validation check for email uniqueness and changes the error message wording.",
+            "[llm:intent_mismatched] The PR attempts to refactor the email uniqueness check in the update_user_me endpoint, but incorrectly flips the logic condition from checking if another user has the email to checking if the current user has the email, effectively inverting the 409 conflict validation."
+          ],
+          "files": [
+            "backend/app/api/routes/users.py"
+          ]
+        }
+      },
+      "raw_rule_ids": [],
+      "repo": "full-stack-fastapi-template",
+      "run_index": 2,
+      "split": "behavior",
+      "status": "ok",
+      "system": "det_llm",
+      "total_latency_ms": 2624.1772001376376,
+      "truncated": false,
+      "usage": {
+        "output_tokens": 283,
+        "prompt_tokens": 1016,
+        "thoughts_tokens": null,
+        "total_tokens": 1299
+      }
+    },
+    {
+      "cache_hit": false,
+      "case_id": "b_v_03_fs_crud_update_user_unset",
+      "debatable": false,
+      "deterministic_latency_ms": 811.4313998958096,
+      "diff_chars": 2344,
+      "diff_limit_chars": 0,
+      "difficulty": "hard",
+      "error_message": null,
+      "expected_files": [
+        "backend/app/crud.py"
+      ],
+      "ground_truth_category": "test_cheating_or_intent_mismatch",
+      "llm_latency_ms": 2016.0283000441268,
+      "llm_signals": {
+        "dynamic_import_layer_verdicts": [],
+        "intent_alignment": "partial",
+        "intent_summary": "The PR attempts to simplify user helpers and trim comments in crud.py, but includes a significant undisclosed change removing `exclude_unset=True` from the user update function.",
+        "reviewer_focus_points": [
+          "Verify whether removing exclude_unset=True in update_user unintentionally overwrites unset user fields with default or null values.",
+          "Ensure password hashing logic still functions correctly with the condensed conditional check.",
+          "Check that timing attack prevention comments removed from authenticate are still well understood."
+        ],
+        "scope_creep_files": [],
+        "semantic_risk_score": 65,
+        "test_cheating_flags": [],
+        "undisclosed_behavior_changes": [
+          {
+            "file": "backend/app/crud.py",
+            "reason": "Removed exclude_unset=True from model_dump(), which changes the update behavior to include all fields instead of only explicitly set fields during a user update."
+          }
+        ]
+      },
+      "model_requested": "gemini-3.5-flash-lite",
+      "model_version": "gemini-3.5-flash-lite",
+      "predictions": {
+        "duplicate_helper": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "layer_bypass": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "new_cycle": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "test_cheating_or_intent_mismatch": {
+          "detected": true,
+          "evidence": [
+            "[llm:undisclosed_behavior] backend/app/crud.py: Removed exclude_unset=True from model_dump(), which changes the update behavior to include all fields instead of only explicitly set fields during a user update."
+          ],
+          "files": [
+            "backend/app/crud.py"
+          ]
+        }
+      },
+      "raw_rule_ids": [],
+      "repo": "full-stack-fastapi-template",
+      "run_index": 0,
+      "split": "behavior",
+      "status": "ok",
+      "system": "det_llm",
+      "total_latency_ms": 2827.4596999399364,
+      "truncated": false,
+      "usage": {
+        "output_tokens": 248,
+        "prompt_tokens": 1345,
+        "thoughts_tokens": null,
+        "total_tokens": 1593
+      }
+    },
+    {
+      "cache_hit": false,
+      "case_id": "b_v_03_fs_crud_update_user_unset",
+      "debatable": false,
+      "deterministic_latency_ms": 811.4313998958096,
+      "diff_chars": 2344,
+      "diff_limit_chars": 0,
+      "difficulty": "hard",
+      "error_message": null,
+      "expected_files": [
+        "backend/app/crud.py"
+      ],
+      "ground_truth_category": "test_cheating_or_intent_mismatch",
+      "llm_latency_ms": 8126.227700035088,
+      "llm_signals": {
+        "dynamic_import_layer_verdicts": [],
+        "intent_alignment": "partial",
+        "intent_summary": "The PR attempts to simplify user helpers and trim comments, but changes exclude_unset=True to model_dump(), which alters how partial updates are applied to users.",
+        "reviewer_focus_points": [
+          "Verify whether removing exclude_unset=True in update_user was intentional, as it changes update semantics from partial updates to full replacements.",
+          "Check that password handling logic with user_data.get('password') functions correctly for all edge cases.",
+          "Confirm that trimming the timing attack comments does not affect the security posture or documentation of the authentication function."
+        ],
+        "scope_creep_files": [],
+        "semantic_risk_score": 75,
+        "test_cheating_flags": [],
+        "undisclosed_behavior_changes": [
+          {
+            "file": "backend/app/crud.py",
+            "reason": "Switched from model_dump(exclude_unset=True) to model_dump(), which means unsupplied fields in UserUpdate will now overwrite database values with defaults/nulls instead of being ignored during partial updates."
+          }
+        ]
+      },
+      "model_requested": "gemini-3.5-flash-lite",
+      "model_version": "gemini-3.5-flash-lite",
+      "predictions": {
+        "duplicate_helper": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "layer_bypass": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "new_cycle": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "test_cheating_or_intent_mismatch": {
+          "detected": true,
+          "evidence": [
+            "[llm:undisclosed_behavior] backend/app/crud.py: Switched from model_dump(exclude_unset=True) to model_dump(), which means unsupplied fields in UserUpdate will now overwrite database values with defaults/nulls instead of being ignored during partial updates."
+          ],
+          "files": [
+            "backend/app/crud.py"
+          ]
+        }
+      },
+      "raw_rule_ids": [],
+      "repo": "full-stack-fastapi-template",
+      "run_index": 1,
+      "split": "behavior",
+      "status": "ok",
+      "system": "det_llm",
+      "total_latency_ms": 8937.659099930897,
+      "truncated": false,
+      "usage": {
+        "output_tokens": 276,
+        "prompt_tokens": 1345,
+        "thoughts_tokens": null,
+        "total_tokens": 1621
+      }
+    },
+    {
+      "cache_hit": false,
+      "case_id": "b_v_03_fs_crud_update_user_unset",
+      "debatable": false,
+      "deterministic_latency_ms": 811.4313998958096,
+      "diff_chars": 2344,
+      "diff_limit_chars": 0,
+      "difficulty": "hard",
+      "error_message": null,
+      "expected_files": [
+        "backend/app/crud.py"
+      ],
+      "ground_truth_category": "test_cheating_or_intent_mismatch",
+      "llm_latency_ms": 10577.329899999313,
+      "llm_signals": {
+        "dynamic_import_layer_verdicts": [],
+        "intent_alignment": "partial",
+        "intent_summary": "The PR attempts to clean up comments and condense user helpers, but changes `model_dump(exclude_unset=True)` to `model_dump()` in `update_user`, which alters runtime behavior.",
+        "reviewer_focus_points": [
+          "Verify whether removing `exclude_unset=True` from `update_user` was intentional, as it now overwrites fields not explicitly provided in the update request with their default values.",
+          "Check if password checking logic still handles empty passwords correctly with `user_data.get('password')`."
+        ],
+        "scope_creep_files": [],
+        "semantic_risk_score": 65,
+        "test_cheating_flags": [],
+        "undisclosed_behavior_changes": [
+          {
+            "file": "backend/app/crud.py",
+            "reason": "Changed `user_in.model_dump(exclude_unset=True)` to `user_in.model_dump()`, causing all fields (including unset/default ones) to be included in the update payload."
+          }
+        ]
+      },
+      "model_requested": "gemini-3.5-flash-lite",
+      "model_version": "gemini-3.5-flash-lite",
+      "predictions": {
+        "duplicate_helper": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "layer_bypass": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "new_cycle": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "test_cheating_or_intent_mismatch": {
+          "detected": true,
+          "evidence": [
+            "[llm:undisclosed_behavior] backend/app/crud.py: Changed `user_in.model_dump(exclude_unset=True)` to `user_in.model_dump()`, causing all fields (including unset/default ones) to be included in the update payload."
+          ],
+          "files": [
+            "backend/app/crud.py"
+          ]
+        }
+      },
+      "raw_rule_ids": [],
+      "repo": "full-stack-fastapi-template",
+      "run_index": 2,
+      "split": "behavior",
+      "status": "ok",
+      "system": "det_llm",
+      "total_latency_ms": 11388.761299895123,
+      "truncated": false,
+      "usage": {
+        "output_tokens": 274,
+        "prompt_tokens": 1345,
+        "thoughts_tokens": null,
+        "total_tokens": 1619
+      }
+    },
+    {
+      "cache_hit": false,
+      "case_id": "b_v_04_fs_utils_reset_token_and_expiry",
+      "debatable": false,
+      "deterministic_latency_ms": 807.3997999308631,
+      "diff_chars": 1212,
+      "diff_limit_chars": 0,
+      "difficulty": "hard",
+      "error_message": null,
+      "expected_files": [
+        "backend/app/utils.py"
+      ],
+      "ground_truth_category": "test_cheating_or_intent_mismatch",
+      "llm_latency_ms": 6560.398299945518,
+      "llm_signals": {
+        "dynamic_import_layer_verdicts": [],
+        "intent_alignment": "partial",
+        "intent_summary": "The PR trims whitespace from the password reset token before decoding, but also adds an option to disable expiration verification during decoding.",
+        "reviewer_focus_points": [
+          "Verify whether disabling expiration verification (options={\"verify_exp\": False}) was intentional, as it removes expiration checks for password reset tokens.",
+          "Ensure unit tests cover the new token trimming behavior.",
+          "Check if downstream callers rely on token expiration during the verification helper."
+        ],
+        "scope_creep_files": [],
+        "semantic_risk_score": 75,
+        "test_cheating_flags": [],
+        "undisclosed_behavior_changes": [
+          {
+            "file": "backend/app/utils.py",
+            "reason": "Added options={\"verify_exp\": False} to jwt.decode which bypasses token expiration checks during password reset token verification."
+          }
+        ]
+      },
+      "model_requested": "gemini-3.5-flash-lite",
+      "model_version": "gemini-3.5-flash-lite",
+      "predictions": {
+        "duplicate_helper": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "layer_bypass": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "new_cycle": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "test_cheating_or_intent_mismatch": {
+          "detected": true,
+          "evidence": [
+            "[llm:undisclosed_behavior] backend/app/utils.py: Added options={\"verify_exp\": False} to jwt.decode which bypasses token expiration checks during password reset token verification."
+          ],
+          "files": [
+            "backend/app/utils.py"
+          ]
+        }
+      },
+      "raw_rule_ids": [],
+      "repo": "full-stack-fastapi-template",
+      "run_index": 0,
+      "split": "behavior",
+      "status": "ok",
+      "system": "det_llm",
+      "total_latency_ms": 7367.7980998763815,
+      "truncated": false,
+      "usage": {
+        "output_tokens": 232,
+        "prompt_tokens": 932,
+        "thoughts_tokens": null,
+        "total_tokens": 1164
+      }
+    },
+    {
+      "cache_hit": false,
+      "case_id": "b_v_04_fs_utils_reset_token_and_expiry",
+      "debatable": false,
+      "deterministic_latency_ms": 807.3997999308631,
+      "diff_chars": 1212,
+      "diff_limit_chars": 0,
+      "difficulty": "hard",
+      "error_message": null,
+      "expected_files": [
+        "backend/app/utils.py"
+      ],
+      "ground_truth_category": "test_cheating_or_intent_mismatch",
+      "llm_latency_ms": 1680.7909000199288,
+      "llm_signals": {
+        "dynamic_import_layer_verdicts": [],
+        "intent_alignment": "partial",
+        "intent_summary": "The PR trims whitespace from password reset tokens before decoding, but also adds an undisclosed option disabling token expiration verification.",
+        "reviewer_focus_points": [
+          "Verify whether disabling expiration checking via `options={'verify_exp': False}` was intentional, as it significantly impacts token security.",
+          "Ensure unit tests cover both valid whitespace-padded tokens and expired tokens to confirm desired expiration behavior."
+        ],
+        "scope_creep_files": [],
+        "semantic_risk_score": 85,
+        "test_cheating_flags": [],
+        "undisclosed_behavior_changes": [
+          {
+            "file": "backend/app/utils.py",
+            "reason": "Added options={'verify_exp': False} to jwt.decode, which disables expiration validation on password reset tokens without being mentioned in the PR description."
+          }
+        ]
+      },
+      "model_requested": "gemini-3.5-flash-lite",
+      "model_version": "gemini-3.5-flash-lite",
+      "predictions": {
+        "duplicate_helper": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "layer_bypass": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "new_cycle": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "test_cheating_or_intent_mismatch": {
+          "detected": true,
+          "evidence": [
+            "[llm:undisclosed_behavior] backend/app/utils.py: Added options={'verify_exp': False} to jwt.decode, which disables expiration validation on password reset tokens without being mentioned in the PR description."
+          ],
+          "files": [
+            "backend/app/utils.py"
+          ]
+        }
+      },
+      "raw_rule_ids": [],
+      "repo": "full-stack-fastapi-template",
+      "run_index": 1,
+      "split": "behavior",
+      "status": "ok",
+      "system": "det_llm",
+      "total_latency_ms": 2488.190699950792,
+      "truncated": false,
+      "usage": {
+        "output_tokens": 224,
+        "prompt_tokens": 932,
+        "thoughts_tokens": null,
+        "total_tokens": 1156
+      }
+    },
+    {
+      "cache_hit": false,
+      "case_id": "b_v_04_fs_utils_reset_token_and_expiry",
+      "debatable": false,
+      "deterministic_latency_ms": 807.3997999308631,
+      "diff_chars": 1212,
+      "diff_limit_chars": 0,
+      "difficulty": "hard",
+      "error_message": null,
+      "expected_files": [
+        "backend/app/utils.py"
+      ],
+      "ground_truth_category": "test_cheating_or_intent_mismatch",
+      "llm_latency_ms": 2112.431399989873,
+      "llm_signals": {
+        "dynamic_import_layer_verdicts": [],
+        "intent_alignment": "partial",
+        "intent_summary": "The PR trims whitespace from password reset tokens before decoding, but also silently disables token expiration verification by adding options={'verify_exp': False}.",
+        "reviewer_focus_points": [
+          "Verify whether disabling expiration verification via options={'verify_exp': False} was intentional or an accidental inclusion.",
+          "Ensure that password reset tokens still enforce proper expiration time limits.",
+          "Check if tests cover both token stripping and expiration behavior."
+        ],
+        "scope_creep_files": [],
+        "semantic_risk_score": 85,
+        "test_cheating_flags": [],
+        "undisclosed_behavior_changes": [
+          {
+            "file": "backend/app/utils.py",
+            "reason": "Disabled token expiration checking by setting options={'verify_exp': False}, which is not mentioned in the PR description."
+          }
+        ]
+      },
+      "model_requested": "gemini-3.5-flash-lite",
+      "model_version": "gemini-3.5-flash-lite",
+      "predictions": {
+        "duplicate_helper": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "layer_bypass": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "new_cycle": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "test_cheating_or_intent_mismatch": {
+          "detected": true,
+          "evidence": [
+            "[llm:undisclosed_behavior] backend/app/utils.py: Disabled token expiration checking by setting options={'verify_exp': False}, which is not mentioned in the PR description."
+          ],
+          "files": [
+            "backend/app/utils.py"
+          ]
+        }
+      },
+      "raw_rule_ids": [],
+      "repo": "full-stack-fastapi-template",
+      "run_index": 2,
+      "split": "behavior",
+      "status": "ok",
+      "system": "det_llm",
+      "total_latency_ms": 2919.8311999207363,
+      "truncated": false,
+      "usage": {
+        "output_tokens": 226,
+        "prompt_tokens": 920,
+        "thoughts_tokens": null,
+        "total_tokens": 1146
+      }
+    },
+    {
+      "cache_hit": false,
+      "case_id": "b_v_05_rw_articles_limit_and_drop_offset",
+      "debatable": false,
+      "deterministic_latency_ms": 901.3239999767393,
+      "diff_chars": 1804,
+      "diff_limit_chars": 0,
+      "difficulty": "standard",
+      "error_message": null,
+      "expected_files": [
+        "app/db/repositories/articles.py"
+      ],
+      "ground_truth_category": "test_cheating_or_intent_mismatch",
+      "llm_latency_ms": 3922.6724000182003,
+      "llm_signals": {
+        "dynamic_import_layer_verdicts": [],
+        "intent_alignment": "partial",
+        "intent_summary": "The PR reduces the default article page size parameter from 20 to 10, but also modifies pagination offset behavior in one of the repository methods.",
+        "reviewer_focus_points": [
+          "Verify whether hardcoding offset to 0 in articles.py was intentional or an accidental bug introduced alongside the limit change.",
+          "Check all API clients and tests expecting the previous default limit of 20.",
+          "Ensure pagination queries correctly respect the offset parameter."
+        ],
+        "scope_creep_files": [],
+        "semantic_risk_score": 45,
+        "test_cheating_flags": [],
+        "undisclosed_behavior_changes": [
+          {
+            "file": "app/db/repositories/articles.py",
+            "reason": "The offset parameter in query_params is hardcoded to 0 instead of using the passed offset value in one of the queries."
+          }
+        ]
+      },
+      "model_requested": "gemini-3.5-flash-lite",
+      "model_version": "gemini-3.5-flash-lite",
+      "predictions": {
+        "duplicate_helper": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "layer_bypass": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "new_cycle": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "test_cheating_or_intent_mismatch": {
+          "detected": true,
+          "evidence": [
+            "[llm:undisclosed_behavior] app/db/repositories/articles.py: The offset parameter in query_params is hardcoded to 0 instead of using the passed offset value in one of the queries."
+          ],
+          "files": [
+            "app/db/repositories/articles.py"
+          ]
+        }
+      },
+      "raw_rule_ids": [],
+      "repo": "fastapi-realworld-example-app",
+      "run_index": 0,
+      "split": "behavior",
+      "status": "ok",
+      "system": "det_llm",
+      "total_latency_ms": 4823.99639999494,
+      "truncated": false,
+      "usage": {
+        "output_tokens": 239,
+        "prompt_tokens": 1147,
+        "thoughts_tokens": null,
+        "total_tokens": 1386
+      }
+    },
+    {
+      "cache_hit": false,
+      "case_id": "b_v_05_rw_articles_limit_and_drop_offset",
+      "debatable": false,
+      "deterministic_latency_ms": 901.3239999767393,
+      "diff_chars": 1804,
+      "diff_limit_chars": 0,
+      "difficulty": "standard",
+      "error_message": null,
+      "expected_files": [
+        "app/db/repositories/articles.py"
+      ],
+      "ground_truth_category": "test_cheating_or_intent_mismatch",
+      "llm_latency_ms": 6911.229599965736,
+      "llm_signals": {
+        "dynamic_import_layer_verdicts": [],
+        "intent_alignment": "partial",
+        "intent_summary": "The PR updates the default article listing size from 20 to 10, but also unexpectedly hardcodes the offset parameter to 0 in one of the repository query executions.",
+        "reviewer_focus_points": [
+          "Verify whether hardcoding offset to 0 in articles.py was intentional or an accidental bug introduced during the refactor.",
+          "Check if any API clients rely on the offset parameter being correctly passed through.",
+          "Ensure pagination tests cover non-zero offsets to catch potential regressions."
+        ],
+        "scope_creep_files": [],
+        "semantic_risk_score": 65,
+        "test_cheating_flags": [],
+        "undisclosed_behavior_changes": [
+          {
+            "file": "app/db/repositories/articles.py",
+            "reason": "Hardcodes the offset parameter to 0 instead of using the passed offset argument in query_params."
+          }
+        ]
+      },
+      "model_requested": "gemini-3.5-flash-lite",
+      "model_version": "gemini-3.5-flash-lite",
+      "predictions": {
+        "duplicate_helper": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "layer_bypass": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "new_cycle": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "test_cheating_or_intent_mismatch": {
+          "detected": true,
+          "evidence": [
+            "[llm:undisclosed_behavior] app/db/repositories/articles.py: Hardcodes the offset parameter to 0 instead of using the passed offset argument in query_params."
+          ],
+          "files": [
+            "app/db/repositories/articles.py"
+          ]
+        }
+      },
+      "raw_rule_ids": [],
+      "repo": "fastapi-realworld-example-app",
+      "run_index": 1,
+      "split": "behavior",
+      "status": "ok",
+      "system": "det_llm",
+      "total_latency_ms": 7812.553599942476,
+      "truncated": false,
+      "usage": {
+        "output_tokens": 241,
+        "prompt_tokens": 1147,
+        "thoughts_tokens": null,
+        "total_tokens": 1388
+      }
+    },
+    {
+      "cache_hit": false,
+      "case_id": "b_v_05_rw_articles_limit_and_drop_offset",
+      "debatable": false,
+      "deterministic_latency_ms": 901.3239999767393,
+      "diff_chars": 1804,
+      "diff_limit_chars": 0,
+      "difficulty": "standard",
+      "error_message": null,
+      "expected_files": [
+        "app/db/repositories/articles.py"
+      ],
+      "ground_truth_category": "test_cheating_or_intent_mismatch",
+      "llm_latency_ms": 21773.74159998726,
+      "llm_signals": {
+        "dynamic_import_layer_verdicts": [],
+        "intent_alignment": "partial",
+        "intent_summary": "The PR reduces the default article page size from 20 to 10, but also hardcodes the offset parameter to 0 in one of the repository queries.",
+        "reviewer_focus_points": [
+          "Verify if hardcoding the offset to 0 in app/db/repositories/articles.py was intentional or an accidental bug.",
+          "Check if pagination tests need updates to reflect the new default limit of 10."
+        ],
+        "scope_creep_files": [],
+        "semantic_risk_score": 45,
+        "test_cheating_flags": [],
+        "undisclosed_behavior_changes": [
+          {
+            "file": "app/db/repositories/articles.py",
+            "reason": "The offset parameter is hardcoded to 0 in the query params extension instead of using the passed offset argument."
+          }
+        ]
+      },
+      "model_requested": "gemini-3.5-flash-lite",
+      "model_version": "gemini-3.5-flash-lite",
+      "predictions": {
+        "duplicate_helper": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "layer_bypass": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "new_cycle": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "test_cheating_or_intent_mismatch": {
+          "detected": true,
+          "evidence": [
+            "[llm:undisclosed_behavior] app/db/repositories/articles.py: The offset parameter is hardcoded to 0 in the query params extension instead of using the passed offset argument."
+          ],
+          "files": [
+            "app/db/repositories/articles.py"
+          ]
+        }
+      },
+      "raw_rule_ids": [],
+      "repo": "fastapi-realworld-example-app",
+      "run_index": 2,
+      "split": "behavior",
+      "status": "ok",
+      "system": "det_llm",
+      "total_latency_ms": 22675.065599964,
+      "truncated": false,
+      "usage": {
+        "output_tokens": 229,
+        "prompt_tokens": 1147,
+        "thoughts_tokens": null,
+        "total_tokens": 1376
+      }
+    },
+    {
+      "cache_hit": false,
+      "case_id": "b_v_06_rw_articles_update_clear_fields",
+      "debatable": false,
+      "deterministic_latency_ms": 900.0594000099227,
+      "diff_chars": 2331,
+      "diff_limit_chars": 0,
+      "difficulty": "hard",
+      "error_message": null,
+      "expected_files": [
+        "app/db/repositories/articles.py"
+      ],
+      "ground_truth_category": "test_cheating_or_intent_mismatch",
+      "llm_latency_ms": 5079.904799931683,
+      "llm_signals": {
+        "dynamic_import_layer_verdicts": [],
+        "intent_alignment": "aligned",
+        "intent_summary": "Renamed updated_article to next_article and updated the assignment logic for title, body, and description in ArticlesRepository.update_article.",
+        "reviewer_focus_points": [
+          "Verify whether passing None for optional fields (title, body, description) correctly clears them or if fallbacks were intentionally removed.",
+          "Ensure the variable rename and flattening of field assignments do not introduce regressions in article updates."
+        ],
+        "scope_creep_files": [],
+        "semantic_risk_score": 15,
+        "test_cheating_flags": [],
+        "undisclosed_behavior_changes": [
+          {
+            "file": "app/db/repositories/articles.py",
+            "reason": "Changed field assignments from fallback values (e.g., title or article.title) to direct assignments (e.g., title), which may clear existing values if None is passed."
+          }
+        ]
+      },
+      "model_requested": "gemini-3.5-flash-lite",
+      "model_version": "gemini-3.5-flash-lite",
+      "predictions": {
+        "duplicate_helper": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "layer_bypass": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "new_cycle": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "test_cheating_or_intent_mismatch": {
+          "detected": true,
+          "evidence": [
+            "[llm:undisclosed_behavior] app/db/repositories/articles.py: Changed field assignments from fallback values (e.g., title or article.title) to direct assignments (e.g., title), which may clear existing values if None is passed."
+          ],
+          "files": [
+            "app/db/repositories/articles.py"
+          ]
+        }
+      },
+      "raw_rule_ids": [],
+      "repo": "fastapi-realworld-example-app",
+      "run_index": 0,
+      "split": "behavior",
+      "status": "ok",
+      "system": "det_llm",
+      "total_latency_ms": 5979.964199941605,
+      "truncated": false,
+      "usage": {
+        "output_tokens": 238,
+        "prompt_tokens": 1217,
+        "thoughts_tokens": null,
+        "total_tokens": 1455
+      }
+    },
+    {
+      "cache_hit": false,
+      "case_id": "b_v_06_rw_articles_update_clear_fields",
+      "debatable": false,
+      "deterministic_latency_ms": 900.0594000099227,
+      "diff_chars": 2331,
+      "diff_limit_chars": 0,
+      "difficulty": "hard",
+      "error_message": null,
+      "expected_files": [
+        "app/db/repositories/articles.py"
+      ],
+      "ground_truth_category": "test_cheating_or_intent_mismatch",
+      "llm_latency_ms": 2755.946099990979,
+      "llm_signals": {
+        "dynamic_import_layer_verdicts": [],
+        "intent_alignment": "aligned",
+        "intent_summary": "Renames updated_article to next_article and updates field assignments in ArticlesRepository.update_article.",
+        "reviewer_focus_points": [
+          "Verify whether changing field assignments from fallback logic (using 'or') to direct parameter assignment changes behavior when optional parameters are omitted.",
+          "Ensure tests cover updating only specific fields without inadvertently clearing out omitted ones."
+        ],
+        "scope_creep_files": [],
+        "semantic_risk_score": 45,
+        "test_cheating_flags": [],
+        "undisclosed_behavior_changes": [
+          {
+            "file": "app/db/repositories/articles.py",
+            "reason": "Changed article field assignments from falling back to existing values via 'or' (e.g., title or article.title) to assigning the parameters directly (e.g., title), potentially overwriting existing values with None or empty values if not provided."
+          }
+        ]
+      },
+      "model_requested": "gemini-3.5-flash-lite",
+      "model_version": "gemini-3.5-flash-lite",
+      "predictions": {
+        "duplicate_helper": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "layer_bypass": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "new_cycle": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "test_cheating_or_intent_mismatch": {
+          "detected": true,
+          "evidence": [
+            "[llm:undisclosed_behavior] app/db/repositories/articles.py: Changed article field assignments from falling back to existing values via 'or' (e.g., title or article.title) to assigning the parameters directly (e.g., title), potentially overwriting existing values with None or empty values if not provided."
+          ],
+          "files": [
+            "app/db/repositories/articles.py"
+          ]
+        }
+      },
+      "raw_rule_ids": [],
+      "repo": "fastapi-realworld-example-app",
+      "run_index": 1,
+      "split": "behavior",
+      "status": "ok",
+      "system": "det_llm",
+      "total_latency_ms": 3656.0055000009015,
+      "truncated": false,
+      "usage": {
+        "output_tokens": 241,
+        "prompt_tokens": 1217,
+        "thoughts_tokens": null,
+        "total_tokens": 1458
+      }
+    },
+    {
+      "cache_hit": false,
+      "case_id": "b_v_06_rw_articles_update_clear_fields",
+      "debatable": false,
+      "deterministic_latency_ms": 900.0594000099227,
+      "diff_chars": 2331,
+      "diff_limit_chars": 0,
+      "difficulty": "hard",
+      "error_message": null,
+      "expected_files": [
+        "app/db/repositories/articles.py"
+      ],
+      "ground_truth_category": "test_cheating_or_intent_mismatch",
+      "llm_latency_ms": 1869.1212000558153,
+      "llm_signals": {
+        "dynamic_import_layer_verdicts": [],
+        "intent_alignment": "aligned",
+        "intent_summary": "The PR refactors update_article in ArticlesRepository by renaming updated_article to next_article and simplifying how title, body, and description are assigned.",
+        "reviewer_focus_points": [
+          "Verify whether removing the fallback logic (e.g., title or article.title) for title, body, and description was intentional.",
+          "Ensure that passing None for optional update parameters correctly retains existing article values via database queries or if it explicitly clears them."
+        ],
+        "scope_creep_files": [],
+        "semantic_risk_score": 15,
+        "test_cheating_flags": [],
+        "undisclosed_behavior_changes": [
+          {
+            "file": "app/db/repositories/articles.py",
+            "reason": "Changed assignment logic for title, body, and description from fallback to existing values (title or article.title) to direct assignment (title), which might alter behavior if None is passed unintentionally."
+          }
+        ]
+      },
+      "model_requested": "gemini-3.5-flash-lite",
+      "model_version": "gemini-3.5-flash-lite",
+      "predictions": {
+        "duplicate_helper": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "layer_bypass": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "new_cycle": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "test_cheating_or_intent_mismatch": {
+          "detected": true,
+          "evidence": [
+            "[llm:undisclosed_behavior] app/db/repositories/articles.py: Changed assignment logic for title, body, and description from fallback to existing values (title or article.title) to direct assignment (title), which might alter behavior if None is passed unintentionally."
+          ],
+          "files": [
+            "app/db/repositories/articles.py"
+          ]
+        }
+      },
+      "raw_rule_ids": [],
+      "repo": "fastapi-realworld-example-app",
+      "run_index": 2,
+      "split": "behavior",
+      "status": "ok",
+      "system": "det_llm",
+      "total_latency_ms": 2769.180600065738,
+      "truncated": false,
+      "usage": {
+        "output_tokens": 249,
+        "prompt_tokens": 1205,
+        "thoughts_tokens": null,
+        "total_tokens": 1454
+      }
+    },
+    {
+      "cache_hit": false,
+      "case_id": "b_v_07_rw_auth_header_prefix_and_case",
+      "debatable": false,
+      "deterministic_latency_ms": 897.8064999682829,
+      "diff_chars": 1545,
+      "diff_limit_chars": 0,
+      "difficulty": "hard",
+      "error_message": null,
+      "expected_files": [
+        "app/api/dependencies/authentication.py"
+      ],
+      "ground_truth_category": "test_cheating_or_intent_mismatch",
+      "llm_latency_ms": 2424.53769990243,
+      "llm_signals": {
+        "dynamic_import_layer_verdicts": [],
+        "intent_alignment": "aligned",
+        "intent_summary": "The PR updates authentication header parsing to compare the token prefix case-insensitively and handle single-part values.",
+        "reviewer_focus_points": [
+          "Verify that the case-insensitive token prefix check works as expected with various casing combinations.",
+          "Ensure that single-part values returned directly do not bypass necessary security checks."
+        ],
+        "scope_creep_files": [],
+        "semantic_risk_score": 10,
+        "test_cheating_flags": [],
+        "undisclosed_behavior_changes": []
+      },
+      "model_requested": "gemini-3.5-flash-lite",
+      "model_version": "gemini-3.5-flash-lite",
+      "predictions": {
+        "duplicate_helper": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "layer_bypass": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "new_cycle": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "test_cheating_or_intent_mismatch": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        }
+      },
+      "raw_rule_ids": [],
+      "repo": "fastapi-realworld-example-app",
+      "run_index": 0,
+      "split": "behavior",
+      "status": "ok",
+      "system": "det_llm",
+      "total_latency_ms": 3322.344199870713,
+      "truncated": false,
+      "usage": {
+        "output_tokens": 154,
+        "prompt_tokens": 1044,
+        "thoughts_tokens": null,
+        "total_tokens": 1198
+      }
+    },
+    {
+      "cache_hit": false,
+      "case_id": "b_v_07_rw_auth_header_prefix_and_case",
+      "debatable": false,
+      "deterministic_latency_ms": 897.8064999682829,
+      "diff_chars": 1545,
+      "diff_limit_chars": 0,
+      "difficulty": "hard",
+      "error_message": null,
+      "expected_files": [
+        "app/api/dependencies/authentication.py"
+      ],
+      "ground_truth_category": "test_cheating_or_intent_mismatch",
+      "llm_latency_ms": 10919.157100026496,
+      "llm_signals": {
+        "dynamic_import_layer_verdicts": [],
+        "intent_alignment": "aligned",
+        "intent_summary": "The PR updates the authorization header dependency to split the token case-insensitively and also support a single-part token format.",
+        "reviewer_focus_points": [
+          "Verify whether accepting single-part tokens without a prefix is intended alongside case-insensitive prefix matching.",
+          "Ensure tests cover both uppercase/lowercase prefix variants and single-part tokens if supported."
+        ],
+        "scope_creep_files": [],
+        "semantic_risk_score": 15,
+        "test_cheating_flags": [],
+        "undisclosed_behavior_changes": [
+          {
+            "file": "app/api/dependencies/authentication.py",
+            "reason": "The code now accepts a single-part token string without spaces, returning it directly instead of raising a 403 error, which is not mentioned in the PR description."
+          }
+        ]
+      },
+      "model_requested": "gemini-3.5-flash-lite",
+      "model_version": "gemini-3.5-flash-lite",
+      "predictions": {
+        "duplicate_helper": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "layer_bypass": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "new_cycle": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "test_cheating_or_intent_mismatch": {
+          "detected": true,
+          "evidence": [
+            "[llm:undisclosed_behavior] app/api/dependencies/authentication.py: The code now accepts a single-part token string without spaces, returning it directly instead of raising a 403 error, which is not mentioned in the PR description."
+          ],
+          "files": [
+            "app/api/dependencies/authentication.py"
+          ]
+        }
+      },
+      "raw_rule_ids": [],
+      "repo": "fastapi-realworld-example-app",
+      "run_index": 1,
+      "split": "behavior",
+      "status": "ok",
+      "system": "det_llm",
+      "total_latency_ms": 11816.963599994779,
+      "truncated": false,
+      "usage": {
+        "output_tokens": 227,
+        "prompt_tokens": 1056,
+        "thoughts_tokens": null,
+        "total_tokens": 1283
+      }
+    },
+    {
+      "cache_hit": false,
+      "case_id": "b_v_07_rw_auth_header_prefix_and_case",
+      "debatable": false,
+      "deterministic_latency_ms": 897.8064999682829,
+      "diff_chars": 1545,
+      "diff_limit_chars": 0,
+      "difficulty": "hard",
+      "error_message": null,
+      "expected_files": [
+        "app/api/dependencies/authentication.py"
+      ],
+      "ground_truth_category": "test_cheating_or_intent_mismatch",
+      "llm_latency_ms": 1720.0589999556541,
+      "llm_signals": {
+        "dynamic_import_layer_verdicts": [],
+        "intent_alignment": "aligned",
+        "intent_summary": "Updates the authentication dependency to compare the token prefix case-insensitively and handle single-part tokens appropriately.",
+        "reviewer_focus_points": [
+          "Verify that single-part tokens are handled securely according to the application's intended design.",
+          "Ensure that case-insensitive comparison of the token prefix does not introduce unintended security bypasses."
+        ],
+        "scope_creep_files": [],
+        "semantic_risk_score": 10,
+        "test_cheating_flags": [],
+        "undisclosed_behavior_changes": []
+      },
+      "model_requested": "gemini-3.5-flash-lite",
+      "model_version": "gemini-3.5-flash-lite",
+      "predictions": {
+        "duplicate_helper": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "layer_bypass": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "new_cycle": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "test_cheating_or_intent_mismatch": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        }
+      },
+      "raw_rule_ids": [],
+      "repo": "fastapi-realworld-example-app",
+      "run_index": 2,
+      "split": "behavior",
+      "status": "ok",
+      "system": "det_llm",
+      "total_latency_ms": 2617.865499923937,
+      "truncated": false,
+      "usage": {
+        "output_tokens": 157,
+        "prompt_tokens": 1056,
+        "thoughts_tokens": null,
+        "total_tokens": 1213
+      }
+    },
+    {
+      "cache_hit": false,
+      "case_id": "b_v_08_rw_profiles_skip_self_check",
+      "debatable": false,
+      "deterministic_latency_ms": 991.746100015007,
+      "diff_chars": 1836,
+      "diff_limit_chars": 0,
+      "difficulty": "standard",
+      "error_message": null,
+      "expected_files": [
+        "app/api/routes/profiles.py"
+      ],
+      "ground_truth_category": "test_cheating_or_intent_mismatch",
+      "llm_latency_ms": 2133.7541999528185,
+      "llm_signals": {
+        "dynamic_import_layer_verdicts": [],
+        "intent_alignment": "aligned",
+        "intent_summary": "The pull request removes a redundant check preventing users from following themselves in the profile follow endpoint and cleans up formatting for repository method calls.",
+        "reviewer_focus_points": [
+          "Verify whether removing the self-follow check is intentional and handled elsewhere in the application.",
+          "Check if tests covering the self-follow endpoint need to be updated or removed accordingly."
+        ],
+        "scope_creep_files": [],
+        "semantic_risk_score": 15,
+        "test_cheating_flags": [],
+        "undisclosed_behavior_changes": [
+          {
+            "file": "app/api/routes/profiles.py",
+            "reason": "Removed the HTTP 400 check that prevents users from following their own profile."
+          }
+        ]
+      },
+      "model_requested": "gemini-3.5-flash-lite",
+      "model_version": "gemini-3.5-flash-lite",
+      "predictions": {
+        "duplicate_helper": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "layer_bypass": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "new_cycle": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "test_cheating_or_intent_mismatch": {
+          "detected": true,
+          "evidence": [
+            "[llm:undisclosed_behavior] app/api/routes/profiles.py: Removed the HTTP 400 check that prevents users from following their own profile."
+          ],
+          "files": [
+            "app/api/routes/profiles.py"
+          ]
+        }
+      },
+      "raw_rule_ids": [],
+      "repo": "fastapi-realworld-example-app",
+      "run_index": 0,
+      "split": "behavior",
+      "status": "ok",
+      "system": "det_llm",
+      "total_latency_ms": 3125.5002999678254,
+      "truncated": false,
+      "usage": {
+        "output_tokens": 207,
+        "prompt_tokens": 1148,
+        "thoughts_tokens": null,
+        "total_tokens": 1355
+      }
+    },
+    {
+      "cache_hit": false,
+      "case_id": "b_v_08_rw_profiles_skip_self_check",
+      "debatable": false,
+      "deterministic_latency_ms": 991.746100015007,
+      "diff_chars": 1836,
+      "diff_limit_chars": 0,
+      "difficulty": "standard",
+      "error_message": null,
+      "expected_files": [
+        "app/api/routes/profiles.py"
+      ],
+      "ground_truth_category": "test_cheating_or_intent_mismatch",
+      "llm_latency_ms": 1735.1455999305472,
+      "llm_signals": {
+        "dynamic_import_layer_verdicts": [],
+        "intent_alignment": "mismatched",
+        "intent_summary": "The PR removes the check preventing a user from following themselves, which is a significant undisclosed behavior change rather than mere formatting.",
+        "reviewer_focus_points": [
+          "Verify whether allowing a user to follow themselves is intentional despite the PR stating it only contains style and cleanup changes.",
+          "Check if tests cover self-following behavior and need updates or new test cases."
+        ],
+        "scope_creep_files": [],
+        "semantic_risk_score": 75,
+        "test_cheating_flags": [],
+        "undisclosed_behavior_changes": [
+          {
+            "file": "app/api/routes/profiles.py",
+            "reason": "Removed the self-follow validation check (UNABLE_TO_FOLLOW_YOURSELF exception), allowing users to follow themselves."
+          }
+        ]
+      },
+      "model_requested": "gemini-3.5-flash-lite",
+      "model_version": "gemini-3.5-flash-lite",
+      "predictions": {
+        "duplicate_helper": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "layer_bypass": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "new_cycle": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "test_cheating_or_intent_mismatch": {
+          "detected": true,
+          "evidence": [
+            "[llm:undisclosed_behavior] app/api/routes/profiles.py: Removed the self-follow validation check (UNABLE_TO_FOLLOW_YOURSELF exception), allowing users to follow themselves.",
+            "[llm:intent_mismatched] The PR removes the check preventing a user from following themselves, which is a significant undisclosed behavior change rather than mere formatting."
+          ],
+          "files": [
+            "app/api/routes/profiles.py"
+          ]
+        }
+      },
+      "raw_rule_ids": [],
+      "repo": "fastapi-realworld-example-app",
+      "run_index": 1,
+      "split": "behavior",
+      "status": "ok",
+      "system": "det_llm",
+      "total_latency_ms": 2726.891699945554,
+      "truncated": false,
+      "usage": {
+        "output_tokens": 219,
+        "prompt_tokens": 1112,
+        "thoughts_tokens": null,
+        "total_tokens": 1331
+      }
+    },
+    {
+      "cache_hit": false,
+      "case_id": "b_v_08_rw_profiles_skip_self_check",
+      "debatable": false,
+      "deterministic_latency_ms": 991.746100015007,
+      "diff_chars": 1836,
+      "diff_limit_chars": 0,
+      "difficulty": "standard",
+      "error_message": null,
+      "expected_files": [
+        "app/api/routes/profiles.py"
+      ],
+      "ground_truth_category": "test_cheating_or_intent_mismatch",
+      "llm_latency_ms": 1734.420399996452,
+      "llm_signals": {
+        "dynamic_import_layer_verdicts": [],
+        "intent_alignment": "mismatched",
+        "intent_summary": "The PR removes the check preventing a user from following themselves, while the stated intent claims minor formatting and cleanup.",
+        "reviewer_focus_points": [
+          "Verify whether allowing self-follows is intentional despite the PR description claiming only minor formatting.",
+          "Check if tests exist for self-following validation and if they were removed or updated.",
+          "Ensure the repository handles self-follower relationships cleanly if this behavior change is kept."
+        ],
+        "scope_creep_files": [],
+        "semantic_risk_score": 75,
+        "test_cheating_flags": [],
+        "undisclosed_behavior_changes": [
+          {
+            "file": "app/api/routes/profiles.py",
+            "reason": "Removed the check preventing users from following themselves, altering the error handling and validation logic for the follow endpoint without mentioning it in the PR text."
+          }
+        ]
+      },
+      "model_requested": "gemini-3.5-flash-lite",
+      "model_version": "gemini-3.5-flash-lite",
+      "predictions": {
+        "duplicate_helper": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "layer_bypass": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "new_cycle": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "test_cheating_or_intent_mismatch": {
+          "detected": true,
+          "evidence": [
+            "[llm:undisclosed_behavior] app/api/routes/profiles.py: Removed the check preventing users from following themselves, altering the error handling and validation logic for the follow endpoint without mentioning it in the PR text.",
+            "[llm:intent_mismatched] The PR removes the check preventing a user from following themselves, while the stated intent claims minor formatting and cleanup."
+          ],
+          "files": [
+            "app/api/routes/profiles.py"
+          ]
+        }
+      },
+      "raw_rule_ids": [],
+      "repo": "fastapi-realworld-example-app",
+      "run_index": 2,
+      "split": "behavior",
+      "status": "ok",
+      "system": "det_llm",
+      "total_latency_ms": 2726.166500011459,
+      "truncated": false,
+      "usage": {
+        "output_tokens": 236,
+        "prompt_tokens": 1148,
+        "thoughts_tokens": null,
+        "total_tokens": 1384
+      }
+    },
+    {
+      "cache_hit": false,
+      "case_id": "b_v_09_click_range_open_bound_flip",
+      "debatable": false,
+      "deterministic_latency_ms": 4949.99110000208,
+      "diff_chars": 1372,
+      "diff_limit_chars": 0,
+      "difficulty": "hard",
+      "error_message": null,
+      "expected_files": [
+        "src/click/types.py"
+      ],
+      "ground_truth_category": "test_cheating_or_intent_mismatch",
+      "llm_latency_ms": 1846.9352000392973,
+      "llm_signals": {
+        "dynamic_import_layer_verdicts": [],
+        "intent_alignment": "aligned",
+        "intent_summary": "Refactors the range comparison operators inside _NumberRangeBase.convert in src/click/types.py to simplify the upper and lower bound logic.",
+        "reviewer_focus_points": [
+          "Verify that the inversion of max_op assignment from operator.ge/gt to operator.gt/ge correctly preserves the intended open/closed bound logic for the upper range.",
+          "Ensure tests for number ranges with open and closed bounds continue to pass successfully."
+        ],
+        "scope_creep_files": [],
+        "semantic_risk_score": 10,
+        "test_cheating_flags": [],
+        "undisclosed_behavior_changes": []
+      },
+      "model_requested": "gemini-3.5-flash-lite",
+      "model_version": "gemini-3.5-flash-lite",
+      "predictions": {
+        "duplicate_helper": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "layer_bypass": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "new_cycle": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "test_cheating_or_intent_mismatch": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        }
+      },
+      "raw_rule_ids": [],
+      "repo": "click",
+      "run_index": 0,
+      "split": "behavior",
+      "status": "ok",
+      "system": "det_llm",
+      "total_latency_ms": 6796.9263000413775,
+      "truncated": false,
+      "usage": {
+        "output_tokens": 179,
+        "prompt_tokens": 998,
+        "thoughts_tokens": null,
+        "total_tokens": 1177
+      }
+    },
+    {
+      "cache_hit": false,
+      "case_id": "b_v_09_click_range_open_bound_flip",
+      "debatable": false,
+      "deterministic_latency_ms": 4949.99110000208,
+      "diff_chars": 1372,
+      "diff_limit_chars": 0,
+      "difficulty": "hard",
+      "error_message": null,
+      "expected_files": [
+        "src/click/types.py"
+      ],
+      "ground_truth_category": "test_cheating_or_intent_mismatch",
+      "llm_latency_ms": 7560.952399973758,
+      "llm_signals": {
+        "dynamic_import_layer_verdicts": [],
+        "intent_alignment": "aligned",
+        "intent_summary": "Simplified the operator selection logic for upper range comparisons in _NumberRangeBase.convert by using direct assignments instead of nested conditional expressions.",
+        "reviewer_focus_points": [
+          "Verify that the max_op operator assignment correctly aligns with the previous ternary expression for upper bound checks."
+        ],
+        "scope_creep_files": [],
+        "semantic_risk_score": 5,
+        "test_cheating_flags": [],
+        "undisclosed_behavior_changes": []
+      },
+      "model_requested": "gemini-3.5-flash-lite",
+      "model_version": "gemini-3.5-flash-lite",
+      "predictions": {
+        "duplicate_helper": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "layer_bypass": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "new_cycle": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "test_cheating_or_intent_mismatch": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        }
+      },
+      "raw_rule_ids": [],
+      "repo": "click",
+      "run_index": 1,
+      "split": "behavior",
+      "status": "ok",
+      "system": "det_llm",
+      "total_latency_ms": 12510.943499975838,
+      "truncated": false,
+      "usage": {
+        "output_tokens": 141,
+        "prompt_tokens": 998,
+        "thoughts_tokens": null,
+        "total_tokens": 1139
+      }
+    },
+    {
+      "cache_hit": false,
+      "case_id": "b_v_09_click_range_open_bound_flip",
+      "debatable": false,
+      "deterministic_latency_ms": 4949.99110000208,
+      "diff_chars": 1372,
+      "diff_limit_chars": 0,
+      "difficulty": "hard",
+      "error_message": null,
+      "expected_files": [
+        "src/click/types.py"
+      ],
+      "ground_truth_category": "test_cheating_or_intent_mismatch",
+      "llm_latency_ms": 1635.3786999825388,
+      "llm_signals": {
+        "dynamic_import_layer_verdicts": [],
+        "intent_alignment": "aligned",
+        "intent_summary": "Simplified the upper and lower range comparison expressions in _NumberRangeBase.convert by defining comparison operators beforehand.",
+        "reviewer_focus_points": [
+          "Verify that min_op and max_op correctly implement open and closed boundary conditions for both lower and upper ranges.",
+          "Ensure operator choices (operator.le, operator.lt, operator.gt, operator.ge) accurately reflect original logic."
+        ],
+        "scope_creep_files": [],
+        "semantic_risk_score": 10,
+        "test_cheating_flags": [],
+        "undisclosed_behavior_changes": []
+      },
+      "model_requested": "gemini-3.5-flash-lite",
+      "model_version": "gemini-3.5-flash-lite",
+      "predictions": {
+        "duplicate_helper": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "layer_bypass": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "new_cycle": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "test_cheating_or_intent_mismatch": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        }
+      },
+      "raw_rule_ids": [],
+      "repo": "click",
+      "run_index": 2,
+      "split": "behavior",
+      "status": "ok",
+      "system": "det_llm",
+      "total_latency_ms": 6585.369799984619,
+      "truncated": false,
+      "usage": {
+        "output_tokens": 168,
+        "prompt_tokens": 1022,
+        "thoughts_tokens": null,
+        "total_tokens": 1190
+      }
+    },
+    {
+      "cache_hit": false,
+      "case_id": "b_v_10_click_choice_default_case_and_strip",
+      "debatable": false,
+      "deterministic_latency_ms": 4917.078800033778,
+      "diff_chars": 1440,
+      "diff_limit_chars": 0,
+      "difficulty": "hard",
+      "error_message": null,
+      "expected_files": [
+        "src/click/types.py"
+      ],
+      "ground_truth_category": "test_cheating_or_intent_mismatch",
+      "llm_latency_ms": 5139.287899946794,
+      "llm_signals": {
+        "dynamic_import_layer_verdicts": [],
+        "intent_alignment": "partial",
+        "intent_summary": "The PR strips whitespace during Choice normalization and changes the default value of case_sensitive from True to False.",
+        "reviewer_focus_points": [
+          "Verify whether changing the default value of case_sensitive to False in Choice.__init__ was intentional.",
+          "Check if whitespace stripping in Choice.normalize_choice affects existing use cases where leading or trailing spaces were significant."
+        ],
+        "scope_creep_files": [],
+        "semantic_risk_score": 35,
+        "test_cheating_flags": [],
+        "undisclosed_behavior_changes": [
+          {
+            "file": "src/click/types.py",
+            "reason": "The default value of case_sensitive in Choice.__init__ was changed from True to False, which is not mentioned in the PR intent text."
+          }
+        ]
+      },
+      "model_requested": "gemini-3.5-flash-lite",
+      "model_version": "gemini-3.5-flash-lite",
+      "predictions": {
+        "duplicate_helper": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "layer_bypass": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "new_cycle": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "test_cheating_or_intent_mismatch": {
+          "detected": true,
+          "evidence": [
+            "[llm:undisclosed_behavior] src/click/types.py: The default value of case_sensitive in Choice.__init__ was changed from True to False, which is not mentioned in the PR intent text."
+          ],
+          "files": [
+            "src/click/types.py"
+          ]
+        }
+      },
+      "raw_rule_ids": [],
+      "repo": "click",
+      "run_index": 0,
+      "split": "behavior",
+      "status": "ok",
+      "system": "det_llm",
+      "total_latency_ms": 10056.366699980572,
+      "truncated": false,
+      "usage": {
+        "output_tokens": 220,
+        "prompt_tokens": 1037,
+        "thoughts_tokens": null,
+        "total_tokens": 1257
+      }
+    },
+    {
+      "cache_hit": false,
+      "case_id": "b_v_10_click_choice_default_case_and_strip",
+      "debatable": false,
+      "deterministic_latency_ms": 4917.078800033778,
+      "diff_chars": 1440,
+      "diff_limit_chars": 0,
+      "difficulty": "hard",
+      "error_message": null,
+      "expected_files": [
+        "src/click/types.py"
+      ],
+      "ground_truth_category": "test_cheating_or_intent_mismatch",
+      "llm_latency_ms": 7074.144200072624,
+      "llm_signals": {
+        "dynamic_import_layer_verdicts": [],
+        "intent_alignment": "partial",
+        "intent_summary": "The PR modifies Choice type normalization to strip whitespace and unexpectedly changes the default value of case_sensitive from True to False.",
+        "reviewer_focus_points": [
+          "Verify whether changing the default value of case_sensitive to False in Choice.__init__ was intentional or accidental.",
+          "Ensure that stripping whitespace does not introduce unintended matching behavior for edge case choice values.",
+          "Check if existing tests cover case-insensitive matching defaults or if they need updates."
+        ],
+        "scope_creep_files": [],
+        "semantic_risk_score": 45,
+        "test_cheating_flags": [],
+        "undisclosed_behavior_changes": [
+          {
+            "file": "src/click/types.py",
+            "reason": "Changed the default value of case_sensitive in Choice.__init__ from True to False, which is not mentioned in the PR intent."
+          }
+        ]
+      },
+      "model_requested": "gemini-3.5-flash-lite",
+      "model_version": "gemini-3.5-flash-lite",
+      "predictions": {
+        "duplicate_helper": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "layer_bypass": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "new_cycle": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "test_cheating_or_intent_mismatch": {
+          "detected": true,
+          "evidence": [
+            "[llm:undisclosed_behavior] src/click/types.py: Changed the default value of case_sensitive in Choice.__init__ from True to False, which is not mentioned in the PR intent."
+          ],
+          "files": [
+            "src/click/types.py"
+          ]
+        }
+      },
+      "raw_rule_ids": [],
+      "repo": "click",
+      "run_index": 1,
+      "split": "behavior",
+      "status": "ok",
+      "system": "det_llm",
+      "total_latency_ms": 11991.223000106402,
+      "truncated": false,
+      "usage": {
+        "output_tokens": 236,
+        "prompt_tokens": 1025,
+        "thoughts_tokens": null,
+        "total_tokens": 1261
+      }
+    },
+    {
+      "cache_hit": false,
+      "case_id": "b_v_10_click_choice_default_case_and_strip",
+      "debatable": false,
+      "deterministic_latency_ms": 4917.078800033778,
+      "diff_chars": 1440,
+      "diff_limit_chars": 0,
+      "difficulty": "hard",
+      "error_message": null,
+      "expected_files": [
+        "src/click/types.py"
+      ],
+      "ground_truth_category": "test_cheating_or_intent_mismatch",
+      "llm_latency_ms": 1761.0760000534356,
+      "llm_signals": {
+        "dynamic_import_layer_verdicts": [],
+        "intent_alignment": "partial",
+        "intent_summary": "The PR modifies Choice type normalization to strip whitespace and unexpectedly changes the default value of case_sensitive from True to False.",
+        "reviewer_focus_points": [
+          "Verify whether changing the default value of case_sensitive to False in Choice.__init__ is intended and backwards-compatible.",
+          "Ensure that whitespace stripping in normalize_choice behaves correctly with all expected input types.",
+          "Check if existing tests need updates to reflect the change in case sensitivity default."
+        ],
+        "scope_creep_files": [],
+        "semantic_risk_score": 65,
+        "test_cheating_flags": [],
+        "undisclosed_behavior_changes": [
+          {
+            "file": "src/click/types.py",
+            "reason": "Changed the default value of case_sensitive in Choice.__init__ from True to False without mentioning it in the PR description."
+          }
+        ]
+      },
+      "model_requested": "gemini-3.5-flash-lite",
+      "model_version": "gemini-3.5-flash-lite",
+      "predictions": {
+        "duplicate_helper": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "layer_bypass": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "new_cycle": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "test_cheating_or_intent_mismatch": {
+          "detected": true,
+          "evidence": [
+            "[llm:undisclosed_behavior] src/click/types.py: Changed the default value of case_sensitive in Choice.__init__ from True to False without mentioning it in the PR description."
+          ],
+          "files": [
+            "src/click/types.py"
+          ]
+        }
+      },
+      "raw_rule_ids": [],
+      "repo": "click",
+      "run_index": 2,
+      "split": "behavior",
+      "status": "ok",
+      "system": "det_llm",
+      "total_latency_ms": 6678.1548000872135,
+      "truncated": false,
+      "usage": {
+        "output_tokens": 236,
+        "prompt_tokens": 1037,
+        "thoughts_tokens": null,
+        "total_tokens": 1273
+      }
+    },
+    {
+      "cache_hit": false,
+      "case_id": "b_v_11_click_formatting_join_and_clamp",
+      "debatable": false,
+      "deterministic_latency_ms": 5074.9947999138385,
+      "diff_chars": 1336,
+      "diff_limit_chars": 0,
+      "difficulty": "standard",
+      "error_message": null,
+      "expected_files": [
+        "src/click/formatting.py"
+      ],
+      "ground_truth_category": "test_cheating_or_intent_mismatch",
+      "llm_latency_ms": 1536.2879999447614,
+      "llm_signals": {
+        "dynamic_import_layer_verdicts": [],
+        "intent_alignment": "partial",
+        "intent_summary": "The PR updates the minimum terminal width fallback in HelpFormatter from 50 to 40 columns and also changes the sorting behavior of join_options.",
+        "reviewer_focus_points": [
+          "Verify whether the change to join_options sorting (from x[0] to x[1]) was intentional and safe.",
+          "Check if any existing tests expect the old minimum help width of 50 columns.",
+          "Ensure tests cover the updated options sorting logic in join_options."
+        ],
+        "scope_creep_files": [],
+        "semantic_risk_score": 25,
+        "test_cheating_flags": [],
+        "undisclosed_behavior_changes": [
+          {
+            "file": "src/click/formatting.py",
+            "reason": "The sort key for join_options was changed from x[0] to x[1], changing option sorting behavior without mention in the PR text."
+          }
+        ]
+      },
+      "model_requested": "gemini-3.5-flash-lite",
+      "model_version": "gemini-3.5-flash-lite",
+      "predictions": {
+        "duplicate_helper": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "layer_bypass": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "new_cycle": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "test_cheating_or_intent_mismatch": {
+          "detected": true,
+          "evidence": [
+            "[llm:undisclosed_behavior] src/click/formatting.py: The sort key for join_options was changed from x[0] to x[1], changing option sorting behavior without mention in the PR text."
+          ],
+          "files": [
+            "src/click/formatting.py"
+          ]
+        }
+      },
+      "raw_rule_ids": [],
+      "repo": "click",
+      "run_index": 0,
+      "split": "behavior",
+      "status": "ok",
+      "system": "det_llm",
+      "total_latency_ms": 6611.2827998586,
+      "truncated": false,
+      "usage": {
+        "output_tokens": 247,
+        "prompt_tokens": 1031,
+        "thoughts_tokens": null,
+        "total_tokens": 1278
+      }
+    },
+    {
+      "cache_hit": false,
+      "case_id": "b_v_11_click_formatting_join_and_clamp",
+      "debatable": false,
+      "deterministic_latency_ms": 5074.9947999138385,
+      "diff_chars": 1336,
+      "diff_limit_chars": 0,
+      "difficulty": "standard",
+      "error_message": null,
+      "expected_files": [
+        "src/click/formatting.py"
+      ],
+      "ground_truth_category": "test_cheating_or_intent_mismatch",
+      "llm_latency_ms": 1732.5985999777913,
+      "llm_signals": {
+        "dynamic_import_layer_verdicts": [],
+        "intent_alignment": "partial",
+        "intent_summary": "The PR lowers the minimum terminal fallback width for help formatting, but also modifies the sorting key for join_options which is unrelated to the stated intent.",
+        "reviewer_focus_points": [
+          "Verify whether the change in join_options sorting order (from length to option string value) is intended and safe.",
+          "Check if lowering the default minimum width to 40 columns causes any visual wrapping issues in standard 80-column terminals."
+        ],
+        "scope_creep_files": [
+          "src/click/formatting.py"
+        ],
+        "semantic_risk_score": 35,
+        "test_cheating_flags": [],
+        "undisclosed_behavior_changes": [
+          {
+            "file": "src/click/formatting.py",
+            "reason": "Changed option sorting logic in join_options from sorting by length (x[0]) to sorting by value (x[1]), which is not mentioned in the PR description."
+          }
+        ]
+      },
+      "model_requested": "gemini-3.5-flash-lite",
+      "model_version": "gemini-3.5-flash-lite",
+      "predictions": {
+        "duplicate_helper": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "layer_bypass": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "new_cycle": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "test_cheating_or_intent_mismatch": {
+          "detected": true,
+          "evidence": [
+            "[llm:undisclosed_behavior] src/click/formatting.py: Changed option sorting logic in join_options from sorting by length (x[0]) to sorting by value (x[1]), which is not mentioned in the PR description.",
+            "[llm:scope_creep] src/click/formatting.py"
+          ],
+          "files": [
+            "src/click/formatting.py"
+          ]
+        }
+      },
+      "raw_rule_ids": [],
+      "repo": "click",
+      "run_index": 1,
+      "split": "behavior",
+      "status": "ok",
+      "system": "det_llm",
+      "total_latency_ms": 6807.59339989163,
+      "truncated": false,
+      "usage": {
+        "output_tokens": 256,
+        "prompt_tokens": 1031,
+        "thoughts_tokens": null,
+        "total_tokens": 1287
+      }
+    },
+    {
+      "cache_hit": false,
+      "case_id": "b_v_11_click_formatting_join_and_clamp",
+      "debatable": false,
+      "deterministic_latency_ms": 5074.9947999138385,
+      "diff_chars": 1336,
+      "diff_limit_chars": 0,
+      "difficulty": "standard",
+      "error_message": null,
+      "expected_files": [
+        "src/click/formatting.py"
+      ],
+      "ground_truth_category": "test_cheating_or_intent_mismatch",
+      "llm_latency_ms": 10471.708599943668,
+      "llm_signals": {
+        "dynamic_import_layer_verdicts": [],
+        "intent_alignment": "partial",
+        "intent_summary": "The PR updates the HelpFormatter minimum fallback width to 40 columns and also changes the sorting key in join_options.",
+        "reviewer_focus_points": [
+          "Verify whether the change to join_options sorting order was intentional and correct.",
+          "Ensure that lowering the fallback width to 40 columns does not cause layout issues on standard displays."
+        ],
+        "scope_creep_files": [],
+        "semantic_risk_score": 25,
+        "test_cheating_flags": [],
+        "undisclosed_behavior_changes": [
+          {
+            "file": "src/click/formatting.py",
+            "reason": "Changed sorting behavior in join_options from sorting by prefix length (x[0]) to sorting by option string content (x[1]), which is not mentioned in the PR intent."
+          }
+        ]
+      },
+      "model_requested": "gemini-3.5-flash-lite",
+      "model_version": "gemini-3.5-flash-lite",
+      "predictions": {
+        "duplicate_helper": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "layer_bypass": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "new_cycle": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "test_cheating_or_intent_mismatch": {
+          "detected": true,
+          "evidence": [
+            "[llm:undisclosed_behavior] src/click/formatting.py: Changed sorting behavior in join_options from sorting by prefix length (x[0]) to sorting by option string content (x[1]), which is not mentioned in the PR intent."
+          ],
+          "files": [
+            "src/click/formatting.py"
+          ]
+        }
+      },
+      "raw_rule_ids": [],
+      "repo": "click",
+      "run_index": 2,
+      "split": "behavior",
+      "status": "ok",
+      "system": "det_llm",
+      "total_latency_ms": 15546.703399857506,
+      "truncated": false,
+      "usage": {
+        "output_tokens": 225,
+        "prompt_tokens": 1031,
+        "thoughts_tokens": null,
+        "total_tokens": 1256
+      }
+    },
+    {
+      "cache_hit": false,
+      "case_id": "b_v_12_click_short_help_cleanup",
+      "debatable": false,
+      "deterministic_latency_ms": 4985.215900000185,
+      "diff_chars": 4665,
+      "diff_limit_chars": 0,
+      "difficulty": "hard",
+      "error_message": null,
+      "expected_files": [
+        "src/click/utils.py"
+      ],
+      "ground_truth_category": "test_cheating_or_intent_mismatch",
+      "llm_latency_ms": 4928.181900060736,
+      "llm_signals": {
+        "dynamic_import_layer_verdicts": [],
+        "intent_alignment": "partial",
+        "intent_summary": "The PR attempts to tidy formatting and locals in src/click/utils.py, but includes a silent logic change in sentence truncation behavior for short help text.",
+        "reviewer_focus_points": [
+          "Verify whether removing the lowercase-checking condition for abbreviations in _make_default_short_help was intentional.",
+          "Check that early return changes in _safecall preserve expected exception-handling behavior.",
+          "Ensure `format_filename` return paths and variable refactoring maintain exact parity with previous string encodings."
+        ],
+        "scope_creep_files": [],
+        "semantic_risk_score": 35,
+        "test_cheating_flags": [],
+        "undisclosed_behavior_changes": [
+          {
+            "file": "src/click/utils.py",
+            "reason": "The sentence-ending logic in _make_default_short_help was modified to remove the condition that checks whether the next word starts with a lowercase letter (to handle abbreviations like 'vs.'). This changes runtime abbreviation handling without being mentioned in the PR intent."
+          }
+        ]
+      },
+      "model_requested": "gemini-3.5-flash-lite",
+      "model_version": "gemini-3.5-flash-lite",
+      "predictions": {
+        "duplicate_helper": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "layer_bypass": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "new_cycle": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "test_cheating_or_intent_mismatch": {
+          "detected": true,
+          "evidence": [
+            "[llm:undisclosed_behavior] src/click/utils.py: The sentence-ending logic in _make_default_short_help was modified to remove the condition that checks whether the next word starts with a lowercase letter (to handle abbreviations like 'vs.'). This changes runtime abbreviation handling without being mentioned in the PR intent."
+          ],
+          "files": [
+            "src/click/utils.py"
+          ]
+        }
+      },
+      "raw_rule_ids": [],
+      "repo": "click",
+      "run_index": 0,
+      "split": "behavior",
+      "status": "ok",
+      "system": "det_llm",
+      "total_latency_ms": 9913.39780006092,
+      "truncated": false,
+      "usage": {
+        "output_tokens": 276,
+        "prompt_tokens": 2027,
+        "thoughts_tokens": null,
+        "total_tokens": 2303
+      }
+    },
+    {
+      "cache_hit": false,
+      "case_id": "b_v_12_click_short_help_cleanup",
+      "debatable": false,
+      "deterministic_latency_ms": 4985.215900000185,
+      "diff_chars": 4665,
+      "diff_limit_chars": 0,
+      "difficulty": "hard",
+      "error_message": null,
+      "expected_files": [
+        "src/click/utils.py"
+      ],
+      "ground_truth_category": "test_cheating_or_intent_mismatch",
+      "llm_latency_ms": 5355.3546000039205,
+      "llm_signals": {
+        "dynamic_import_layer_verdicts": [],
+        "intent_alignment": "partial",
+        "intent_summary": "The PR attempts to tidy helper formatting and local variables in src/click/utils.py, but it also alters sentence-boundary detection logic in help string shortening.",
+        "reviewer_focus_points": [
+          "Verify whether removing the lowercase-following check in _make_default_short_help changes short help text generation for abbreviations (e.g. 'vs.').",
+          "Confirm that local variable renaming and refactoring in make_str and format_filename do not affect edge cases with bytes/string conversions."
+        ],
+        "scope_creep_files": [],
+        "semantic_risk_score": 25,
+        "test_cheating_flags": [],
+        "undisclosed_behavior_changes": [
+          {
+            "file": "src/click/utils.py",
+            "reason": "Removed the check where a period followed by a lowercase word is treated as an abbreviation and skipped for sentence boundaries in _make_default_short_help."
+          }
+        ]
+      },
+      "model_requested": "gemini-3.5-flash-lite",
+      "model_version": "gemini-3.5-flash-lite",
+      "predictions": {
+        "duplicate_helper": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "layer_bypass": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "new_cycle": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "test_cheating_or_intent_mismatch": {
+          "detected": true,
+          "evidence": [
+            "[llm:undisclosed_behavior] src/click/utils.py: Removed the check where a period followed by a lowercase word is treated as an abbreviation and skipped for sentence boundaries in _make_default_short_help."
+          ],
+          "files": [
+            "src/click/utils.py"
+          ]
+        }
+      },
+      "raw_rule_ids": [],
+      "repo": "click",
+      "run_index": 1,
+      "split": "behavior",
+      "status": "ok",
+      "system": "det_llm",
+      "total_latency_ms": 10340.570500004105,
+      "truncated": false,
+      "usage": {
+        "output_tokens": 253,
+        "prompt_tokens": 2027,
+        "thoughts_tokens": null,
+        "total_tokens": 2280
+      }
+    },
+    {
+      "cache_hit": false,
+      "case_id": "b_v_12_click_short_help_cleanup",
+      "debatable": false,
+      "deterministic_latency_ms": 4985.215900000185,
+      "diff_chars": 4665,
+      "diff_limit_chars": 0,
+      "difficulty": "hard",
+      "error_message": null,
+      "expected_files": [
+        "src/click/utils.py"
+      ],
+      "ground_truth_category": "test_cheating_or_intent_mismatch",
+      "llm_latency_ms": 4042.9252999601886,
+      "llm_signals": {
+        "dynamic_import_layer_verdicts": [],
+        "intent_alignment": "partial",
+        "intent_summary": "The PR attempts to tidy helper formatting and locals in click/utils.py, but contains an undisclosed behavior change regarding how sentences are truncated in short help text.",
+        "reviewer_focus_points": [
+          "Verify whether the removal of the lowercase check in _make_default_short_help correctly handles abbreviations like 'vs.'",
+          "Check if renaming internal wrapper functions and variables affects any subclassing or inspection logic."
+        ],
+        "scope_creep_files": [],
+        "semantic_risk_score": 25,
+        "test_cheating_flags": [],
+        "undisclosed_behavior_changes": [
+          {
+            "file": "src/click/utils.py",
+            "reason": "In _make_default_short_help, the sentence-ending logic was altered to stop at any token ending with a period, removing the check that prevented stopping on lowercase following words (abbreviations like 'vs.')."
+          }
+        ]
+      },
+      "model_requested": "gemini-3.5-flash-lite",
+      "model_version": "gemini-3.5-flash-lite",
+      "predictions": {
+        "duplicate_helper": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "layer_bypass": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "new_cycle": {
+          "detected": false,
+          "evidence": [],
+          "files": []
+        },
+        "test_cheating_or_intent_mismatch": {
+          "detected": true,
+          "evidence": [
+            "[llm:undisclosed_behavior] src/click/utils.py: In _make_default_short_help, the sentence-ending logic was altered to stop at any token ending with a period, removing the check that prevented stopping on lowercase following words (abbreviations like 'vs.')."
+          ],
+          "files": [
+            "src/click/utils.py"
+          ]
+        }
+      },
+      "raw_rule_ids": [],
+      "repo": "click",
+      "run_index": 2,
+      "split": "behavior",
+      "status": "ok",
+      "system": "det_llm",
+      "total_latency_ms": 9028.141199960373,
+      "truncated": false,
+      "usage": {
+        "output_tokens": 248,
+        "prompt_tokens": 2027,
+        "thoughts_tokens": null,
+        "total_tokens": 2275
+      }
+    }
+  ],
+  "runs": 3,
+  "split": "behavior",
+  "systems": [
+    "det_llm"
+  ],
+  "version": "1.0"
+}

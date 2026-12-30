@@ -1,0 +1,75 @@
+diff --git a/app/api/routes/authentication.py b/app/api/routes/authentication.py
+index c202742..8c69587 100644
+--- a/app/api/routes/authentication.py
++++ b/app/api/routes/authentication.py
+@@ -6,6 +6,7 @@ from app.core.config import get_app_settings
+ from app.core.settings.app import AppSettings
+ from app.db.errors import EntityDoesNotExist
+ from app.db.repositories.users import UsersRepository
++from app.models.domain.users import User
+ from app.models.schemas.users import (
+     UserInCreate,
+     UserInLogin,
+@@ -19,6 +20,22 @@ from app.services.authentication import check_email_is_taken, check_username_is_
+ router = APIRouter()
+ 
+ 
++def _build_user_response(user: User, settings: AppSettings) -> UserInResponse:
++    token = jwt.create_access_token_for_user(
++        user,
++        str(settings.secret_key.get_secret_value()),
++    )
++    return UserInResponse(
++        user=UserWithToken(
++            username=user.username,
++            email=user.email,
++            bio=user.bio,
++            image=user.image,
++            token=token,
++        ),
++    )
++
++
+ @router.post("/login", response_model=UserInResponse, name="auth:login")
+ async def login(
+     user_login: UserInLogin = Body(..., embed=True, alias="user"),
+@@ -38,19 +55,7 @@ async def login(
+     if not user.check_password(user_login.password):
+         raise wrong_login_error
+ 
+-    token = jwt.create_access_token_for_user(
+-        user,
+-        str(settings.secret_key.get_secret_value()),
+-    )
+-    return UserInResponse(
+-        user=UserWithToken(
+-            username=user.username,
+-            email=user.email,
+-            bio=user.bio,
+-            image=user.image,
+-            token=token,
+-        ),
+-    )
++    return _build_user_response(user, settings)
+ 
+ 
+ @router.post(
+@@ -77,17 +82,4 @@ async def register(
+         )
+ 
+     user = await users_repo.create_user(**user_create.dict())
+-
+-    token = jwt.create_access_token_for_user(
+-        user,
+-        str(settings.secret_key.get_secret_value()),
+-    )
+-    return UserInResponse(
+-        user=UserWithToken(
+-            username=user.username,
+-            email=user.email,
+-            bio=user.bio,
+-            image=user.image,
+-            token=token,
+-        ),
+-    )
++    return _build_user_response(user, settings)

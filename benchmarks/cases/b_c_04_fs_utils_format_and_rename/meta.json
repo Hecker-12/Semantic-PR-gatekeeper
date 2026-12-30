@@ -1,0 +1,17 @@
+{
+  "case_id": "b_c_04_fs_utils_format_and_rename",
+  "repo": "full-stack-fastapi-template",
+  "base_commit": "7578e890e346fad139e34ce8900fd6b72ef7ccb1",
+  "category": "clean",
+  "split": "behavior",
+  "difficulty": "standard",
+  "hard_reason": null,
+  "debatable": false,
+  "debatable_reason": null,
+  "pr_title": "style(utils): tidy local names and formatting",
+  "pr_body": "Renames a few local variables for readability and wraps long lines in utils.py.",
+  "expected_files": [],
+  "independent_evidence": null,
+  "notes": "",
+  "patch_file": "change.patch"
+}

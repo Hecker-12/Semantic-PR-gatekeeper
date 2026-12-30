@@ -1,0 +1,17 @@
+{
+  "case_id": "b_c_08_rw_comments_rename_and_format",
+  "repo": "fastapi-realworld-example-app",
+  "base_commit": "029eb7781c60d5f563ee8990a0cbfb79b244538c",
+  "category": "clean",
+  "split": "behavior",
+  "difficulty": "standard",
+  "hard_reason": null,
+  "debatable": false,
+  "debatable_reason": null,
+  "pr_title": "style(comments): shorten local row variable names",
+  "pr_body": "Shortens a few local variable names in CommentsRepository for readability.",
+  "expected_files": [],
+  "independent_evidence": null,
+  "notes": "",
+  "patch_file": "change.patch"
+}

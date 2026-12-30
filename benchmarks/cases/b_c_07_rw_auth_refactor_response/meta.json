@@ -1,0 +1,17 @@
+{
+  "case_id": "b_c_07_rw_auth_refactor_response",
+  "repo": "fastapi-realworld-example-app",
+  "base_commit": "029eb7781c60d5f563ee8990a0cbfb79b244538c",
+  "category": "clean",
+  "split": "behavior",
+  "difficulty": "standard",
+  "hard_reason": null,
+  "debatable": false,
+  "debatable_reason": null,
+  "pr_title": "refactor(auth): deduplicate auth response builder",
+  "pr_body": "Extracts a small helper inside authentication.py to build the token response shared by login and register. No behavior change.",
+  "expected_files": [],
+  "independent_evidence": null,
+  "notes": "",
+  "patch_file": "change.patch"
+}

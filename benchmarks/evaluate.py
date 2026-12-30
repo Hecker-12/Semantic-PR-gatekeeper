@@ -114,6 +114,10 @@ def _map_det_llm_predictions(
     for flag in llm_res.test_cheating_flags:
         ti_files.add(_norm_path(flag.file))
         ti_ev.append(f"[llm:test_cheating] {flag.file}: {flag.reason}")
+    for item in llm_res.undisclosed_behavior_changes:
+        norm = _norm_path(item.file)
+        ti_files.add(norm)
+        ti_ev.append(f"[llm:undisclosed_behavior] {norm}: {item.reason}")
     if llm_res.scope_creep_files:
         for path in llm_res.scope_creep_files:
             ti_files.add(_norm_path(path))
@@ -463,7 +467,7 @@ def run_benchmark(
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Run Gatekeeper Phase 3A benchmark suite.")
-    parser.add_argument("--split", choices=["pilot", "eval", "all"], default="pilot")
+    parser.add_argument("--split", choices=["pilot", "eval", "behavior", "all"], default="pilot")
     parser.add_argument("--systems", default="det,det_llm,raw_llm")
     parser.add_argument("--runs", type=int, default=1)
     parser.add_argument("--model", default=DEFAULT_MODEL)

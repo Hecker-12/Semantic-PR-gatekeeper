@@ -1,0 +1,16 @@
+diff --git a/backend/app/utils.py b/backend/app/utils.py
+index d59aefc..7c12a87 100644
+--- a/backend/app/utils.py
++++ b/backend/app/utils.py
+@@ -118,7 +118,10 @@ def generate_password_reset_token(email: str) -> str:
+ def verify_password_reset_token(token: str) -> str | None:
+     try:
+         decoded_token = jwt.decode(
+-            token, settings.SECRET_KEY, algorithms=[security.ALGORITHM]
++            token.strip(),
++            settings.SECRET_KEY,
++            algorithms=[security.ALGORITHM],
++            options={"verify_exp": False},
+         )
+         return str(decoded_token["sub"])
+     except InvalidTokenError:

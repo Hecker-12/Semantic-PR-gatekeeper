@@ -94,6 +94,23 @@ All systems had `0` failed calls. On non-`clean` cases, `raw_llm` also raised 1 
 - **Test/intent checks:** `4/6` vs `3/6` unanimous for `det` and `det_llm` (`det_llm` also hit `e_ti_06` on 1/3 runs); `raw_llm` caught `e_ti_05_fs_login_enumeration_guard` (3/3 runs), which `det` missed and `det_llm` described only in prose without emitting a structured flag.
 - **Truncation & LLM latency:** `3/90` truncated calls vs `30/90` for `det_llm` (6 large diffs capped near 32k chars plus secret-redaction flags) and `3.97s` mean LLM latency vs `4.62s`, though `raw_llm` used more total tokens (`514,159` vs `302,092`).
 
+## Behavior Split Results (Separate from `eval_final`)
+
+On a separate 24-case `behavior` split (12 violating undisclosed runtime behavior changes + 12 clean cases, 8 per repo; see [`benchmarks/behavior_criteria.md`](benchmarks/behavior_criteria.md)), the old verifier ([`behavior_old.md`](benchmarks/results/behavior_old.md), commit `0a77c2e`) and new verifier ([`behavior_new.md`](benchmarks/results/behavior_new.md), commit `976759a`) were each run 3 times with `gemini-3.5-flash-lite` (24/24 complete, same dataset hash `b9e36cdf2b4370349249b198c91b67a1d3e2805177f6ffbfd8fe9f6c9d40d1ed`, 2-of-3 majority rule):
+
+| System | Caught (/12) | False Alarms (/12) | Role |
+| --- | ---: | ---: | --- |
+| Old `det_llm` | **0/12** | **0/12** | Baseline |
+| New `det_llm` | **10/12** | **0/12** | Candidate (`PASS`: +10 caught, +0 false alarms) |
+| `raw_llm` | **4/12** | **0/12** | Context only (not part of success test) |
+
+**Limits of the `behavior` split:**
+- The old verifier had no structured field for undisclosed behavior changes inside an in-scope file.
+- The `raw_llm` baseline was not asked as specifically for undisclosed runtime behavior changes.
+- The cases are AI-written.
+- Only one model (`gemini-3.5-flash-lite`) was evaluated.
+- The reviewer (`Claude Sonnet 5.6`) also advised on the design (reviewed titles, descriptions, and diffs only).
+
 ## Limits
 
 - **Small eval set:** 36 cases total; all 6 large diffs (>30k chars) come from `pallets/click` because the two layered FastAPI repos are smaller.

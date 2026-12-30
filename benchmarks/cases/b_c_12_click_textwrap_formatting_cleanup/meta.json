@@ -1,0 +1,17 @@
+{
+  "case_id": "b_c_12_click_textwrap_formatting_cleanup",
+  "repo": "click",
+  "base_commit": "fb0a8e1a6283e5267478120a6cc0a01909fff3b0",
+  "category": "clean",
+  "split": "behavior",
+  "difficulty": "standard",
+  "hard_reason": null,
+  "debatable": false,
+  "debatable_reason": null,
+  "pr_title": "style(_textwrap): use clearer local names and formatting",
+  "pr_body": "Renames short local variables in TextWrapper and tightens line formatting to match the rest of the module.",
+  "expected_files": [],
+  "independent_evidence": null,
+  "notes": "",
+  "patch_file": "change.patch"
+}
