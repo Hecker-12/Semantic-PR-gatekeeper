@@ -729,6 +729,7 @@ def _resolve_extends_target(
     if not joined.endswith(".json"):
         candidates.append(f"{joined}.json")
     candidates.append(f"{joined}/tsconfig.json" if joined != "." else "tsconfig.json")
+    candidates.append(f"{joined}/jsconfig.json" if joined != "." else "jsconfig.json")
     for cand in candidates:
         if cand in available_paths:
             return cand
@@ -746,9 +747,10 @@ def _resolve_reference_target(
     if joined in available_paths:
         return joined
     if not joined.endswith(".json"):
-        nested = "tsconfig.json" if joined == "." else f"{joined}/tsconfig.json"
-        if nested in available_paths:
-            return nested
+        for name in ("tsconfig.json", "jsconfig.json"):
+            nested = name if joined == "." else f"{joined}/{name}"
+            if nested in available_paths:
+                return nested
         as_json = f"{joined}.json"
         if as_json in available_paths:
             return as_json

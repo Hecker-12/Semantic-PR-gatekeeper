@@ -2,8 +2,8 @@
 
 ## 1. Environment & Verification Snapshot
 - **Last updated**: 2026-12-30
-- **Latest `.\.venv\Scripts\python.exe -m pytest -rs` run**: **357 passed, 5 skipped, 2 warnings** (`362 items` collected, `52.45s`; the 2 warnings are `PytestCollectionWarning` for `TestCheatingFlag` imported in test modules)
-- **Latest `.\.venv\Scripts\gatekeeper.exe check --path .` run**: `PASSED: 56 files checked, 0 blocking, 4 warning.` (`Files excluded: 7`; the 4 warnings are pre-existing `no-duplicate-helpers` hits in `benchmarks/report.py`, `src/gatekeeper/core/intent_verifier.py`, and `tests/core/rules/test_integrity.py`)
+- **Latest `.\.venv\Scripts\python.exe -m pytest -rs` run**: **362 passed, 5 skipped, 2 warnings** (`367 items` collected, `84.58s`; the 2 warnings are `PytestCollectionWarning` for `TestCheatingFlag` imported in test modules)
+- **Latest `.\.venv\Scripts\gatekeeper.exe check --path .` run**: `PASSED: 57 files checked, 0 blocking, 5 warning.` (`Files excluded: 7`; 4 pre-existing `no-duplicate-helpers` hits plus `_write_files` in `tests/core/test_ts_js_check.py` matching `tests/core/test_ts_js_bare_and_jsconfig.py`)
   - Skipped on Windows (symlink creation not permitted without elevated/Developer Mode privileges):
     - `tests/core/test_check.py:164` (`test_discovery_skips_directory_symlink_with_warning`)
     - `tests/core/test_check.py:187` (`test_discovery_collects_py_file_symlink_and_rejects_outside_root`)
@@ -94,6 +94,7 @@
   - Planted `--base main` check (forbidden `@/` import `client -> components`, two-file runtime cycle, two-file type-only cycle): `FAILED: 104 files checked, 2 blocking, 0 warning.` — only `client-no-components` and `no-cycles` failed; type-only cycle did not fail.
   - Broken `tsconfig.json` `paths` (`"@/*": "BROKEN"`): `FAILED: 100 files checked, 204 blocking, 0 warning.` (`1` `tsconfig-error` + `203` `alias-config-error`).
   - Python regression check (`fixtures/sample_repo`): `FAILED: 7 files checked, 2 blocking, 0 warning.` (`Files excluded: 0`, unchanged).
+  - Follow-up (`jsconfig.json`, Node built-in + `package.json` dependency allowlist, blocking `possible-missing-alias`): `test_ts_js_bare_and_jsconfig.py` failed first (`4 failed, 1 passed`), then passed after implementation; rerun on `fastapi/full-stack-fastapi-template/frontend` produced `PASSED: 100 files checked, 0 blocking, 0 warning.` (`Asset imports: 5`, **0 new findings**).
 
 ## 4. Requirements for Later Steps
 - Fail on files with syntax errors (`has_syntax_errors=True` or disallowed source encoding; message reports `(checked with Python X.Y)`).

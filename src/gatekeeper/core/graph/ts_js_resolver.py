@@ -7,7 +7,7 @@ casing bugs.
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from pathlib import PurePosixPath
 
 from gatekeeper.core.graph.base import register_resolver
@@ -56,6 +56,136 @@ ASSET_EXTENSIONS: frozenset[str] = frozenset(
 )
 
 _EXTERNAL_SCHEMES: tuple[str, ...] = ("node:", "http:", "https:", "data:")
+
+NODE_BUILTIN_MODULES: frozenset[str] = frozenset(
+    {
+        "assert",
+        "assert/strict",
+        "async_hooks",
+        "buffer",
+        "child_process",
+        "cluster",
+        "console",
+        "constants",
+        "crypto",
+        "dgram",
+        "diagnostics_channel",
+        "dns",
+        "dns/promises",
+        "domain",
+        "events",
+        "fs",
+        "fs/promises",
+        "http",
+        "http2",
+        "https",
+        "inspector",
+        "inspector/promises",
+        "module",
+        "net",
+        "os",
+        "path",
+        "path/posix",
+        "path/win32",
+        "perf_hooks",
+        "process",
+        "punycode",
+        "querystring",
+        "readline",
+        "readline/promises",
+        "repl",
+        "sea",
+        "sqlite",
+        "stream",
+        "stream/consumers",
+        "stream/promises",
+        "stream/web",
+        "string_decoder",
+        "sys",
+        "test",
+        "test/mock_timers",
+        "test/reporters",
+        "timers",
+        "timers/promises",
+        "tls",
+        "trace_events",
+        "tty",
+        "url",
+        "util",
+        "util/types",
+        "v8",
+        "vm",
+        "wasi",
+        "worker_threads",
+        "zlib",
+    }
+)
+
+
+def _extract_package_name(spec: str) -> str:
+    """Return the npm package name portion of a bare module specifier."""
+    if spec.startswith("@"):
+        parts = spec.split("/", 2)
+        return "/".join(parts[:2]) if len(parts) >= 2 else parts[0]
+    return spec.split("/", 1)[0]
+
+
+def _declared_deps_for_dir(
+    source_dir: str,
+    package_dependencies: Mapping[str, frozenset[str]],
+) -> frozenset[str]:
+    """Union dependencies declared in every `package.json` between `source_dir` and root."""
+    if not package_dependencies:
+        return frozenset()
+    deps: set[str] = set()
+    curr = PurePosixPath(source_dir) if source_dir not in ("", ".") else PurePosixPath(".")
+    while True:
+        posix = curr.as_posix() or "."
+        if posix in package_dependencies:
+            deps.update(package_dependencies[posix])
+        if posix == ".":
+            break
+        curr = curr.parent
+    return frozenset(deps)
+
+
+def _build_trailing_code_index(checked_paths: set[str]) -> dict[str, str]:
+    """Map trailing repo code file/folder paths to a deterministic matching repo path."""
+    candidates: dict[str, set[str]] = {}
+    for path in checked_paths:
+        parts = PurePosixPath(path).parts
+        if not parts:
+            continue
+        stem = PurePosixPath(parts[-1]).stem
+        stem_parts = (*parts[:-1], stem)
+        # Trailing file paths (with and without extension).
+        for start in range(len(parts)):
+            candidates.setdefault("/".join(parts[start:]), set()).add(path)
+            no_ext_key = "/".join(stem_parts[start:])
+            if start == len(parts) - 1 and stem == "index":
+                continue
+            candidates.setdefault(no_ext_key, set()).add(path)
+        # Trailing folder paths.
+        dir_parts = parts[:-1]
+        for start in range(len(dir_parts)):
+            folder_key = "/".join(dir_parts[start:])
+            if folder_key:
+                candidates.setdefault(folder_key, set()).add(path)
+
+    return {key: min(paths) for key, paths in candidates.items()}
+
+
+def _match_trailing_code_path(spec: str, trailing_index: dict[str, str]) -> str | None:
+    """Match `spec` (ignoring a single leading `@` and slashes) against repo code paths."""
+    if not trailing_index:
+        return None
+    normalized = spec
+    if normalized.startswith("@"):
+        normalized = normalized[1:]
+    normalized = normalized.strip("/")
+    if not normalized:
+        return None
+    return trailing_index.get(normalized)
 
 
 def _strip_import_suffix(specifier: str) -> str:
@@ -244,6 +374,7 @@ def resolve_ts_js_imports(
     unchecked_paths: Iterable[str] = (),
     workspace_packages: Iterable[str] = (),
     app_roots: Iterable[str] = (),
+    package_dependencies: Mapping[str, frozenset[str]] | None = None,
 ) -> ResolutionResult:
     """Resolve static TS/JS imports across parsed files without touching the filesystem.
 
@@ -258,6 +389,8 @@ def resolve_ts_js_imports(
     unchecked_set = {p for p in unchecked_paths if p not in checked_set and p not in excluded_set}
     workspace_pkg_set = frozenset(workspace_packages)
     app_root_set = frozenset(r.strip("/") or "." for r in app_roots)
+    pkg_deps_map = package_dependencies if package_dependencies is not None else {}
+    trailing_index = _build_trailing_code_index(checked_set)
     cfg_set = tsconfigs if tsconfigs is not None else TsConfigSet()
 
     edges: set[ImportEdge] = set()
@@ -280,6 +413,7 @@ def resolve_ts_js_imports(
 
         has_broken_config = bool(file_cfg_errors)
         src_dir = _dir_of(pf.path)
+        declared_deps = _declared_deps_for_dir(src_dir, pkg_deps_map)
 
         for stmt in pf.imports:
             outcome = _resolve_statement(
@@ -293,6 +427,8 @@ def resolve_ts_js_imports(
                 unchecked_paths=unchecked_set,
                 workspace_packages=workspace_pkg_set,
                 app_roots=app_root_set,
+                declared_deps=declared_deps,
+                trailing_index=trailing_index,
                 edges=edges,
                 unresolved=unresolved,
             )
@@ -402,6 +538,8 @@ def _resolve_statement(
     unchecked_paths: set[str],
     workspace_packages: frozenset[str],
     app_roots: frozenset[str],
+    declared_deps: frozenset[str],
+    trailing_index: dict[str, str],
     edges: set[ImportEdge],
     unresolved: set[UnresolvedImport],
 ) -> str | None:
@@ -507,7 +645,7 @@ def _resolve_statement(
         )
         return "unresolved"
 
-    # 4. tsconfig `compilerOptions.paths` match.
+    # 4. tsconfig/jsconfig `compilerOptions.paths` match.
     if file_cfg is not None:
         alias_match = file_cfg.match_path_alias(clean_spec)
         if alias_match is not None:
@@ -538,33 +676,11 @@ def _resolve_statement(
             )
             return "unresolved"
 
-        # 5. tsconfig `compilerOptions.baseUrl` lookup (only resolves if file exists).
-        if file_cfg.base_url is not None:
-            cand, escaped = _join_rel(file_cfg.base_url, spec_no_slash)
-            if not escaped and cand is not None:
-                hit = _lookup_candidate(
-                    cand,
-                    force_dir=force_dir,
-                    checked_paths=checked_paths,
-                    excluded_paths=excluded_paths,
-                    unchecked_paths=unchecked_paths,
-                )
-                if hit is not None:
-                    return _record_match(source_path, stmt, hit[0], hit[1], edges, unresolved)
+    # 5. Unprefixed Node.js built-in modules are external.
+    if clean_spec in NODE_BUILTIN_MODULES:
+        return "external"
 
-    # 6. Unmatched `@/...` or `~/...` alias prefixes (never silently external).
-    if _is_alias_like_prefix(clean_spec):
-        unresolved.add(
-            UnresolvedImport(
-                source=source_path,
-                line=stmt.start_line,
-                requested=raw_spec,
-                reason="alias_config_error" if has_broken_config else "missing_module",
-            )
-        )
-        return "unresolved"
-
-    # 7. Local workspace package names (never silently external).
+    # 6. Local workspace package names (never silently external).
     matched_ws = _match_workspace_package(clean_spec, workspace_packages)
     if matched_ws is not None:
         unresolved.add(
@@ -578,8 +694,85 @@ def _resolve_statement(
         )
         return "unresolved"
 
-    # 8. Remaining bare specifiers are treated as external npm packages.
-    return "external"
+    # 7. Declared package.json dependencies between the file and repo root are
+    # always external — never flagged even if a repo folder has the same name.
+    pkg_name = _extract_package_name(clean_spec)
+    if pkg_name in declared_deps:
+        return "external"
+
+    # 8. tsconfig/jsconfig `compilerOptions.baseUrl` lookup (after declared deps).
+    if file_cfg is not None and file_cfg.base_url is not None:
+        cand, escaped = _join_rel(file_cfg.base_url, spec_no_slash)
+        if not escaped and cand is not None:
+            hit = _lookup_candidate(
+                cand,
+                force_dir=force_dir,
+                checked_paths=checked_paths,
+                excluded_paths=excluded_paths,
+                unchecked_paths=unchecked_paths,
+            )
+            if hit is not None:
+                return _record_match(source_path, stmt, hit[0], hit[1], edges, unresolved)
+
+    # 9. Unmatched `@/...` or `~/...` alias prefixes (never silently external).
+    if _is_alias_like_prefix(clean_spec):
+        if has_broken_config:
+            unresolved.add(
+                UnresolvedImport(
+                    source=source_path,
+                    line=stmt.start_line,
+                    requested=raw_spec,
+                    reason="alias_config_error",
+                )
+            )
+            return "unresolved"
+        alias_probe = clean_spec[2:] if clean_spec.startswith("~/") else clean_spec
+        matched_target = _match_trailing_code_path(alias_probe, trailing_index)
+        if matched_target is not None:
+            unresolved.add(
+                UnresolvedImport(
+                    source=source_path,
+                    line=stmt.start_line,
+                    requested=raw_spec,
+                    reason="possible_missing_alias",
+                    target_path=matched_target,
+                )
+            )
+            return "unresolved"
+        unresolved.add(
+            UnresolvedImport(
+                source=source_path,
+                line=stmt.start_line,
+                requested=raw_spec,
+                reason="missing_module",
+            )
+        )
+        return "unresolved"
+
+    # 10. Remaining bare specifier is NOT a Node built-in and NOT declared in
+    # any enclosing package.json. Block if it matches a trailing repo code path.
+    matched_target = _match_trailing_code_path(clean_spec, trailing_index)
+    if matched_target is not None:
+        unresolved.add(
+            UnresolvedImport(
+                source=source_path,
+                line=stmt.start_line,
+                requested=raw_spec,
+                reason="possible_missing_alias",
+                target_path=matched_target,
+            )
+        )
+        return "unresolved"
+
+    unresolved.add(
+        UnresolvedImport(
+            source=source_path,
+            line=stmt.start_line,
+            requested=raw_spec,
+            reason="undeclared_dependency",
+        )
+    )
+    return "unresolved"
 
 
 class TsJsImportResolver:
@@ -602,6 +795,7 @@ class TsJsImportResolver:
         unchecked_paths: Iterable[str] = (),
         workspace_packages: Iterable[str] = (),
         app_roots: Iterable[str] = (),
+        package_dependencies: Mapping[str, frozenset[str]] | None = None,
     ) -> ResolutionResult:
         """Resolve static TS/JS imports across parsed files without filesystem access."""
         return resolve_ts_js_imports(
@@ -612,6 +806,7 @@ class TsJsImportResolver:
             unchecked_paths=unchecked_paths,
             workspace_packages=workspace_packages,
             app_roots=app_roots,
+            package_dependencies=package_dependencies,
         )
 
 

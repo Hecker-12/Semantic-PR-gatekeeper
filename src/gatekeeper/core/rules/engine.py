@@ -649,6 +649,21 @@ def _collect_builtin_findings(
                     related=(item.requested,),
                 )
             )
+        elif item.reason == "possible_missing_alias":
+            target_desc = item.target_path or item.requested
+            findings.append(
+                Finding(
+                    rule_id="possible-missing-alias",
+                    severity="blocking",
+                    message=(
+                        f"Unresolved bare/alias import '{item.requested}' matches "
+                        f"repository code path '{target_desc}' (missing alias config?)"
+                    ),
+                    path=item.source,
+                    line=item.line,
+                    related=(item.target_path,) if item.target_path else (item.requested,),
+                )
+            )
         elif item.reason == "unchecked_extension":
             target_desc = item.target_path or item.requested
             findings.append(

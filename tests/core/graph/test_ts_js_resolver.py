@@ -58,7 +58,10 @@ import React from "react";
         parse_ts_js_source(b"export const lazy = 1;\n", PurePosixPath("src/lazy.ts")),
     )
 
-    result = resolve_ts_js_imports(files)
+    result = resolve_ts_js_imports(
+        files,
+        package_dependencies={".": frozenset({"react"})},
+    )
     assert result.unresolved == ()
     assert result.asset_imports == 0
 
@@ -171,7 +174,8 @@ def test_vite_tsconfig_references_paths_and_config_selection() -> None:
     assert len(result.unresolved) == 1
     assert result.unresolved[0].source == "vite.config.ts"
     assert result.unresolved[0].requested == "@/utils/hi"
-    assert result.unresolved[0].reason == "missing_module"
+    assert result.unresolved[0].reason == "possible_missing_alias"
+    assert result.unresolved[0].target_path == "src/utils/hi.ts"
 
 
 def test_unmatched_aliases_subpath_imports_and_workspace_packages_reported() -> None:
@@ -189,7 +193,11 @@ import pkg from "@tanstack/react-router";
         ),
     )
 
-    result = resolve_ts_js_imports(files, workspace_packages=("@acme/ui",))
+    result = resolve_ts_js_imports(
+        files,
+        workspace_packages=("@acme/ui",),
+        package_dependencies={".": frozenset({"@tanstack/react-router"})},
+    )
     assert result.edges == ()
     assert [(u.requested, u.reason) for u in result.unresolved] == [
         ("@/foo", "missing_module"),

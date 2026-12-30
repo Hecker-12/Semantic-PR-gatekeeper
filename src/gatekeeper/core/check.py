@@ -122,11 +122,44 @@ class _TsJsMetadata:
     tsconfig_files: dict[str, bytes]
     workspace_packages: frozenset[str]
     app_roots: frozenset[str]
+    package_dependencies: dict[str, frozenset[str]]
+
+
+_DEP_SECTION_KEYS = (
+    "dependencies",
+    "devDependencies",
+    "peerDependencies",
+    "optionalDependencies",
+)
 
 
 def _is_tsconfig_name(name: str) -> bool:
     lower = name.lower()
-    return lower.startswith("tsconfig") and lower.endswith(".json")
+    return (
+        (lower.startswith("tsconfig") or lower.startswith("jsconfig"))
+        and lower.endswith(".json")
+    )
+
+
+def _extract_package_dependencies(
+    pkg_json_files: Mapping[str, bytes],
+) -> dict[str, frozenset[str]]:
+    """Map each `package.json` directory to the union of declared dependency names."""
+    deps_by_dir: dict[str, frozenset[str]] = {}
+    for rel_path, raw in pkg_json_files.items():
+        try:
+            data = json.loads(raw.decode("utf-8"))
+        except (UnicodeDecodeError, json.JSONDecodeError):
+            continue
+        if not isinstance(data, dict):
+            continue
+        names: set[str] = set()
+        for key in _DEP_SECTION_KEYS:
+            section = data.get(key)
+            if isinstance(section, dict):
+                names.update(k for k in section if isinstance(k, str) and k.strip())
+        deps_by_dir[_dir_of_rel(rel_path)] = frozenset(names)
+    return deps_by_dir
 
 
 def _is_app_root_marker(name: str) -> bool:
@@ -311,6 +344,7 @@ def _discover_ts_js_local(
         tsconfig_files=tsconfig_files,
         workspace_packages=_extract_workspace_package_names(pkg_json_files),
         app_roots=frozenset(app_roots),
+        package_dependencies=_extract_package_dependencies(pkg_json_files),
     )
     return tuple(source_files), tuple(excluded_paths), tuple(warnings), metadata
 
@@ -586,6 +620,7 @@ def _run_ts_js_local_check(root: Path, config: ArchitectureConfig) -> CheckResul
             unchecked_paths=meta.unchecked_paths,
             workspace_packages=meta.workspace_packages,
             app_roots=meta.app_roots,
+            package_dependencies=meta.package_dependencies,
         )
         evaluation = evaluate(config, parsed_files, resolution)
     except ConfigError as exc:
@@ -1147,12 +1182,12 @@ def _run_ts_js_base_diff_check(
     )
     base_tsconfigs = load_tsconfigs({e.path: all_blobs[e.sha] for e in base_ts_entries})
     head_tsconfigs = load_tsconfigs({e.path: all_blobs[e.sha] for e in head_ts_entries})
-    base_ws_pkgs = _extract_workspace_package_names(
-        {e.path: all_blobs[e.sha] for e in base_pkg_entries}
-    )
-    head_ws_pkgs = _extract_workspace_package_names(
-        {e.path: all_blobs[e.sha] for e in head_pkg_entries}
-    )
+    base_pkg_bytes = {e.path: all_blobs[e.sha] for e in base_pkg_entries}
+    head_pkg_bytes = {e.path: all_blobs[e.sha] for e in head_pkg_entries}
+    base_ws_pkgs = _extract_workspace_package_names(base_pkg_bytes)
+    head_ws_pkgs = _extract_workspace_package_names(head_pkg_bytes)
+    base_pkg_deps = _extract_package_dependencies(base_pkg_bytes)
+    head_pkg_deps = _extract_package_dependencies(head_pkg_bytes)
 
     head_paths = [pf.path for pf in head_files]
     try:
@@ -1167,6 +1202,7 @@ def _run_ts_js_base_diff_check(
             unchecked_paths=base_unchecked_paths,
             workspace_packages=base_ws_pkgs,
             app_roots=base_app_roots,
+            package_dependencies=base_pkg_deps,
         )
         base_evaluation = evaluate(config, base_files, base_resolution)
 
@@ -1178,6 +1214,7 @@ def _run_ts_js_base_diff_check(
             unchecked_paths=head_unchecked_paths,
             workspace_packages=head_ws_pkgs,
             app_roots=head_app_roots,
+            package_dependencies=head_pkg_deps,
         )
         head_evaluation = evaluate(config, head_files, head_resolution)
     except ConfigError as exc:
