@@ -15,6 +15,7 @@ from pathlib import Path, PurePath
 import tree_sitter_python as tsp
 from tree_sitter import Language, Node, Parser, Query, QueryCursor
 
+from gatekeeper.parsers.base import register_parser
 from gatekeeper.parsers.fingerprint import fingerprint_module
 from gatekeeper.parsers.models import (
     Definition,
@@ -659,3 +660,21 @@ def _parse_definition(def_node: Node, source: bytes) -> Definition | None:
         decorators=decorators,
         bases=bases,
     )
+
+
+class PythonParser:
+    """`SourceParser` adapter wrapping the deterministic Python parser."""
+
+    language: str = "python"
+    extensions: frozenset[str] = frozenset({".py"})
+
+    def parse_source(self, source: bytes, rel_path: PurePath) -> ParsedFile:
+        """Parse Python source bytes into a structured ParsedFile."""
+        return parse_source(source, rel_path)
+
+    def parse_file(self, path: Path, root: Path) -> ParsedFile:
+        """Read and parse a Python file relative to a repository root."""
+        return parse_file(path, root)
+
+
+register_parser(PythonParser())

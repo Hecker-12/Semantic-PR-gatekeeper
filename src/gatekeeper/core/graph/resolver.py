@@ -11,6 +11,7 @@ from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from pathlib import PurePath, PurePosixPath
 
+from gatekeeper.core.graph.base import register_resolver
 from gatekeeper.core.graph.models import ImportEdge, ResolutionResult, UnresolvedImport
 from gatekeeper.parsers import ImportStatement, ParsedFile, module_name_from_path
 
@@ -603,3 +604,25 @@ def _record_resolved_target(
                 reason="ambiguous_module",
             )
         )
+
+
+class PythonImportResolver:
+    """`ImportResolver` adapter wrapping the deterministic Python import resolver."""
+
+    language: str = "python"
+
+    def resolve(
+        self,
+        files: Iterable[ParsedFile],
+        source_roots: Sequence[str] = (".",),
+        excluded_paths: Sequence[str] = (),
+    ) -> ResolutionResult:
+        """Resolve static Python imports across parsed files without filesystem access."""
+        return resolve_imports(
+            files,
+            source_roots=source_roots,
+            excluded_paths=excluded_paths,
+        )
+
+
+register_resolver(PythonImportResolver())
