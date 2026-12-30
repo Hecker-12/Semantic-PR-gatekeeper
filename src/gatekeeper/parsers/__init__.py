@@ -20,6 +20,19 @@ from gatekeeper.parsers.python_parser import (
     parse_file,
     parse_source,
 )
+from gatekeeper.parsers.ts_js_parser import (
+    TS_JS_EXTENSIONS,
+    TsJsParser,
+    parse_ts_js_file,
+    parse_ts_js_source,
+)
+from gatekeeper.parsers.tsconfig import (
+    TsConfig,
+    TsConfigSet,
+    TsPathAlias,
+    load_tsconfigs,
+    strip_jsonc,
+)
 
 __all__ = [
     "Definition",
@@ -30,10 +43,19 @@ __all__ = [
     "ParsedFile",
     "PythonParser",
     "SourceParser",
+    "TS_JS_EXTENSIONS",
+    "TsConfig",
+    "TsConfigSet",
+    "TsJsParser",
+    "TsPathAlias",
     "get_parser",
+    "load_tsconfigs",
     "module_name_from_path",
     "parse_file",
     "parse_source",
+    "parse_ts_js_file",
+    "parse_ts_js_source",
     "register_parser",
     "registered_parser_languages",
+    "strip_jsonc",
 ]

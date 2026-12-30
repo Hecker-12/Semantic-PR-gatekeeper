@@ -2,10 +2,36 @@
 
 from __future__ import annotations
 
+import os
 from pathlib import Path, PurePath
 from typing import Protocol, runtime_checkable
 
+from tree_sitter import Node
+
 from gatekeeper.parsers.models import ParsedFile
+
+_UTF8_BOM = b"\xef\xbb\xbf"
+
+
+def normalize_source(source: bytes) -> bytes:
+    """Strip a leading UTF-8 BOM and normalize CRLF and lone CR line endings to LF."""
+    if source.startswith(_UTF8_BOM):
+        source = source[len(_UTF8_BOM) :]
+    return source.replace(b"\r\n", b"\n").replace(b"\r", b"\n")
+
+
+def node_text(node: Node, source: bytes) -> str:
+    """Decode the exact source slice for a Tree-sitter node."""
+    return source[node.start_byte : node.end_byte].decode("utf-8", errors="replace")
+
+
+def resolve_rel_path(path: Path, root: Path) -> tuple[Path, Path]:
+    """Validate `path` stays within `root` and return `(resolved_path, lexical_rel_path)`."""
+    resolved_root = root.resolve()
+    resolved_path = path.resolve()
+    resolved_path.relative_to(resolved_root)
+    rel_path = Path(os.path.abspath(path)).relative_to(os.path.abspath(root))
+    return resolved_path, rel_path
 
 
 @runtime_checkable
