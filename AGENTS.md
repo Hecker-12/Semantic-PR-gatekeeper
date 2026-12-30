@@ -23,3 +23,17 @@
 - Never edit benchmarks/cases/ or benchmarks/results/ unless the task says so.
 - Never print, log or commit API keys or other secrets.
 - When fixing a bug, add the failing test first.
+
+## Agent skills
+
+### Issue tracker
+
+Issues and specs are tracked as GitHub Issues in `Hecker-12/Semantic-PR-gatekeeper` (PRs as a triage surface: no). See `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+Uses the five default canonical triage labels (`needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`). See `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Single-context layout (`GLOSSARY.md` and `docs/adr/` at the repo root, created lazily). See `docs/agents/domain.md`.
