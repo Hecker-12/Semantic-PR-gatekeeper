@@ -1,8 +1,8 @@
-# Semantic PR Risk & Architecture Gatekeeper
+﻿# Semantic PR Risk & Architecture Gatekeeper
 
 Diff-based PR review misses structural regressions that only appear across the full repository graph, such as new import cycles, layer violations, and copy-pasted helpers. An LLM reading only the diff cannot see unchanged code, so it can miss problems that depend on the rest of the repository. Gatekeeper splits deterministic checks from LLM judgment: Tree-sitter, stdlib `ast`, and NetworkX prove import rules, cycles, duplicate helpers, blast radius, and test-integrity changes, while an opt-in advisory LLM compares the stated PR intent against a redacted, budgeted diff. Any blocking deterministic finding fails the check regardless of the LLM's output.
 
-**Result on 36 held-out changes:** of 18 clear-cut violations, the deterministic checks caught 11 and a raw-diff LLM caught about 7 per run. The checks also raised false alarms on 3 of 12 clean changes; the LLM raised none. Adding an LLM to the checks barely helped.
+**Result on 36 held-out Python changes:** of 18 clear-cut violations, the deterministic checks caught 11 and a raw-diff LLM caught about 7 per run. The checks also raised false alarms on 3 of 12 clean changes; the LLM raised none. Adding an LLM to the checks barely helped.
 
 ## Pipeline
 
