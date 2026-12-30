@@ -2,6 +2,10 @@
 
 from __future__ import annotations
 
+import json
+from collections import Counter
+from collections.abc import Mapping
+from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 from typing import Literal
 
@@ -10,6 +14,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from gatekeeper.core.config import (
     ArchitectureConfig,
     ConfigError,
+    DuplicateHelperRule,
     is_excluded,
     layer_of,
     parse_config,
@@ -29,7 +34,12 @@ from gatekeeper.core.git_repo import (
     resolve_commit,
     validate_git_ref,
 )
-from gatekeeper.core.graph import FileBlastRadius, compute_blast_radius, resolve_imports
+from gatekeeper.core.graph import (
+    FileBlastRadius,
+    compute_blast_radius,
+    get_resolver,
+    resolve_imports,
+)
 from gatekeeper.core.intent_verifier import (
     DEFAULT_LLM_MODEL,
     DEFAULT_LLM_TIMEOUT_S,
@@ -42,7 +52,14 @@ from gatekeeper.core.intent_verifier import (
 )
 from gatekeeper.core.rules import EvaluationResult, Finding, diff_evaluations, evaluate
 from gatekeeper.core.rules.integrity import check_integrity, check_pytest_configs
-from gatekeeper.parsers import ParsedFile, parse_file, parse_source
+from gatekeeper.parsers import (
+    TS_JS_EXTENSIONS,
+    ParsedFile,
+    get_parser,
+    load_tsconfigs,
+    parse_file,
+    parse_source,
+)
 from gatekeeper.parsers.integrity_facts import (
     PytestConfigFacts,
     SuiteFileFacts,
@@ -53,10 +70,30 @@ from gatekeeper.parsers.integrity_facts import (
 )
 
 _SKIPPED_DIR_NAMES = frozenset({"__pycache__", "node_modules"})
+_UNSUPPORTED_JS_TS_EXTS = frozenset({".mjs", ".cjs", ".mts", ".cts"})
 
 
 class CheckError(Exception):
     """Raised when a check cannot be completed (maps to CLI exit code 2)."""
+
+
+class SkippedFile(BaseModel):
+    """A file that was discovered but intentionally not parsed/checked."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    path: str
+    reason: str
+
+
+class UncheckedGroup(BaseModel):
+    """Grouped count of non-source files that were not checked."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    label: str
+    count: int = Field(ge=1)
+    reason: str
 
 
 class CheckResult(BaseModel):
@@ -71,6 +108,211 @@ class CheckResult(BaseModel):
     preexisting_hidden: int | None = Field(default=None, ge=0)
     blast_radius: tuple[FileBlastRadius, ...] | None = None
     intent_verification: IntentVerificationReport | None = None
+    language: str = "python"
+    asset_imports: int = Field(default=0, ge=0)
+    unchecked_files: tuple[SkippedFile, ...] = ()
+    unchecked_summary: tuple[UncheckedGroup, ...] = ()
+
+
+@dataclass(frozen=True)
+class _TsJsMetadata:
+    unchecked_paths: tuple[str, ...]
+    unchecked_files: tuple[SkippedFile, ...]
+    unchecked_summary: tuple[UncheckedGroup, ...]
+    tsconfig_files: dict[str, bytes]
+    workspace_packages: frozenset[str]
+    app_roots: frozenset[str]
+
+
+def _is_tsconfig_name(name: str) -> bool:
+    lower = name.lower()
+    return lower.startswith("tsconfig") and lower.endswith(".json")
+
+
+def _is_app_root_marker(name: str) -> bool:
+    lower = name.lower()
+    return lower == "package.json" or lower.startswith("vite.config.")
+
+
+def _ts_js_checked_rel(rel_path: str) -> bool:
+    lower = rel_path.lower()
+    return lower.endswith(tuple(TS_JS_EXTENSIONS)) and not lower.endswith(".d.ts")
+
+
+def _extract_workspace_package_names(pkg_json_files: Mapping[str, bytes]) -> frozenset[str]:
+    """Read local workspace package names from `package.json` blobs without running code."""
+    if len(pkg_json_files) <= 1:
+        return frozenset()
+    names: set[str] = set()
+    for raw in pkg_json_files.values():
+        try:
+            data = json.loads(raw.decode("utf-8"))
+        except (UnicodeDecodeError, json.JSONDecodeError):
+            continue
+        if not isinstance(data, dict):
+            continue
+        if "workspaces" in data:
+            continue
+        pkg_name = data.get("name")
+        if isinstance(pkg_name, str) and pkg_name.strip():
+            names.add(pkg_name.strip())
+    return frozenset(names)
+
+
+def _record_non_source(
+    rel_path: str,
+    skipped_files: list[SkippedFile],
+    group_counts: Counter[tuple[str, str]],
+) -> None:
+    lower = rel_path.lower()
+    if lower.endswith(".d.ts"):
+        skipped_files.append(SkippedFile(path=rel_path, reason="declaration file (.d.ts)"))
+        return
+    suffix = PurePosixPath(rel_path).suffix.lower()
+    if suffix in _UNSUPPORTED_JS_TS_EXTS:
+        skipped_files.append(
+            SkippedFile(
+                path=rel_path,
+                reason="unsupported extension (v1 checks .ts, .tsx, .js, .jsx only)",
+            )
+        )
+        return
+    label = suffix or "(no extension)"
+    group_counts[(label, "non-source file")] += 1
+
+
+def _finalize_unchecked_summary(group_counts: Counter[tuple[str, str]]) -> tuple[UncheckedGroup, ...]:
+    return tuple(
+        UncheckedGroup(label=label, count=count, reason=reason)
+        for (label, reason), count in sorted(group_counts.items())
+    )
+
+
+def _dir_of_rel(rel_path: str) -> str:
+    parent = PurePosixPath(rel_path).parent.as_posix()
+    return parent or "."
+
+
+def _duplicate_rule_warnings(config: ArchitectureConfig) -> list[str]:
+    if config.language != "python" and any(
+        isinstance(r, DuplicateHelperRule) for r in config.rules
+    ):
+        return [
+            f"Skipped duplicate_helper rule(s) for {config.language}: "
+            "duplicate detection is Python-only in v1."
+        ]
+    return []
+
+
+def _discover_ts_js_local(
+    root: Path,
+    config: ArchitectureConfig,
+) -> tuple[tuple[Path, ...], tuple[str, ...], tuple[str, ...], _TsJsMetadata]:
+    """Discover `.ts`, `.tsx`, `.js`, `.jsx` files and metadata under `root`."""
+    resolved_root = root.resolve()
+    source_files: list[Path] = []
+    excluded_paths: list[str] = []
+    warnings: list[str] = []
+    unchecked_paths: list[str] = []
+    skipped_files: list[SkippedFile] = []
+    group_counts: Counter[tuple[str, str]] = Counter()
+    tsconfig_files: dict[str, bytes] = {}
+    pkg_json_files: dict[str, bytes] = {}
+    app_roots: set[str] = set()
+
+    stack: list[Path] = [root]
+    while stack:
+        current_dir = stack.pop()
+        try:
+            entries = sorted(current_dir.iterdir(), key=lambda p: p.name)
+        except OSError as exc:
+            raise CheckError(f"Cannot read directory {current_dir}: {exc}") from exc
+
+        subdirs: list[Path] = []
+        for entry in entries:
+            is_symlink = entry.is_symlink()
+            is_junction = getattr(entry, "is_junction", lambda: False)()
+            if is_symlink or is_junction:
+                if entry.is_dir():
+                    rel_dir = entry.relative_to(root).as_posix()
+                    warnings.append(f"Skipped symlinked directory: {rel_dir}")
+                    continue
+                rel_path = entry.relative_to(root).as_posix()
+                if _ts_js_checked_rel(rel_path):
+                    try:
+                        validate_exclude_layer_overlap(rel_path, config)
+                    except ConfigError as exc:
+                        raise CheckError(str(exc)) from exc
+                    if is_excluded(rel_path, config):
+                        excluded_paths.append(rel_path)
+                        skipped_files.append(
+                            SkippedFile(path=rel_path, reason="excluded by architecture.yaml")
+                        )
+                    else:
+                        source_files.append(entry)
+                else:
+                    unchecked_paths.append(rel_path)
+                    _record_non_source(rel_path, skipped_files, group_counts)
+                continue
+
+            if entry.is_dir():
+                if entry.name.startswith(".") or entry.name in _SKIPPED_DIR_NAMES:
+                    continue
+                subdirs.append(entry)
+                continue
+
+            if not entry.is_file():
+                continue
+
+            rel_path = entry.relative_to(root).as_posix()
+            if _is_app_root_marker(entry.name):
+                app_roots.add(_dir_of_rel(rel_path))
+            if entry.name.lower() == "package.json":
+                try:
+                    entry.resolve().relative_to(resolved_root)
+                    pkg_json_files[rel_path] = entry.read_bytes()
+                except (OSError, ValueError) as exc:
+                    warnings.append(f"Could not read {rel_path}: {exc}")
+            elif _is_tsconfig_name(entry.name):
+                try:
+                    entry.resolve().relative_to(resolved_root)
+                    tsconfig_files[rel_path] = entry.read_bytes()
+                except (OSError, ValueError) as exc:
+                    warnings.append(f"Could not read {rel_path}: {exc}")
+
+            if _ts_js_checked_rel(rel_path):
+                try:
+                    validate_exclude_layer_overlap(rel_path, config)
+                except ConfigError as exc:
+                    raise CheckError(str(exc)) from exc
+                if is_excluded(rel_path, config):
+                    excluded_paths.append(rel_path)
+                    skipped_files.append(
+                        SkippedFile(path=rel_path, reason="excluded by architecture.yaml")
+                    )
+                else:
+                    source_files.append(entry)
+            else:
+                unchecked_paths.append(rel_path)
+                _record_non_source(rel_path, skipped_files, group_counts)
+
+        stack.extend(reversed(subdirs))
+
+    source_files.sort(key=lambda p: p.relative_to(root).as_posix())
+    excluded_paths.sort()
+    unchecked_paths.sort()
+    skipped_files.sort(key=lambda item: (item.path, item.reason))
+    warnings.sort()
+
+    metadata = _TsJsMetadata(
+        unchecked_paths=tuple(unchecked_paths),
+        unchecked_files=tuple(skipped_files),
+        unchecked_summary=_finalize_unchecked_summary(group_counts),
+        tsconfig_files=tsconfig_files,
+        workspace_packages=_extract_workspace_package_names(pkg_json_files),
+        app_roots=frozenset(app_roots),
+    )
+    return tuple(source_files), tuple(excluded_paths), tuple(warnings), metadata
 
 
 def _inspect_pyvenv_dir(
@@ -285,6 +527,9 @@ def run_check(
     except ConfigError as exc:
         raise CheckError(str(exc)) from exc
 
+    if config.language != "python":
+        return _run_ts_js_local_check(root, config)
+
     py_files, excluded_paths, discovery_warnings = discover_python_files(root, config)
 
     parsed_files: list[ParsedFile] = []
@@ -312,6 +557,50 @@ def run_check(
         files_excluded=len(excluded_paths),
         evaluation=evaluation,
         warnings=discovery_warnings,
+    )
+
+
+def _run_ts_js_local_check(root: Path, config: ArchitectureConfig) -> CheckResult:
+    """Run local filesystem check for TypeScript/JavaScript repositories."""
+    source_files, excluded_paths, discovery_warnings, meta = _discover_ts_js_local(root, config)
+    parser_impl = get_parser(config.language)
+    resolver_impl = get_resolver(config.language)
+
+    parsed_files: list[ParsedFile] = []
+    for src_path in source_files:
+        try:
+            parsed_files.append(parser_impl.parse_file(src_path, root))
+        except (OSError, ValueError) as exc:
+            raise CheckError(f"Failed to parse {src_path}: {exc}") from exc
+
+    tsconfigs = load_tsconfigs(meta.tsconfig_files)
+    checked_paths = [pf.path for pf in parsed_files]
+    try:
+        validate_source_roots(config, checked_paths)
+        validate_layers(config, checked_paths)
+        resolution = resolver_impl.resolve(
+            parsed_files,
+            config.source_roots,
+            excluded_paths=excluded_paths,
+            tsconfigs=tsconfigs,
+            unchecked_paths=meta.unchecked_paths,
+            workspace_packages=meta.workspace_packages,
+            app_roots=meta.app_roots,
+        )
+        evaluation = evaluate(config, parsed_files, resolution)
+    except ConfigError as exc:
+        raise CheckError(str(exc)) from exc
+
+    warnings = tuple(sorted({*discovery_warnings, *_duplicate_rule_warnings(config)}))
+    return CheckResult(
+        files_checked=len(parsed_files),
+        files_excluded=len(excluded_paths),
+        evaluation=evaluation,
+        warnings=warnings,
+        language=config.language,
+        asset_imports=resolution.asset_imports,
+        unchecked_files=meta.unchecked_files,
+        unchecked_summary=meta.unchecked_summary,
     )
 
 
@@ -500,6 +789,15 @@ def _run_base_diff_check(
             raise CheckError(
                 f"Cannot read external configuration file {effective_config_path}: {exc}"
             ) from exc
+
+    if config.language != "python":
+        return _run_ts_js_base_diff_check(
+            root=root,
+            config=config,
+            base_entries=base_entries,
+            head_entries=head_entries,
+            extra_findings=extra_findings,
+        )
 
     base_py_entries, base_excluded_paths, base_warnings = _discover_git_tree_python_entries(
         base_entries, config, "merge-base"
@@ -704,4 +1002,226 @@ def _run_base_diff_check(
         preexisting_hidden=hidden_count,
         blast_radius=blast_radius,
         intent_verification=intent_report,
+    )
+
+
+def _discover_git_tree_ts_js_entries(
+    entries: tuple[GitTreeEntry, ...],
+    config: ArchitectureConfig,
+    tree_label: str,
+) -> tuple[
+    tuple[GitTreeEntry, ...],
+    tuple[str, ...],
+    tuple[str, ...],
+    tuple[GitTreeEntry, ...],
+    tuple[GitTreeEntry, ...],
+    tuple[str, ...],
+    tuple[SkippedFile, ...],
+    tuple[UncheckedGroup, ...],
+    frozenset[str],
+]:
+    """Classify git tree entries for a TS/JS repository without reading working tree."""
+    warnings: list[str] = []
+    source_entries: list[GitTreeEntry] = []
+    excluded_paths: list[str] = []
+    tsconfig_entries: list[GitTreeEntry] = []
+    pkg_json_entries: list[GitTreeEntry] = []
+    unchecked_paths: list[str] = []
+    skipped_files: list[SkippedFile] = []
+    group_counts: Counter[tuple[str, str]] = Counter()
+    app_roots: set[str] = set()
+
+    for entry in entries:
+        if entry.mode == "160000" or entry.obj_type == "commit":
+            if not _has_skipped_ancestor_dir(entry.path):
+                warnings.append(f"Skipped submodule directory ({tree_label}): {entry.path}")
+            continue
+
+        if entry.mode == "120000":
+            if _ts_js_checked_rel(entry.path):
+                raise CheckError(
+                    f"Symlinked source file (mode 120000) in {tree_label} tree: {entry.path}"
+                )
+            continue
+
+        if entry.obj_type != "blob" or _has_skipped_ancestor_dir(entry.path):
+            continue
+
+        name = PurePosixPath(entry.path).name
+        if _is_app_root_marker(name):
+            app_roots.add(_dir_of_rel(entry.path))
+        if name.lower() == "package.json":
+            pkg_json_entries.append(entry)
+        elif _is_tsconfig_name(name):
+            tsconfig_entries.append(entry)
+
+        if _ts_js_checked_rel(entry.path):
+            try:
+                validate_exclude_layer_overlap(entry.path, config)
+            except ConfigError as exc:
+                raise CheckError(str(exc)) from exc
+            if is_excluded(entry.path, config):
+                excluded_paths.append(entry.path)
+                skipped_files.append(
+                    SkippedFile(path=entry.path, reason="excluded by architecture.yaml")
+                )
+            else:
+                source_entries.append(entry)
+        else:
+            unchecked_paths.append(entry.path)
+            _record_non_source(entry.path, skipped_files, group_counts)
+
+    source_entries.sort(key=lambda e: e.path)
+    excluded_paths.sort()
+    unchecked_paths.sort()
+    skipped_files.sort(key=lambda item: (item.path, item.reason))
+    warnings.sort()
+    return (
+        tuple(source_entries),
+        tuple(excluded_paths),
+        tuple(warnings),
+        tuple(tsconfig_entries),
+        tuple(pkg_json_entries),
+        tuple(unchecked_paths),
+        tuple(skipped_files),
+        _finalize_unchecked_summary(group_counts),
+        frozenset(app_roots),
+    )
+
+
+def _run_ts_js_base_diff_check(
+    *,
+    root: Path,
+    config: ArchitectureConfig,
+    base_entries: tuple[GitTreeEntry, ...],
+    head_entries: tuple[GitTreeEntry, ...],
+    extra_findings: list[Finding],
+) -> CheckResult:
+    """Run `--base` check for TypeScript/JavaScript strictly from git objects."""
+    (
+        base_src_entries,
+        base_excluded,
+        base_warnings,
+        base_ts_entries,
+        base_pkg_entries,
+        base_unchecked_paths,
+        _,
+        _,
+        base_app_roots,
+    ) = _discover_git_tree_ts_js_entries(base_entries, config, "merge-base")
+    (
+        head_src_entries,
+        head_excluded,
+        head_warnings,
+        head_ts_entries,
+        head_pkg_entries,
+        head_unchecked_paths,
+        head_skipped_files,
+        head_unchecked_summary,
+        head_app_roots,
+    ) = _discover_git_tree_ts_js_entries(head_entries, config, "HEAD")
+
+    needed_shas = [
+        *(e.sha for e in base_src_entries),
+        *(e.sha for e in head_src_entries),
+        *(e.sha for e in base_ts_entries),
+        *(e.sha for e in head_ts_entries),
+        *(e.sha for e in base_pkg_entries),
+        *(e.sha for e in head_pkg_entries),
+    ]
+    try:
+        all_blobs = read_blobs(root, needed_shas)
+    except GitRepoError as exc:
+        raise CheckError(str(exc)) from exc
+
+    parser_impl = get_parser(config.language)
+    resolver_impl = get_resolver(config.language)
+
+    base_files = tuple(
+        parser_impl.parse_source(all_blobs[entry.sha], PurePosixPath(entry.path))
+        for entry in base_src_entries
+    )
+    head_files = tuple(
+        parser_impl.parse_source(all_blobs[entry.sha], PurePosixPath(entry.path))
+        for entry in head_src_entries
+    )
+    base_tsconfigs = load_tsconfigs({e.path: all_blobs[e.sha] for e in base_ts_entries})
+    head_tsconfigs = load_tsconfigs({e.path: all_blobs[e.sha] for e in head_ts_entries})
+    base_ws_pkgs = _extract_workspace_package_names(
+        {e.path: all_blobs[e.sha] for e in base_pkg_entries}
+    )
+    head_ws_pkgs = _extract_workspace_package_names(
+        {e.path: all_blobs[e.sha] for e in head_pkg_entries}
+    )
+
+    head_paths = [pf.path for pf in head_files]
+    try:
+        validate_source_roots(config, head_paths)
+        validate_layers(config, head_paths)
+
+        base_resolution = resolver_impl.resolve(
+            base_files,
+            config.source_roots,
+            excluded_paths=base_excluded,
+            tsconfigs=base_tsconfigs,
+            unchecked_paths=base_unchecked_paths,
+            workspace_packages=base_ws_pkgs,
+            app_roots=base_app_roots,
+        )
+        base_evaluation = evaluate(config, base_files, base_resolution)
+
+        head_resolution = resolver_impl.resolve(
+            head_files,
+            config.source_roots,
+            excluded_paths=head_excluded,
+            tsconfigs=head_tsconfigs,
+            unchecked_paths=head_unchecked_paths,
+            workspace_packages=head_ws_pkgs,
+            app_roots=head_app_roots,
+        )
+        head_evaluation = evaluate(config, head_files, head_resolution)
+    except ConfigError as exc:
+        raise CheckError(str(exc)) from exc
+
+    filtered_eval, hidden_count = diff_evaluations(
+        config=config,
+        base_files=base_files,
+        base_resolution=base_resolution,
+        base_evaluation=base_evaluation,
+        head_files=head_files,
+        head_resolution=head_resolution,
+        head_evaluation=head_evaluation,
+        extra_findings=extra_findings,
+    )
+
+    base_shas = {entry.path: entry.sha for entry in base_src_entries}
+    head_shas = {entry.path: entry.sha for entry in head_src_entries}
+    changed_files: list[tuple[str, Literal["added", "modified", "deleted"]]] = []
+    for path in sorted(set(base_shas) | set(head_shas)):
+        if path not in base_shas:
+            changed_files.append((path, "added"))
+        elif path not in head_shas:
+            changed_files.append((path, "deleted"))
+        elif base_shas[path] != head_shas[path]:
+            changed_files.append((path, "modified"))
+
+    blast_radius = compute_blast_radius(
+        changed_files=changed_files,
+        head_edges=head_resolution.edges,
+        base_edges=base_resolution.edges,
+    )
+    combined_warnings = tuple(
+        sorted({*base_warnings, *head_warnings, *_duplicate_rule_warnings(config)})
+    )
+    return CheckResult(
+        files_checked=len(head_files),
+        files_excluded=len(head_excluded),
+        evaluation=filtered_eval,
+        warnings=combined_warnings,
+        preexisting_hidden=hidden_count,
+        blast_radius=blast_radius,
+        language=config.language,
+        asset_imports=head_resolution.asset_imports,
+        unchecked_files=head_skipped_files,
+        unchecked_summary=head_unchecked_summary,
     )

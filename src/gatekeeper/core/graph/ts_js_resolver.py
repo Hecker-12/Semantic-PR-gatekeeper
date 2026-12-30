@@ -221,6 +221,20 @@ def _lookup_candidate(
     return None
 
 
+def _nearest_app_root(source_dir: str, app_roots: frozenset[str]) -> str | None:
+    """Walk upward from `source_dir` to find the nearest enclosing dir in `app_roots`."""
+    if not app_roots:
+        return None
+    curr = PurePosixPath(source_dir) if source_dir not in ("", ".") else PurePosixPath(".")
+    while True:
+        posix = curr.as_posix() or "."
+        if posix in app_roots:
+            return posix
+        if posix == ".":
+            return None
+        curr = curr.parent
+
+
 def resolve_ts_js_imports(
     files: Iterable[ParsedFile],
     source_roots: Sequence[str] = (".",),
@@ -229,6 +243,7 @@ def resolve_ts_js_imports(
     tsconfigs: TsConfigSet | None = None,
     unchecked_paths: Iterable[str] = (),
     workspace_packages: Iterable[str] = (),
+    app_roots: Iterable[str] = (),
 ) -> ResolutionResult:
     """Resolve static TS/JS imports across parsed files without touching the filesystem.
 
@@ -242,6 +257,7 @@ def resolve_ts_js_imports(
     excluded_set = {p for p in excluded_paths if p not in checked_set}
     unchecked_set = {p for p in unchecked_paths if p not in checked_set and p not in excluded_set}
     workspace_pkg_set = frozenset(workspace_packages)
+    app_root_set = frozenset(r.strip("/") or "." for r in app_roots)
     cfg_set = tsconfigs if tsconfigs is not None else TsConfigSet()
 
     edges: set[ImportEdge] = set()
@@ -276,6 +292,7 @@ def resolve_ts_js_imports(
                 excluded_paths=excluded_set,
                 unchecked_paths=unchecked_set,
                 workspace_packages=workspace_pkg_set,
+                app_roots=app_root_set,
                 edges=edges,
                 unresolved=unresolved,
             )
@@ -384,6 +401,7 @@ def _resolve_statement(
     excluded_paths: set[str],
     unchecked_paths: set[str],
     workspace_packages: frozenset[str],
+    app_roots: frozenset[str],
     edges: set[ImportEdge],
     unresolved: set[UnresolvedImport],
 ) -> str | None:
@@ -440,6 +458,7 @@ def _resolve_statement(
         return "unresolved"
 
     # 2. Leading `/` root-absolute imports (always local, never silently external).
+    # Asset extensions fall back to `<nearest_app_root>/public/<path>`.
     if clean_spec.startswith("/"):
         cand, escaped = _normalize_posix(spec_no_slash.lstrip("/"))
         if not escaped and cand is not None:
@@ -452,6 +471,20 @@ def _resolve_statement(
             )
             if hit is not None:
                 return _record_match(source_path, stmt, hit[0], hit[1], edges, unresolved)
+
+            if not force_dir and _is_asset_path(cand):
+                app_dir = _nearest_app_root(source_dir, app_roots)
+                if app_dir is not None:
+                    pub_base = "public" if app_dir == "." else f"{app_dir}/public"
+                    pub_cand = f"{pub_base}/{cand}"
+                    if pub_cand in excluded_paths:
+                        return _record_match(
+                            source_path, stmt, "excluded", pub_cand, edges, unresolved
+                        )
+                    if pub_cand in unchecked_paths:
+                        return _record_match(
+                            source_path, stmt, "asset", pub_cand, edges, unresolved
+                        )
         unresolved.add(
             UnresolvedImport(
                 source=source_path,
@@ -568,6 +601,7 @@ class TsJsImportResolver:
         tsconfigs: TsConfigSet | None = None,
         unchecked_paths: Iterable[str] = (),
         workspace_packages: Iterable[str] = (),
+        app_roots: Iterable[str] = (),
     ) -> ResolutionResult:
         """Resolve static TS/JS imports across parsed files without filesystem access."""
         return resolve_ts_js_imports(
@@ -577,6 +611,7 @@ class TsJsImportResolver:
             tsconfigs=tsconfigs,
             unchecked_paths=unchecked_paths,
             workspace_packages=workspace_packages,
+            app_roots=app_roots,
         )
 
 

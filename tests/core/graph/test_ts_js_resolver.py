@@ -260,3 +260,56 @@ import esmDecl from "./ambient.js";
         ("../../outside", "relative_above_root", None),
         ("./ambient.js", "unchecked_extension", "src/ambient.d.ts"),
     ]
+
+
+def test_leading_slash_asset_public_fallback_only_for_assets() -> None:
+    files = (
+        parse_ts_js_source(
+            b"""\
+import icon from "/assets/icon.svg";
+import missing from "/assets/missing.svg";
+import codeInPublic from "/helper.ts";
+import extlessCodeInPublic from "/helper";
+""",
+            PurePosixPath("frontend/src/components/Logo.tsx"),
+        ),
+    )
+    unchecked = (
+        "frontend/public/assets/icon.svg",
+        "frontend/public/helper.ts",
+    )
+
+    result = resolve_ts_js_imports(
+        files,
+        unchecked_paths=unchecked,
+        app_roots=("frontend",),
+    )
+    assert result.edges == ()
+    assert result.asset_imports == 1
+    assert [(u.requested, u.reason) for u in result.unresolved] == [
+        ("/assets/missing.svg", "missing_module"),
+        ("/helper.ts", "missing_module"),
+        ("/helper", "missing_module"),
+    ]
+
+
+def test_leading_slash_asset_uses_nearest_app_root_and_ignores_repo_root_public_if_closer() -> None:
+    files = (
+        parse_ts_js_source(
+            b'import logo from "/logo.png";\n',
+            PurePosixPath("apps/web/src/Header.tsx"),
+        ),
+        parse_ts_js_source(
+            b'import logo from "/logo.png";\n',
+            PurePosixPath("apps/docs/src/Header.tsx"),
+        ),
+    )
+    result = resolve_ts_js_imports(
+        files,
+        unchecked_paths=("apps/web/public/logo.png",),
+        app_roots=("apps/web", "apps/docs"),
+    )
+    assert result.asset_imports == 1
+    assert [(u.source, u.requested, u.reason) for u in result.unresolved] == [
+        ("apps/docs/src/Header.tsx", "/logo.png", "missing_module"),
+    ]
