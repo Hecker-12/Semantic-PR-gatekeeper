@@ -12,6 +12,7 @@ from gatekeeper.core.graph.models import (
     ImportEdge,
     ResolutionResult,
     UnresolvedImport,
+    UnresolvedReason,
 )
 from gatekeeper.core.graph.resolver import PythonImportResolver, resolve_imports
 from gatekeeper.core.graph.ts_js_resolver import (
@@ -29,6 +30,7 @@ __all__ = [
     "ResolutionResult",
     "TsJsImportResolver",
     "UnresolvedImport",
+    "UnresolvedReason",
     "compute_blast_radius",
     "get_resolver",
     "register_resolver",

@@ -24,13 +24,30 @@ class ImportEdge(_GraphModel):
     function_local: bool
 
 
+UnresolvedReason = Literal[
+    "alias_config_error",
+    "ambiguous_module",
+    "excluded_import",
+    "missing_module",
+    "outside_source_roots",
+    "possible_missing_alias",
+    "possible_missing_source_root",
+    "relative_above_root",
+    "tsconfig_error",
+    "unchecked_extension",
+    "undeclared_dependency",
+    "unresolved_subpath_import",
+    "workspace_package_unresolved",
+]
+
+
 class UnresolvedImport(_GraphModel):
     """An import statement that could not be unambiguously resolved to a single file."""
 
     source: str
     line: int = Field(ge=1)
     requested: str
-    reason: str
+    reason: UnresolvedReason
     suggested_source_root: str | None = None
     target_path: str | None = None
     detail: str | None = None
