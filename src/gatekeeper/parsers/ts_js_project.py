@@ -7,7 +7,7 @@ from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 from pathlib import PurePosixPath
 
-from gatekeeper.parsers.ts_js_parser import TS_JS_EXTENSIONS
+from gatekeeper.parsers.paths import dir_of_posix, is_ts_js_checked_path
 from gatekeeper.parsers.tsconfig import TsConfigSet, load_tsconfigs
 
 _DEP_SECTION_KEYS = (
@@ -55,17 +55,6 @@ def is_app_root_marker(name: str) -> bool:
     return lower == "package.json" or lower.startswith("vite.config.")
 
 
-def is_ts_js_checked_path(rel_path: str) -> bool:
-    """Return True for `.ts`, `.tsx`, `.js`, `.jsx` paths excluding `.d.ts` declarations."""
-    lower = rel_path.lower()
-    return lower.endswith(tuple(TS_JS_EXTENSIONS)) and not lower.endswith(".d.ts")
-
-
-def _dir_of_rel(rel_path: str) -> str:
-    parent = PurePosixPath(rel_path).parent.as_posix()
-    return parent or "."
-
-
 def _extract_package_dependencies(
     pkg_json_files: Mapping[str, bytes],
 ) -> dict[str, frozenset[str]]:
@@ -83,7 +72,7 @@ def _extract_package_dependencies(
             section = data.get(key)
             if isinstance(section, dict):
                 names.update(k for k in section if isinstance(k, str) and k.strip())
-        deps_by_dir[_dir_of_rel(rel_path)] = frozenset(names)
+        deps_by_dir[dir_of_posix(rel_path)] = frozenset(names)
     return deps_by_dir
 
 
