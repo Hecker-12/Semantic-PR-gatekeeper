@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import sys
 from collections import Counter, defaultdict, deque
-from collections.abc import Iterable, Sequence
+from collections.abc import Callable, Iterable, Sequence
 from typing import NamedTuple
 
 import networkx as nx
@@ -25,8 +25,9 @@ from gatekeeper.core.config import (
     ForbiddenImportRule,
     layer_of,
 )
-from gatekeeper.core.graph import ImportEdge, ResolutionResult
+from gatekeeper.core.graph import ImportEdge, ResolutionResult, UnresolvedImport, UnresolvedReason
 from gatekeeper.core.language_profiles import get_language_profile
+from gatekeeper.core.rules._matching import pair_by_priority
 from gatekeeper.core.rules.models import EvaluationResult, Finding
 from gatekeeper.parsers import ParsedFile
 
@@ -162,35 +163,17 @@ def _match_base_to_head(
       3. Same `qualname` (moved across files)
       4. Remaining 1-to-1 (moved and renamed across files)
     """
-    matched_base: set[int] = set()
-    matched_head: set[int] = set()
-
-    def _pair_by_key(key_fn) -> None:
-        base_by_key: dict[object, deque[int]] = defaultdict(deque)
-        for b_idx, b_item in enumerate(base_group):
-            if b_idx not in matched_base:
-                base_by_key[key_fn(b_item)].append(b_idx)
-        for h_idx, h_item in enumerate(head_group):
-            if h_idx in matched_head:
-                continue
-            bucket = base_by_key.get(key_fn(h_item))
-            if bucket:
-                b_idx = bucket.popleft()
-                matched_base.add(b_idx)
-                matched_head.add(h_idx)
-
-    _pair_by_key(lambda item: (item.path, item.qualname))
-    _pair_by_key(lambda item: item.path)
-    _pair_by_key(lambda item: item.qualname)
-
-    rem_base = [i for i in range(len(base_group)) if i not in matched_base]
-    rem_head = [i for i in range(len(head_group)) if i not in matched_head]
-    for b_idx, h_idx in zip(rem_base, rem_head):
-        matched_base.add(b_idx)
-        matched_head.add(h_idx)
-
-    matched_indices = sorted(matched_head)
-    unmatched_indices = [i for i in range(len(head_group)) if i not in matched_head]
+    pairs, _, unmatched_indices = pair_by_priority(
+        base_group,
+        head_group,
+        (
+            lambda item: (item.path, item.qualname),
+            lambda item: item.path,
+            lambda item: item.qualname,
+        ),
+        pair_remaining=True,
+    )
+    matched_indices = sorted(h_idx for _, h_idx in pairs)
     return matched_indices, unmatched_indices
 
 
@@ -545,6 +528,136 @@ def diff_evaluations(
     return EvaluationResult(findings=sorted_findings, passed=passed), hidden_count
 
 
+_UnresolvedHandler = Callable[[UnresolvedImport], Finding]
+
+
+def _default_unresolved_finding(item: UnresolvedImport) -> Finding:
+    return Finding(
+        rule_id="unresolved-import",
+        severity="warning",
+        message=f"Unresolved import '{item.requested}' ({item.reason})",
+        path=item.source,
+        line=item.line,
+        related=(item.requested,),
+    )
+
+
+def _excluded_import_finding(item: UnresolvedImport) -> Finding:
+    target_desc = item.target_path or item.requested
+    return Finding(
+        rule_id="excluded-import",
+        severity="blocking",
+        message=f"Import '{item.requested}' targets excluded file '{target_desc}'",
+        path=item.source,
+        line=item.line,
+        related=(item.target_path,) if item.target_path else (),
+    )
+
+
+def _missing_source_root_finding(item: UnresolvedImport) -> Finding:
+    suggested = item.suggested_source_root or ""
+    return Finding(
+        rule_id="possible-missing-source-root",
+        severity="blocking",
+        message=(
+            f"Import '{item.requested}' resolved to no file, but matches "
+            f"a repository module under '{suggested}'; consider adding "
+            f"'{suggested}' to source_roots"
+        ),
+        path=item.source,
+        line=item.line,
+        related=(suggested,) if suggested else (),
+    )
+
+
+def _tsconfig_error_finding(item: UnresolvedImport) -> Finding:
+    detail = item.detail or "could not be understood"
+    return Finding(
+        rule_id="tsconfig-error",
+        severity="blocking",
+        message=f"Invalid or unsupported tsconfig '{item.requested}': {detail}",
+        path=item.requested,
+        line=1,
+        related=(),
+    )
+
+
+def _alias_config_error_finding(item: UnresolvedImport) -> Finding:
+    return Finding(
+        rule_id="alias-config-error",
+        severity="blocking",
+        message=(
+            f"Unresolved local or alias import '{item.requested}' "
+            "(alias config could not be understood)"
+        ),
+        path=item.source,
+        line=item.line,
+        related=(item.requested,),
+    )
+
+
+def _possible_missing_alias_finding(item: UnresolvedImport) -> Finding:
+    target_desc = item.target_path or item.requested
+    return Finding(
+        rule_id="possible-missing-alias",
+        severity="blocking",
+        message=(
+            f"Unresolved bare/alias import '{item.requested}' matches "
+            f"repository code path '{target_desc}' (missing alias config?)"
+        ),
+        path=item.source,
+        line=item.line,
+        related=(item.target_path,) if item.target_path else (item.requested,),
+    )
+
+
+def _unchecked_extension_finding(item: UnresolvedImport) -> Finding:
+    target_desc = item.target_path or item.requested
+    return Finding(
+        rule_id="unresolved-import",
+        severity="warning",
+        message=(
+            f"Import '{item.requested}' targets unchecked file "
+            f"'{target_desc}' (unchecked_extension)"
+        ),
+        path=item.source,
+        line=item.line,
+        related=(item.target_path,) if item.target_path else (item.requested,),
+    )
+
+
+def _workspace_package_finding(item: UnresolvedImport) -> Finding:
+    extra = f" - {item.detail}" if item.detail else ""
+    return Finding(
+        rule_id="unresolved-import",
+        severity="warning",
+        message=(
+            f"Unresolved workspace package import '{item.requested}' "
+            f"({item.reason}){extra}"
+        ),
+        path=item.source,
+        line=item.line,
+        related=(item.requested,),
+    )
+
+
+_UNRESOLVED_HANDLERS: dict[UnresolvedReason, _UnresolvedHandler] = {
+    "alias_config_error": _alias_config_error_finding,
+    "ambiguous_module": _default_unresolved_finding,
+    "excluded_import": _excluded_import_finding,
+    "missing_module": _default_unresolved_finding,
+    "outside_source_roots": _default_unresolved_finding,
+    "possible_missing_alias": _possible_missing_alias_finding,
+    "possible_missing_source_root": _missing_source_root_finding,
+    "relative_above_root": _default_unresolved_finding,
+    "tsconfig_error": _tsconfig_error_finding,
+    "unchecked_extension": _unchecked_extension_finding,
+    "undeclared_dependency": _default_unresolved_finding,
+    "unresolved_subpath_import": _default_unresolved_finding,
+    "workspace_package_unresolved": _workspace_package_finding,
+}
+
+
 def _collect_builtin_findings(
     files: tuple[ParsedFile, ...],
     resolution: ResolutionResult,
@@ -590,121 +703,12 @@ def _collect_builtin_findings(
             )
 
     for item in resolution.unresolved:
-        if item.reason == "excluded_import":
-            target_desc = item.target_path or item.requested
-            findings.append(
-                Finding(
-                    rule_id="excluded-import",
-                    severity="blocking",
-                    message=(
-                        f"Import '{item.requested}' targets excluded file '{target_desc}'"
-                    ),
-                    path=item.source,
-                    line=item.line,
-                    related=(item.target_path,) if item.target_path else (),
-                )
-            )
-        elif item.reason == "possible_missing_source_root":
-            suggested = item.suggested_source_root or ""
-            findings.append(
-                Finding(
-                    rule_id="possible-missing-source-root",
-                    severity="blocking",
-                    message=(
-                        f"Import '{item.requested}' resolved to no file, but matches "
-                        f"a repository module under '{suggested}'; consider adding "
-                        f"'{suggested}' to source_roots"
-                    ),
-                    path=item.source,
-                    line=item.line,
-                    related=(suggested,) if suggested else (),
-                )
-            )
-        elif item.reason == "tsconfig_error":
+        if item.reason == "tsconfig_error":
             detail = item.detail or "could not be understood"
             dedupe_key = (item.requested, detail)
             if dedupe_key in seen_tsconfig_errors:
                 continue
             seen_tsconfig_errors.add(dedupe_key)
-            findings.append(
-                Finding(
-                    rule_id="tsconfig-error",
-                    severity="blocking",
-                    message=f"Invalid or unsupported tsconfig '{item.requested}': {detail}",
-                    path=item.requested,
-                    line=1,
-                    related=(),
-                )
-            )
-        elif item.reason == "alias_config_error":
-            findings.append(
-                Finding(
-                    rule_id="alias-config-error",
-                    severity="blocking",
-                    message=(
-                        f"Unresolved local or alias import '{item.requested}' "
-                        "(alias config could not be understood)"
-                    ),
-                    path=item.source,
-                    line=item.line,
-                    related=(item.requested,),
-                )
-            )
-        elif item.reason == "possible_missing_alias":
-            target_desc = item.target_path or item.requested
-            findings.append(
-                Finding(
-                    rule_id="possible-missing-alias",
-                    severity="blocking",
-                    message=(
-                        f"Unresolved bare/alias import '{item.requested}' matches "
-                        f"repository code path '{target_desc}' (missing alias config?)"
-                    ),
-                    path=item.source,
-                    line=item.line,
-                    related=(item.target_path,) if item.target_path else (item.requested,),
-                )
-            )
-        elif item.reason == "unchecked_extension":
-            target_desc = item.target_path or item.requested
-            findings.append(
-                Finding(
-                    rule_id="unresolved-import",
-                    severity="warning",
-                    message=(
-                        f"Import '{item.requested}' targets unchecked file "
-                        f"'{target_desc}' (unchecked_extension)"
-                    ),
-                    path=item.source,
-                    line=item.line,
-                    related=(item.target_path,) if item.target_path else (item.requested,),
-                )
-            )
-        elif item.reason == "workspace_package_unresolved":
-            extra = f" - {item.detail}" if item.detail else ""
-            findings.append(
-                Finding(
-                    rule_id="unresolved-import",
-                    severity="warning",
-                    message=(
-                        f"Unresolved workspace package import '{item.requested}' "
-                        f"({item.reason}){extra}"
-                    ),
-                    path=item.source,
-                    line=item.line,
-                    related=(item.requested,),
-                )
-            )
-        else:
-            findings.append(
-                Finding(
-                    rule_id="unresolved-import",
-                    severity="warning",
-                    message=f"Unresolved import '{item.requested}' ({item.reason})",
-                    path=item.source,
-                    line=item.line,
-                    related=(item.requested,),
-                )
-            )
+        findings.append(_UNRESOLVED_HANDLERS[item.reason](item))
 
     return findings

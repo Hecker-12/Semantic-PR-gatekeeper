@@ -2,18 +2,15 @@
 
 from __future__ import annotations
 
-from collections import Counter, defaultdict, deque
 from collections.abc import Sequence
 
+from gatekeeper.core.rules._matching import excess_multiset, pair_by_priority
 from gatekeeper.core.rules.models import Finding
 from gatekeeper.parsers.integrity_facts import (
-    BroadRaisesSite,
     PytestConfigFacts,
-    SkipXfailSite,
     SuiteClassFacts,
     SuiteFileFacts,
     SuiteFunctionFacts,
-    SwallowHandlerSite,
 )
 
 
@@ -29,76 +26,20 @@ def _match_functions(
       3. Same `(qualname, body_fingerprint)` (moved to another test file)
       4. Same `body_fingerprint` (moved and renamed across test files)
     """
-    matched_base: set[int] = set()
-    matched_head: set[int] = set()
-    pairs: list[tuple[SuiteFunctionFacts, SuiteFunctionFacts]] = []
-
-    def _pair_by_key(key_fn) -> None:
-        base_by_key: dict[object, deque[int]] = defaultdict(deque)
-        for b_idx, b_item in enumerate(base_funcs):
-            if b_idx not in matched_base:
-                base_by_key[key_fn(b_item)].append(b_idx)
-        for h_idx, h_item in enumerate(head_funcs):
-            if h_idx in matched_head:
-                continue
-            bucket = base_by_key.get(key_fn(h_item))
-            if bucket:
-                b_idx = bucket.popleft()
-                matched_base.add(b_idx)
-                matched_head.add(h_idx)
-                pairs.append((base_funcs[b_idx], head_funcs[h_idx]))
-
-    _pair_by_key(lambda item: (item.path, item.qualname))
-    _pair_by_key(lambda item: (item.path, item.body_fingerprint))
-    _pair_by_key(lambda item: (item.qualname, item.body_fingerprint))
-    _pair_by_key(lambda item: item.body_fingerprint)
-
-    unmatched_base = [f for i, f in enumerate(base_funcs) if i not in matched_base]
-    unmatched_head = [f for i, f in enumerate(head_funcs) if i not in matched_head]
+    pair_indices, unmatched_base_idx, unmatched_head_idx = pair_by_priority(
+        base_funcs,
+        head_funcs,
+        (
+            lambda item: (item.path, item.qualname),
+            lambda item: (item.path, item.body_fingerprint),
+            lambda item: (item.qualname, item.body_fingerprint),
+            lambda item: item.body_fingerprint,
+        ),
+    )
+    pairs = [(base_funcs[b_idx], head_funcs[h_idx]) for b_idx, h_idx in pair_indices]
+    unmatched_base = [base_funcs[i] for i in unmatched_base_idx]
+    unmatched_head = [head_funcs[i] for i in unmatched_head_idx]
     return pairs, unmatched_base, unmatched_head
-
-
-def _excess_skip_sites(
-    base_sites: tuple[SkipXfailSite, ...],
-    head_sites: tuple[SkipXfailSite, ...],
-) -> list[SkipXfailSite]:
-    base_counts = Counter((s.kind, s.label) for s in base_sites)
-    excess: list[SkipXfailSite] = []
-    for site in head_sites:
-        key = (site.kind, site.label)
-        if base_counts[key] > 0:
-            base_counts[key] -= 1
-        else:
-            excess.append(site)
-    return excess
-
-
-def _excess_swallow_sites(
-    base_sites: tuple[SwallowHandlerSite, ...],
-    head_sites: tuple[SwallowHandlerSite, ...],
-) -> list[SwallowHandlerSite]:
-    base_counts = Counter(s.label for s in base_sites)
-    excess: list[SwallowHandlerSite] = []
-    for site in head_sites:
-        if base_counts[site.label] > 0:
-            base_counts[site.label] -= 1
-        else:
-            excess.append(site)
-    return excess
-
-
-def _excess_broad_raises_sites(
-    base_sites: tuple[BroadRaisesSite, ...],
-    head_sites: tuple[BroadRaisesSite, ...],
-) -> list[BroadRaisesSite]:
-    base_counts = Counter(s.label for s in base_sites)
-    excess: list[BroadRaisesSite] = []
-    for site in head_sites:
-        if base_counts[site.label] > 0:
-            base_counts[site.label] -= 1
-        else:
-            excess.append(site)
-    return excess
 
 
 def check_integrity(
@@ -174,7 +115,11 @@ def check_integrity(
                     related=(),
                 )
             )
-        for site in _excess_skip_sites(base_fn.skip_xfail_sites, head_fn.skip_xfail_sites):
+        for site in excess_multiset(
+            base_fn.skip_xfail_sites,
+            head_fn.skip_xfail_sites,
+            lambda s: (s.kind, s.label),
+        ):
             findings.append(
                 Finding(
                     rule_id="test-skip-or-xfail-added",
@@ -187,7 +132,11 @@ def check_integrity(
                     related=(),
                 )
             )
-        for site in _excess_swallow_sites(base_fn.swallow_handlers, head_fn.swallow_handlers):
+        for site in excess_multiset(
+            base_fn.swallow_handlers,
+            head_fn.swallow_handlers,
+            lambda s: s.label,
+        ):
             findings.append(
                 Finding(
                     rule_id="test-swallowed-exception",
@@ -201,8 +150,10 @@ def check_integrity(
                     related=(),
                 )
             )
-        for site in _excess_broad_raises_sites(
-            base_fn.broad_raises_sites, head_fn.broad_raises_sites
+        for site in excess_multiset(
+            base_fn.broad_raises_sites,
+            head_fn.broad_raises_sites,
+            lambda s: s.label,
         ):
             findings.append(
                 Finding(
@@ -259,7 +210,11 @@ def check_integrity(
         for cls in file_facts.classes:
             prev = base_classes.get((cls.path, cls.qualname))
             prev_sites = prev.skip_xfail_sites if prev is not None else ()
-            for site in _excess_skip_sites(prev_sites, cls.skip_xfail_sites):
+            for site in excess_multiset(
+                prev_sites,
+                cls.skip_xfail_sites,
+                lambda s: (s.kind, s.label),
+            ):
                 findings.append(
                     Finding(
                         rule_id="test-skip-or-xfail-added",
@@ -283,7 +238,11 @@ def check_integrity(
         if file_facts.parse_failed:
             continue
         prev_sites = base_mod_skips.get(file_facts.path, ())
-        for site in _excess_skip_sites(prev_sites, file_facts.module_skip_xfail):
+        for site in excess_multiset(
+            prev_sites,
+            file_facts.module_skip_xfail,
+            lambda s: (s.kind, s.label),
+        ):
             findings.append(
                 Finding(
                     rule_id="test-skip-or-xfail-added",
