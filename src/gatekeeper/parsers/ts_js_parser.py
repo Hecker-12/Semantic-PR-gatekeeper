@@ -24,6 +24,7 @@ from gatekeeper.parsers.models import (
 )
 
 from gatekeeper.parsers.paths import TS_JS_CHECKED_EXTS
+from gatekeeper.parsers.suppressions import extract_suppressions
 
 TS_JS_EXTENSIONS: frozenset[str] = frozenset(TS_JS_CHECKED_EXTS)
 _INDEX_FILENAMES: frozenset[str] = frozenset({"index.ts", "index.tsx", "index.js", "index.jsx"})
@@ -43,6 +44,7 @@ _QUERY_SRC = """
     (import_statement) @import_stmt
     (export_statement) @export_stmt
     (call_expression) @call_expr
+    (comment) @comment
     (ERROR) @syntax_error
     (MISSING) @missing_node
 """
@@ -112,6 +114,11 @@ def parse_ts_js_source(source: bytes, rel_path: PurePath) -> ParsedFile:
         [*captures.get("syntax_error", []), *captures.get("missing_node", [])],
         key=lambda node: node.start_byte,
     )
+    comment_nodes = sorted(
+        captures.get("comment", []),
+        key=lambda node: node.start_byte,
+    )
+    suppressions = extract_suppressions(comment_nodes, normalized)
 
     imports: list[ImportStatement] = []
     for node in stmt_nodes:
@@ -145,6 +152,7 @@ def parse_ts_js_source(source: bytes, rel_path: PurePath) -> ParsedFile:
         has_syntax_errors=has_syntax_errors,
         error_lines=error_lines,
         function_fingerprints=(),
+        suppressions=suppressions,
         language=dialect,
     )
 

@@ -27,12 +27,52 @@ from gatekeeper.core.config import (
 )
 from gatekeeper.core.graph import ImportEdge, ResolutionResult, UnresolvedImport, UnresolvedReason
 from gatekeeper.core.language_profiles import get_language_profile
-from gatekeeper.core.rules._matching import pair_by_priority
+from gatekeeper.core.rules._matching import excess_multiset, pair_by_priority
 from gatekeeper.core.rules.models import EvaluationResult, Finding
-from gatekeeper.parsers import ParsedFile
+from gatekeeper.parsers import ParsedFile, SuppressionDirective
+from gatekeeper.parsers.suppressions import SUPPRESSION_FORMAT_HINT
 
 MIN_DUPLICATE_STATEMENTS = 3
 MIN_DUPLICATE_BODY_NODES = 12
+SUPPRESSION_ADDED_RULE_ID = "gatekeeper-ignore-added"
+SUPPRESSION_INVALID_RULE_ID = "gatekeeper-ignore-invalid"
+_SUPPRESSION_RULE_IDS = frozenset({SUPPRESSION_ADDED_RULE_ID, SUPPRESSION_INVALID_RULE_ID})
+
+
+def _suppression_finding(path: str, directive: SuppressionDirective) -> Finding:
+    if directive.is_valid:
+        assert directive.rule_id is not None and directive.reason is not None
+        return Finding(
+            rule_id=SUPPRESSION_ADDED_RULE_ID,
+            severity="warning",
+            message=(
+                f"Inline suppression for '{directive.rule_id}' requires human approval: "
+                f"{directive.reason} (reporting only; does not suppress findings)"
+            ),
+            path=path,
+            line=directive.line,
+            related=(directive.rule_id,),
+        )
+    hint_suffix = "" if directive.error == SUPPRESSION_FORMAT_HINT else f" ({SUPPRESSION_FORMAT_HINT})"
+    return Finding(
+        rule_id=SUPPRESSION_INVALID_RULE_ID,
+        severity="warning",
+        message=(
+            f"Malformed gatekeeper-ignore comment ({directive.error}): "
+            f"{directive.raw!r}{hint_suffix}; requires human review"
+        ),
+        path=path,
+        line=directive.line,
+        related=(),
+    )
+
+
+def _suppression_diff_key(entry: tuple[str, SuppressionDirective]) -> tuple[str, ...]:
+    path, directive = entry
+    if directive.is_valid:
+        assert directive.rule_id is not None and directive.reason is not None
+        return ("valid", path, directive.rule_id, directive.reason)
+    return ("invalid", path, " ".join(directive.raw.split()))
 
 
 class _IndexedFunction(NamedTuple):
@@ -426,7 +466,7 @@ def diff_evaluations(
     circular_rule_ids = {r.id for r in circular_rules}
     duplicate_rules = [r for r in config.rules if isinstance(r, DuplicateHelperRule)]
     duplicate_rule_ids = {r.id for r in duplicate_rules}
-    special_rule_ids = circular_rule_ids | duplicate_rule_ids
+    special_rule_ids = circular_rule_ids | duplicate_rule_ids | _SUPPRESSION_RULE_IDS
 
     def _non_cycle_key(f: Finding) -> tuple[str, str, str, tuple[str, ...], str]:
         return (f.rule_id, f.severity, f.path, f.related, f.message)
@@ -522,6 +562,22 @@ def diff_evaluations(
         for copy, canonical in filtered:
             for rule in duplicate_rules:
                 new_findings.append(_duplicate_finding(rule, copy, canonical))
+
+    # Match inline suppression directives by multiset so pure line moves and deletions hide.
+    base_suppressions = [
+        (pf.path, directive) for pf in base_files_t for directive in pf.suppressions
+    ]
+    head_suppressions = [
+        (pf.path, directive) for pf in head_files_t for directive in pf.suppressions
+    ]
+    new_suppressions = excess_multiset(
+        base_suppressions,
+        head_suppressions,
+        _suppression_diff_key,
+    )
+    hidden_count += len(head_suppressions) - len(new_suppressions)
+    for path, directive in new_suppressions:
+        new_findings.append(_suppression_finding(path, directive))
 
     sorted_findings = tuple(sorted(new_findings, key=_finding_sort_key))
     passed = not any(f.severity == "blocking" for f in sorted_findings)
@@ -701,6 +757,9 @@ def _collect_builtin_findings(
                     related=(dyn.target,) if dyn.target is not None else (),
                 )
             )
+
+        for directive in pf.suppressions:
+            findings.append(_suppression_finding(pf.path, directive))
 
     for item in resolution.unresolved:
         if item.reason == "tsconfig_error":

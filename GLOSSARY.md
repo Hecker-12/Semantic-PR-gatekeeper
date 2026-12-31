@@ -15,3 +15,7 @@ _Avoid_: Language flags, language config, feature matrix
 **Project Context**:
 Language-specific repository metadata parsed from non-source files (such as `tsconfig`, `jsconfig`, and `package.json`) that static import resolution consumes without touching the filesystem.
 _Avoid_: Extra kwargs, resolver options, manifest bag
+
+**Inline Suppression**:
+A per-line `gatekeeper-ignore` source comment naming a rule and justification to override it in place, distinct from config-level `exclude` globs that skip files globally (currently reported for human approval only).
+_Avoid_: Ignore pragma, inline exclusion, bypass comment
