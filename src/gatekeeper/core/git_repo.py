@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import subprocess
 from collections.abc import Iterable, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Literal
 
@@ -21,6 +21,115 @@ class GitTreeEntry:
     obj_type: str
     sha: str
     path: str
+
+    @property
+    def is_submodule(self) -> bool:
+        """Return True for gitlink/submodule entries."""
+        return self.mode == "160000" or self.obj_type == "commit"
+
+    @property
+    def is_symlink(self) -> bool:
+        """Return True for symbolic link entries."""
+        return self.mode == "120000"
+
+    @property
+    def is_regular_file(self) -> bool:
+        """Return True for regular blob file entries (excluding symlinks and submodules)."""
+        return self.obj_type == "blob" and self.mode != "120000"
+
+
+@dataclass
+class BaseHeadDiff:
+    """Read-only merge-base vs HEAD view encapsulating git plumbing and blob caching."""
+
+    root: Path
+    base_sha: str
+    head_sha: str
+    merge_base_sha: str
+    base_entries: tuple[GitTreeEntry, ...]
+    head_entries: tuple[GitTreeEntry, ...]
+    base_by_path: dict[str, GitTreeEntry]
+    head_by_path: dict[str, GitTreeEntry]
+    _blob_cache: dict[str, bytes] = field(default_factory=dict, repr=False)
+
+    def _table(self, side: Literal["base", "head"]) -> dict[str, GitTreeEntry]:
+        return self.base_by_path if side == "base" else self.head_by_path
+
+    def _ensure_cached(self, entries: Iterable[GitTreeEntry]) -> None:
+        missing_shas = [
+            entry.sha for entry in entries if entry.sha not in self._blob_cache
+        ]
+        if missing_shas:
+            self._blob_cache.update(read_blobs(self.root, missing_shas))
+
+    def read_file(self, side: Literal["base", "head"], path: str) -> bytes:
+        """Read a single regular-file blob from `side` using the internal SHA cache."""
+        entry = self._table(side)[path]
+        self._ensure_cached((entry,))
+        return self._blob_cache[entry.sha]
+
+    def read_paths(
+        self,
+        side: Literal["base", "head"],
+        paths: Iterable[str],
+    ) -> dict[str, bytes]:
+        """Batch-read blobs by repo-relative path from `side` using the internal SHA cache."""
+        table = self._table(side)
+        path_list = list(dict.fromkeys(paths))
+        self._ensure_cached(table[p] for p in path_list)
+        return {p: self._blob_cache[table[p].sha] for p in path_list}
+
+    def read_both(
+        self,
+        base_paths: Iterable[str],
+        head_paths: Iterable[str],
+    ) -> tuple[dict[str, bytes], dict[str, bytes]]:
+        """Batch-read blobs for both sides in at most one `git cat-file --batch` call."""
+        base_list = list(dict.fromkeys(base_paths))
+        head_list = list(dict.fromkeys(head_paths))
+        entries = [
+            *(self.base_by_path[p] for p in base_list),
+            *(self.head_by_path[p] for p in head_list),
+        ]
+        self._ensure_cached(entries)
+        base_map = {p: self._blob_cache[self.base_by_path[p].sha] for p in base_list}
+        head_map = {p: self._blob_cache[self.head_by_path[p].sha] for p in head_list}
+        return base_map, head_map
+
+    def changed_files(self) -> tuple[tuple[str, Literal["added", "modified", "deleted"]], ...]:
+        """List files changed between merge-base and HEAD without rename tracking."""
+        return list_changed_files(self.root, self.merge_base_sha, self.head_sha)
+
+    def read_diffs(self, paths: Sequence[str], *, context_lines: int = 3) -> dict[str, str]:
+        """Read unified diffs strictly for the given literal paths between merge-base and HEAD."""
+        return read_unified_diff(
+            self.root,
+            self.merge_base_sha,
+            self.head_sha,
+            paths,
+            context_lines=context_lines,
+        )
+
+
+def open_base_head_diff(root: Path, base: str) -> BaseHeadDiff:
+    """Validate `base`, resolve merge-base(<base>, HEAD), and load both git trees."""
+    validate_git_ref(base)
+    ensure_repo_top_level(root)
+    base_sha = resolve_commit(root, base)
+    head_sha = resolve_commit(root, "HEAD")
+    merge_base_sha = find_merge_base(root, base_sha, head_sha)
+    base_entries = list_tree_entries(root, merge_base_sha)
+    head_entries = list_tree_entries(root, head_sha)
+    return BaseHeadDiff(
+        root=root,
+        base_sha=base_sha,
+        head_sha=head_sha,
+        merge_base_sha=merge_base_sha,
+        base_entries=base_entries,
+        head_entries=head_entries,
+        base_by_path={entry.path: entry for entry in base_entries},
+        head_by_path={entry.path: entry for entry in head_entries},
+    )
 
 
 def validate_git_ref(ref: str) -> str:

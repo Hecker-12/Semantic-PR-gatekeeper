@@ -21,16 +21,10 @@ from gatekeeper.core.config import (
     validate_source_roots,
 )
 from gatekeeper.core.git_repo import (
+    BaseHeadDiff,
     GitRepoError,
     GitTreeEntry,
-    ensure_repo_top_level,
-    find_merge_base,
-    list_changed_files,
-    list_tree_entries,
-    read_blobs,
-    read_unified_diff,
-    resolve_commit,
-    validate_git_ref,
+    open_base_head_diff,
 )
 from gatekeeper.core.graph import (
     FileBlastRadius,
@@ -373,12 +367,12 @@ def _discover_git_snapshot(
     app_roots: set[str] = set()
 
     for entry in entries:
-        if entry.mode == "160000" or entry.obj_type == "commit":
+        if entry.is_submodule:
             if not _has_skipped_ancestor_dir(entry.path):
                 warnings.append(f"Skipped submodule directory ({tree_label}): {entry.path}")
             continue
 
-        if entry.mode == "120000":
+        if entry.is_symlink:
             if profile.is_checked_path(entry.path):
                 label = "Python" if profile.language == "python" else "source"
                 raise CheckError(
@@ -386,7 +380,7 @@ def _discover_git_snapshot(
                 )
             continue
 
-        if entry.obj_type != "blob" or _has_skipped_ancestor_dir(entry.path):
+        if not entry.is_regular_file or _has_skipped_ancestor_dir(entry.path):
             continue
 
         parts = PurePosixPath(entry.path).parts
@@ -597,15 +591,12 @@ def run_check(
 
 def _check_python_test_integrity(
     *,
-    root: Path,
+    diff: BaseHeadDiff,
     config: ArchitectureConfig,
-    base_by_path: dict[str, GitTreeEntry],
-    head_by_path: dict[str, GitTreeEntry],
     base_entries: tuple[GitTreeEntry, ...],
     head_entries: tuple[GitTreeEntry, ...],
     base_files: tuple[ParsedFile, ...],
     head_files: tuple[ParsedFile, ...],
-    all_blobs: dict[str, bytes],
 ) -> list[Finding]:
     """Compare Python test-suite facts and pytest configuration between base and HEAD."""
     findings: list[Finding] = []
@@ -613,24 +604,32 @@ def _check_python_test_integrity(
     head_syntax_errors = {pf.path for pf in head_files if pf.has_syntax_errors}
     facts_cache: dict[tuple[str, str, bool], SuiteFileFacts] = {}
 
-    def _get_suite_facts(entry: GitTreeEntry, syntax_errors: set[str]) -> SuiteFileFacts:
+    def _get_suite_facts(
+        side: Literal["base", "head"],
+        entry: GitTreeEntry,
+        syntax_errors: set[str],
+    ) -> SuiteFileFacts:
         failed = entry.path in syntax_errors
         cache_key = (entry.path, entry.sha, failed)
         if cache_key not in facts_cache:
+            try:
+                blob = diff.read_file(side, entry.path)
+            except GitRepoError as exc:
+                raise CheckError(str(exc)) from exc
             facts_cache[cache_key] = extract_suite_facts(
-                all_blobs[entry.sha],
+                blob,
                 entry.path,
                 force_parse_failed=failed,
             )
         return facts_cache[cache_key]
 
     base_suite_facts = [
-        _get_suite_facts(entry, base_syntax_errors)
+        _get_suite_facts("base", entry, base_syntax_errors)
         for entry in base_entries
         if is_test_file_path(entry.path)
     ]
     head_suite_facts = [
-        _get_suite_facts(entry, head_syntax_errors)
+        _get_suite_facts("head", entry, head_syntax_errors)
         for entry in head_entries
         if is_test_file_path(entry.path)
     ]
@@ -641,7 +640,7 @@ def _check_python_test_integrity(
     ) -> dict[str, GitTreeEntry]:
         selected: dict[str, GitTreeEntry] = {}
         for path, entry in tree_by_path.items():
-            if entry.obj_type != "blob" or entry.mode == "120000":
+            if not entry.is_regular_file:
                 continue
             if _has_skipped_ancestor_dir(path) or not is_pytest_config_path(path):
                 continue
@@ -653,8 +652,8 @@ def _check_python_test_integrity(
             selected[path] = entry
         return selected
 
-    base_cfg_entries = _collect_pytest_config_entries(base_by_path)
-    head_cfg_entries = _collect_pytest_config_entries(head_by_path)
+    base_cfg_entries = _collect_pytest_config_entries(diff.base_by_path)
+    head_cfg_entries = _collect_pytest_config_entries(diff.head_by_path)
     changed_cfg_paths = sorted(
         path
         for path in (set(base_cfg_entries) | set(head_cfg_entries))
@@ -664,36 +663,29 @@ def _check_python_test_integrity(
         )
     )
     if changed_cfg_paths:
-        missing_shas = [
-            entry.sha
-            for path in changed_cfg_paths
-            for entry in (base_cfg_entries.get(path), head_cfg_entries.get(path))
-            if entry is not None and entry.sha not in all_blobs
-        ]
-        if missing_shas:
-            try:
-                extra_blobs = read_blobs(root, missing_shas)
-            except GitRepoError as exc:
-                raise CheckError(str(exc)) from exc
-            all_blobs.update(extra_blobs)
+        try:
+            base_cfg_blobs, head_cfg_blobs = diff.read_both(
+                (p for p in changed_cfg_paths if p in base_cfg_entries),
+                (p for p in changed_cfg_paths if p in head_cfg_entries),
+            )
+        except GitRepoError as exc:
+            raise CheckError(str(exc)) from exc
 
         base_pytest_cfgs: list[PytestConfigFacts] = []
         head_pytest_cfgs: list[PytestConfigFacts] = []
         for path in changed_cfg_paths:
-            if path in base_cfg_entries:
-                b_entry = base_cfg_entries[path]
+            if path in base_cfg_blobs:
                 base_pytest_cfgs.append(
                     extract_pytest_config_facts(
-                        all_blobs[b_entry.sha],
+                        base_cfg_blobs[path],
                         path,
                         force_parse_failed=(path in base_syntax_errors),
                     )
                 )
-            if path in head_cfg_entries:
-                h_entry = head_cfg_entries[path]
+            if path in head_cfg_blobs:
                 head_pytest_cfgs.append(
                     extract_pytest_config_facts(
-                        all_blobs[h_entry.sha],
+                        head_cfg_blobs[path],
                         path,
                         force_parse_failed=(path in head_syntax_errors),
                     )
@@ -721,13 +713,7 @@ def _run_base_diff_check(
         intent_text = _read_intent_file(intent_file)
 
     try:
-        validate_git_ref(base)
-        ensure_repo_top_level(root)
-        base_sha = resolve_commit(root, base)
-        head_sha = resolve_commit(root, "HEAD")
-        merge_base_sha = find_merge_base(root, base_sha, head_sha)
-        base_entries = list_tree_entries(root, merge_base_sha)
-        head_entries = list_tree_entries(root, head_sha)
+        diff = open_base_head_diff(root, base)
     except GitRepoError as exc:
         raise CheckError(str(exc)) from exc
 
@@ -741,51 +727,38 @@ def _run_base_diff_check(
         config_rel = None
         config_inside_repo = False
 
-    base_by_path = {entry.path: entry for entry in base_entries}
-    head_by_path = {entry.path: entry for entry in head_entries}
     extra_findings: list[Finding] = []
 
     if config_inside_repo:
         assert config_rel is not None
-        base_cfg_entry = base_by_path.get(config_rel)
+        base_cfg_entry = diff.base_by_path.get(config_rel)
         if base_cfg_entry is None:
             raise CheckError(f"Configuration file {config_rel!r} does not exist at merge-base.")
-        if base_cfg_entry.mode == "120000" or base_cfg_entry.obj_type != "blob":
+        if not base_cfg_entry.is_regular_file:
             raise CheckError(
                 f"Configuration file {config_rel!r} at merge-base is not a regular blob."
             )
 
-        needed_cfg_shas = [base_cfg_entry.sha]
-        head_cfg_entry = head_by_path.get(config_rel)
-        if (
-            head_cfg_entry is not None
-            and head_cfg_entry.obj_type == "blob"
-            and head_cfg_entry.mode != "120000"
-        ):
-            needed_cfg_shas.append(head_cfg_entry.sha)
-
+        head_cfg_entry = diff.head_by_path.get(config_rel)
+        head_cfg_regular = head_cfg_entry is not None and head_cfg_entry.is_regular_file
         try:
-            cfg_blobs = read_blobs(root, needed_cfg_shas)
+            base_cfg_map, head_cfg_map = diff.read_both(
+                (config_rel,),
+                (config_rel,) if head_cfg_regular else (),
+            )
         except GitRepoError as exc:
             raise CheckError(str(exc)) from exc
 
-        base_cfg_bytes = cfg_blobs[base_cfg_entry.sha]
+        base_cfg_bytes = base_cfg_map[config_rel]
         try:
             config = parse_config(base_cfg_bytes.decode("utf-8"))
         except (UnicodeDecodeError, ConfigError) as exc:
             raise CheckError(f"Invalid merge-base configuration {config_rel!r}: {exc}") from exc
 
-        cfg_changed = False
-        if (
-            head_cfg_entry is None
-            or head_cfg_entry.mode == "120000"
-            or head_cfg_entry.obj_type != "blob"
-        ):
-            cfg_changed = True
-        else:
-            head_cfg_bytes = cfg_blobs[head_cfg_entry.sha]
-            if base_cfg_bytes.replace(b"\r\n", b"\n") != head_cfg_bytes.replace(b"\r\n", b"\n"):
-                cfg_changed = True
+        cfg_changed = (not head_cfg_regular) or (
+            base_cfg_bytes.replace(b"\r\n", b"\n")
+            != head_cfg_map[config_rel].replace(b"\r\n", b"\n")
+        )
 
         if cfg_changed:
             extra_findings.append(
@@ -814,17 +787,20 @@ def _run_base_diff_check(
     if llm and not profile.supports_llm:
         raise CheckError(f"--llm is not supported for language '{config.language}' in v1.")
 
-    base_snap = _discover_git_snapshot(base_entries, config, profile, "merge-base")
-    head_snap = _discover_git_snapshot(head_entries, config, profile, "HEAD")
+    base_snap = _discover_git_snapshot(diff.base_entries, config, profile, "merge-base")
+    head_snap = _discover_git_snapshot(diff.head_entries, config, profile, "HEAD")
 
-    needed_shas = [
-        *(e.sha for e in base_snap.source_entries),
-        *(e.sha for e in head_snap.source_entries),
-        *(e.sha for e in base_snap.metadata_entries),
-        *(e.sha for e in head_snap.metadata_entries),
-    ]
     try:
-        all_blobs = read_blobs(root, needed_shas)
+        base_blobs, head_blobs = diff.read_both(
+            (
+                *(e.path for e in base_snap.source_entries),
+                *(e.path for e in base_snap.metadata_entries),
+            ),
+            (
+                *(e.path for e in head_snap.source_entries),
+                *(e.path for e in head_snap.metadata_entries),
+            ),
+        )
     except GitRepoError as exc:
         raise CheckError(str(exc)) from exc
 
@@ -832,20 +808,20 @@ def _run_base_diff_check(
     resolver_impl = get_resolver(config.language)
 
     base_files = tuple(
-        parser_impl.parse_source(all_blobs[entry.sha], PurePosixPath(entry.path))
+        parser_impl.parse_source(base_blobs[entry.path], PurePosixPath(entry.path))
         for entry in base_snap.source_entries
     )
     head_files = tuple(
-        parser_impl.parse_source(all_blobs[entry.sha], PurePosixPath(entry.path))
+        parser_impl.parse_source(head_blobs[entry.path], PurePosixPath(entry.path))
         for entry in head_snap.source_entries
     )
     base_context = profile.build_project_context(
-        {e.path: all_blobs[e.sha] for e in base_snap.metadata_entries},
+        {e.path: base_blobs[e.path] for e in base_snap.metadata_entries},
         base_snap.app_roots,
         base_snap.unchecked_paths,
     )
     head_context = profile.build_project_context(
-        {e.path: all_blobs[e.sha] for e in head_snap.metadata_entries},
+        {e.path: head_blobs[e.path] for e in head_snap.metadata_entries},
         head_snap.app_roots,
         head_snap.unchecked_paths,
     )
@@ -877,15 +853,12 @@ def _run_base_diff_check(
     if profile.supports_test_integrity:
         extra_findings.extend(
             _check_python_test_integrity(
-                root=root,
+                diff=diff,
                 config=config,
-                base_by_path=base_by_path,
-                head_by_path=head_by_path,
                 base_entries=base_snap.source_entries,
                 head_entries=head_snap.source_entries,
                 base_files=base_files,
                 head_files=head_files,
-                all_blobs=all_blobs,
             )
         )
 
@@ -911,14 +884,9 @@ def _run_base_diff_check(
     if llm:
         assert intent_text is not None
         try:
-            all_changed = list_changed_files(root, merge_base_sha, head_sha)
+            all_changed = diff.changed_files()
             safe_diff_paths = [p for p, _ in all_changed if not is_sensitive_path(p)]
-            file_diffs = read_unified_diff(
-                root,
-                merge_base_sha,
-                head_sha,
-                safe_diff_paths,
-            )
+            file_diffs = diff.read_diffs(safe_diff_paths)
         except GitRepoError as exc:
             raise CheckError(str(exc)) from exc
         intent_report = verify_intent(

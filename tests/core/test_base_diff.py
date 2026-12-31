@@ -490,6 +490,7 @@ def test_base_diff_excludes_files_without_reading_or_parsing(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     import gatekeeper.core.check as check_mod
+    import gatekeeper.core.git_repo as git_repo_mod
 
     arch = STANDARD_ARCH + 'exclude: ["legacy/**"]\n'
     repo = _init_repo(
@@ -509,7 +510,7 @@ def test_base_diff_excludes_files_without_reading_or_parsing(
     read_sha_calls: list[str] = []
     parsed_paths: list[str] = []
     parser = check_mod.get_parser("python")
-    orig_read_blobs = check_mod.read_blobs
+    orig_read_blobs = git_repo_mod.read_blobs
     orig_parse_source = parser.parse_source
 
     def spy_read_blobs(root: Path, shas):  # type: ignore[no-untyped-def]
@@ -521,7 +522,7 @@ def test_base_diff_excludes_files_without_reading_or_parsing(
         parsed_paths.append(path.as_posix())
         return orig_parse_source(source, path)
 
-    monkeypatch.setattr(check_mod, "read_blobs", spy_read_blobs)
+    monkeypatch.setattr(git_repo_mod, "read_blobs", spy_read_blobs)
     monkeypatch.setattr(parser, "parse_source", spy_parse_source)
 
     res = run_check(repo, base="main")
