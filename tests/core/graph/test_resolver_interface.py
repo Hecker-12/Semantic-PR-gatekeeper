@@ -58,10 +58,43 @@ def test_register_resolver_round_trip(monkeypatch: pytest.MonkeyPatch) -> None:
     class DummyResolver:
         language = "dummy"
 
-        def resolve(self, files, source_roots=(".",), excluded_paths=()):
+        def resolve(self, files, source_roots=(".",), excluded_paths=(), *, project_context=None):
             raise NotImplementedError
 
     dummy = DummyResolver()
     register_resolver(dummy)
     assert get_resolver("dummy") is dummy
     assert "dummy" in registered_resolver_languages()
+
+
+def test_python_resolver_rejects_unexpected_project_context() -> None:
+    resolver = get_resolver("python")
+    with pytest.raises(TypeError, match="project_context"):
+        resolver.resolve((), project_context=object())
+
+
+def test_ts_js_resolver_accepts_project_context_and_rejects_wrong_type() -> None:
+    from gatekeeper.parsers import TsJsProjectContext, load_ts_js_project, parse_ts_js_source
+
+    files = (
+        parse_ts_js_source(b'import { b } from "@/b";\n', PurePosixPath("src/a.ts")),
+        parse_ts_js_source(b"export const b = 1;\n", PurePosixPath("src/b.ts")),
+    )
+    project_context = load_ts_js_project(
+        {
+            "tsconfig.json": b'{"compilerOptions": {"paths": {"@/*": ["./src/*"]}}, "include": ["src"]}',
+            "package.json": b'{"name": "app", "dependencies": {"react": "^19.0.0"}}',
+        },
+        app_roots=(".",),
+    )
+    assert isinstance(project_context, TsJsProjectContext)
+    assert project_context.package_dependencies["."] == frozenset({"react"})
+
+    resolver = get_resolver("typescript")
+    result = resolver.resolve(files, project_context=project_context)
+    assert len(result.edges) == 1
+    assert result.unresolved == ()
+
+    with pytest.raises(TypeError, match="TsJsProjectContext"):
+        resolver.resolve(files, project_context=object())
+

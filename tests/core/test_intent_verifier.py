@@ -290,7 +290,6 @@ def test_whole_payload_redacts_secrets_in_intent_findings_and_metadata() -> None
     assert REDACTED_PLACEHOLDER in payload.prompt
     assert payload.secrets_redacted >= 5
     assert payload.sensitive_files_skipped == 1
-    assert payload.secret_hunks_skipped == 0
     assert payload.is_partial is True
     assert "PARTIAL REVIEW" in payload.prompt
     assert any("sensitive file" in item for item in payload.truncated)
@@ -426,7 +425,6 @@ def test_private_key_block_redacted_in_full_while_keeping_surrounding_lines() ->
     assert "totallyFakeBase64KeyBodyLine2" not in payload_closed.prompt
     assert "END RSA PRIVATE KEY" not in payload_closed.prompt
     assert REDACTED_PLACEHOLDER in payload_closed.prompt
-    assert payload_closed.secret_hunks_skipped == 0
     assert payload_closed.is_partial is True
     assert any("secret" in item for item in payload_closed.truncated)
 
@@ -1134,7 +1132,6 @@ def test_run_check_llm_is_advisory_and_never_sends_sensitive_files(tmp_path: Pat
     assert report.result.scope_creep_files == ("services/svc.py",)
     assert report.dropped_scope_creep_files == 1
     assert report.sensitive_files_skipped == 2
-    assert report.secret_hunks_skipped == 0
     assert report.is_partial is True
 
     sent_prompt = fake.calls[0]["prompt"]

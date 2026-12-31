@@ -82,27 +82,18 @@ TransportCallable = Callable[
 ]
 
 
+from gatekeeper.core.llm_client import strip_additional_properties
+
+
 def _scrub_secret(text: str, secret: str | None) -> str:
     if not secret:
         return text
     return text.replace(secret, "[REDACTED_API_KEY]")
 
 
-def _strip_additional_properties(node: Any) -> Any:
-    if isinstance(node, dict):
-        return {
-            key: _strip_additional_properties(value)
-            for key, value in node.items()
-            if key != "additionalProperties"
-        }
-    if isinstance(node, list):
-        return [_strip_additional_properties(item) for item in node]
-    return node
-
-
 def build_raw_baseline_json_schema() -> dict[str, Any]:
     """Return a Gemini-compatible JSON schema for `RawBaselineOutput`."""
-    return _strip_additional_properties(RawBaselineOutput.model_json_schema())
+    return strip_additional_properties(RawBaselineOutput.model_json_schema())
 
 
 def build_raw_diff_prompt(

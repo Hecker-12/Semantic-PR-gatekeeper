@@ -26,6 +26,7 @@ from gatekeeper.core.config import (
     layer_of,
 )
 from gatekeeper.core.graph import ImportEdge, ResolutionResult
+from gatekeeper.core.language_profiles import get_language_profile
 from gatekeeper.core.rules.models import EvaluationResult, Finding
 from gatekeeper.parsers import ParsedFile
 
@@ -223,7 +224,7 @@ def evaluate(
     if circular_rules:
         findings.extend(_evaluate_circular_dependencies(circular_rules, resolution.edges))
 
-    if duplicate_rules and config.language == "python":
+    if duplicate_rules and get_language_profile(config.language).supports_duplicate_helper:
         findings.extend(_evaluate_duplicate_helpers(duplicate_rules, parsed_files))
 
     findings.extend(_collect_builtin_findings(parsed_files, resolution))
@@ -513,7 +514,7 @@ def diff_evaluations(
                 )
 
     # Evaluate duplicate helpers by fingerprint multiset so moved/shifted copies hide.
-    if duplicate_rules and config.language == "python":
+    if duplicate_rules and get_language_profile(config.language).supports_duplicate_helper:
         base_groups = _collect_eligible_functions(base_files_t)
         head_groups = _collect_eligible_functions(head_files_t)
         candidates: list[tuple[_IndexedFunction, _IndexedFunction]] = []

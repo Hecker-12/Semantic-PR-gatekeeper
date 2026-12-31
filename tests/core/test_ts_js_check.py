@@ -6,10 +6,11 @@ import json
 import subprocess
 from pathlib import Path
 
+import pytest
 from typer.testing import CliRunner
 
 import gatekeeper.cli.main as cli_main
-from gatekeeper.core.check import run_check
+from gatekeeper.core.check import CheckError, run_check
 
 runner = CliRunner()
 
@@ -298,4 +299,26 @@ def test_ts_forbidden_via_export_require_and_dynamic_import(tmp_path: Path) -> N
         "src/ui/via_require.js",
     ]
     assert not any(f.rule_id == "no-cycles" for f in result.evaluation.findings)
+
+
+def test_ts_base_diff_rejects_llm_in_v1(tmp_path: Path) -> None:
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    _init_git_repo(repo)
+    _write_files(
+        repo,
+        {
+            "architecture.yaml": TS_ARCH_YAML,
+            "src/data/db.ts": "export const db = 1;\n",
+            "src/ui/App.tsx": "export const App = () => null;\n",
+        },
+    )
+    _commit_all(repo, "base")
+
+    intent_file = tmp_path / "intent.txt"
+    intent_file.write_text("Refactor index export.\n", encoding="utf-8")
+
+    with pytest.raises(CheckError, match="--llm is not supported"):
+        run_check(repo, base="main", llm=True, intent_file=intent_file)
+
 

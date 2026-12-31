@@ -110,10 +110,10 @@ def test_cli_rendering_exception_exits_2(
     (tmp_path / "services" / "svc.py").write_text("y = 2\n", encoding="utf-8")
     (tmp_path / "architecture.yaml").write_text(CLEAN_YAML, encoding="utf-8")
 
-    def boom_render(result: CheckResult, console: object) -> None:
+    def boom_render(result: CheckResult, output_format: object, *, encoding: str | None = None) -> str:
         raise OSError("broken pipe")
 
-    monkeypatch.setattr(cli_main, "_render_result", boom_render)
+    monkeypatch.setattr(cli_main, "render_report", boom_render)
     res = runner.invoke(cli_main.app, ["check", "--path", str(tmp_path)])
     assert res.exit_code == 2
     assert "broken pipe" in res.output
@@ -460,7 +460,6 @@ def test_cli_renders_partial_review_and_escapes_llm_output(
             is_partial=True,
             payload_chars=15000,
             sensitive_files_skipped=1,
-            secret_hunks_skipped=0,
             secrets_redacted=2,
             dropped_scope_creep_files=1,
             dropped_undisclosed_behavior_files=1,

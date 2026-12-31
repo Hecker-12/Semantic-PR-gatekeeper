@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import re
 import sys
+from collections.abc import Callable
+from dataclasses import dataclass
 from enum import Enum
 from pathlib import Path
 from typing import Annotated
@@ -12,12 +14,21 @@ import typer
 from rich.console import Console
 from rich.markup import escape
 
-from gatekeeper.core.check import CheckResult, run_check
-from gatekeeper.core.intent_verifier import DEFAULT_LLM_MODEL, DEFAULT_LLM_TIMEOUT_S
+from gatekeeper.core.check import (
+    DEFAULT_LLM_MODEL,
+    DEFAULT_LLM_TIMEOUT_S,
+    CheckResult,
+    SkippedFile,
+    UncheckedGroup,
+    run_check,
+)
+from gatekeeper.core.graph import FileBlastRadius
 
 app = typer.Typer(help="Semantic PR Risk & Architecture Gatekeeper.")
 
 _MD_SPECIAL_RE = re.compile(r"([\\`*\[\]()_<>|#!~])")
+_UNCHECKED_LIST_LIMIT = 50
+_MARKDOWN_BLAST_RADIUS_LIMIT = 10
 
 
 class OutputFormat(str, Enum):
@@ -25,6 +36,59 @@ class OutputFormat(str, Enum):
 
     TEXT = "text"
     MARKDOWN = "markdown"
+
+
+@dataclass(frozen=True)
+class _FindingRow:
+    severity: str
+    rule_id: str
+    location: str
+    message: str
+
+
+@dataclass(frozen=True)
+class _IntentSection:
+    is_partial: bool
+    model: str
+    payload_chars: int
+    secrets_redacted: int
+    truncated: tuple[str, ...]
+    warnings: tuple[str, ...]
+    has_result: bool
+    alignment: str = ""
+    semantic_risk_score: int = 0
+    summary: str = ""
+    scope_creep_files: tuple[str, ...] = ()
+    dropped_scope_creep_files: int = 0
+    test_cheating_items: tuple[str, ...] = ()
+    dropped_test_cheating_files: int = 0
+    undisclosed_behavior_items: tuple[str, ...] = ()
+    dropped_undisclosed_behavior_files: int = 0
+    dynamic_import_items: tuple[str, ...] = ()
+    reviewer_focus_points: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
+class _ReportData:
+    status: str
+    files_checked: int
+    files_excluded: int
+    show_asset_imports: bool
+    asset_imports: int
+    blocking_count: int
+    warning_count: int
+    preexisting_hidden: int | None
+    warnings: tuple[str, ...]
+    findings: tuple[_FindingRow, ...]
+    blast_radius_present: bool
+    blast_radius_rows: tuple[FileBlastRadius, ...]
+    blast_radius_total: int
+    blast_radius_truncated: bool
+    changed_label: str
+    unchecked_listed: tuple[SkippedFile, ...]
+    unchecked_more_count: int
+    unchecked_summary: tuple[UncheckedGroup, ...]
+    intent: _IntentSection | None
 
 
 def _console_safe(text: str, encoding: str | None) -> str:
@@ -55,501 +119,357 @@ def _format_md_cell(text: str, encoding: str | None) -> str:
     return escape(_escape_markdown(text, encoding))
 
 
-def _render_markdown(result: CheckResult, console: Console) -> None:
-    """Render check results as GitHub-flavored Markdown with escaped file text."""
-    encoding = console.encoding or sys.stdout.encoding
+def _build_intent_section(result: CheckResult) -> _IntentSection | None:
+    report = result.intent_verification
+    if report is None:
+        return None
+    non_banner_warnings = tuple(
+        w for w in report.warnings if not w.startswith("PARTIAL REVIEW:")
+    )
+    if report.result is None:
+        return _IntentSection(
+            is_partial=report.is_partial,
+            model=report.model,
+            payload_chars=report.payload_chars,
+            secrets_redacted=report.secrets_redacted,
+            truncated=report.truncated,
+            warnings=non_banner_warnings,
+            has_result=False,
+        )
+    llm_res = report.result
+    dyn_items: list[str] = []
+    for verdict in llm_res.dynamic_import_layer_verdicts:
+        status_label = "VIOLATION" if verdict.violates_layer_rule else "OK"
+        rule_suffix = f" ({verdict.rule_id})" if verdict.rule_id else ""
+        dyn_items.append(
+            f"[{status_label}] {verdict.file} -> {verdict.target}{rule_suffix}: {verdict.reason}"
+        )
+    return _IntentSection(
+        is_partial=report.is_partial,
+        model=report.model,
+        payload_chars=report.payload_chars,
+        secrets_redacted=report.secrets_redacted,
+        truncated=report.truncated,
+        warnings=non_banner_warnings,
+        has_result=True,
+        alignment=llm_res.intent_alignment,
+        semantic_risk_score=llm_res.semantic_risk_score,
+        summary=llm_res.intent_summary,
+        scope_creep_files=llm_res.scope_creep_files,
+        dropped_scope_creep_files=report.dropped_scope_creep_files,
+        test_cheating_items=tuple(
+            f"{flag.file}: {flag.reason}" for flag in llm_res.test_cheating_flags
+        ),
+        dropped_test_cheating_files=report.dropped_test_cheating_files,
+        undisclosed_behavior_items=tuple(
+            f"{item.file}: {item.reason}" for item in llm_res.undisclosed_behavior_changes
+        ),
+        dropped_undisclosed_behavior_files=report.dropped_undisclosed_behavior_files,
+        dynamic_import_items=tuple(dyn_items),
+        reviewer_focus_points=llm_res.reviewer_focus_points,
+    )
+
+
+def _build_report_data(
+    result: CheckResult,
+    *,
+    blast_radius_limit: int | None,
+) -> _ReportData:
     findings = result.evaluation.findings
-    blocking_count = sum(1 for f in findings if f.severity == "blocking")
-    warning_count = sum(1 for f in findings if f.severity == "warning")
-    status = "PASSED" if result.evaluation.passed else "FAILED"
-
-    console.print(f"## Gatekeeper Check: {status}", soft_wrap=True, highlight=False)
-    console.print(
-        f"- Files checked: {result.files_checked}",
-        soft_wrap=True,
-        highlight=False,
-    )
-    console.print(
-        f"- Files excluded: {result.files_excluded}",
-        soft_wrap=True,
-        highlight=False,
-    )
-    if result.language != "python" or result.asset_imports > 0:
-        console.print(
-            f"- Asset imports: {result.asset_imports}",
-            soft_wrap=True,
-            highlight=False,
+    finding_rows = tuple(
+        _FindingRow(
+            severity=f.severity.upper(),
+            rule_id=f.rule_id,
+            location=f"{f.path}:{f.line}" if f.line is not None else f.path,
+            message=f.message,
         )
-    console.print(
-        f"- Blocking findings: {blocking_count}",
-        soft_wrap=True,
-        highlight=False,
+        for f in findings
     )
-    console.print(
-        f"- Warning findings: {warning_count}",
-        soft_wrap=True,
-        highlight=False,
+    br_items = result.blast_radius or ()
+    br_rows = br_items[:blast_radius_limit] if blast_radius_limit is not None else br_items
+    changed_label = (
+        "changed Python files" if result.language == "python" else "changed source files"
     )
-    if result.preexisting_hidden is not None:
-        console.print(
-            f"- Pre-existing findings hidden: {result.preexisting_hidden}",
-            soft_wrap=True,
-            highlight=False,
+    unchecked_listed = result.unchecked_files[:_UNCHECKED_LIST_LIMIT]
+    unchecked_more = max(0, len(result.unchecked_files) - _UNCHECKED_LIST_LIMIT)
+    return _ReportData(
+        status="PASSED" if result.evaluation.passed else "FAILED",
+        files_checked=result.files_checked,
+        files_excluded=result.files_excluded,
+        show_asset_imports=(result.language != "python" or result.asset_imports > 0),
+        asset_imports=result.asset_imports,
+        blocking_count=sum(1 for f in findings if f.severity == "blocking"),
+        warning_count=sum(1 for f in findings if f.severity == "warning"),
+        preexisting_hidden=result.preexisting_hidden,
+        warnings=result.warnings,
+        findings=finding_rows,
+        blast_radius_present=result.blast_radius is not None,
+        blast_radius_rows=br_rows,
+        blast_radius_total=len(br_items),
+        blast_radius_truncated=(len(br_rows) < len(br_items)),
+        changed_label=changed_label,
+        unchecked_listed=unchecked_listed,
+        unchecked_more_count=unchecked_more,
+        unchecked_summary=result.unchecked_summary,
+        intent=_build_intent_section(result),
+    )
+
+
+def _emit_markdown(data: _ReportData, esc: Callable[[str], str]) -> str:
+    lines: list[str] = [
+        f"## Gatekeeper Check: {data.status}",
+        f"- Files checked: {data.files_checked}",
+        f"- Files excluded: {data.files_excluded}",
+    ]
+    if data.show_asset_imports:
+        lines.append(f"- Asset imports: {data.asset_imports}")
+    lines.extend(
+        [
+            f"- Blocking findings: {data.blocking_count}",
+            f"- Warning findings: {data.warning_count}",
+        ]
+    )
+    if data.preexisting_hidden is not None:
+        lines.append(f"- Pre-existing findings hidden: {data.preexisting_hidden}")
+
+    if data.warnings:
+        lines.extend(["", "### Warnings"])
+        lines.extend(f"- {esc(w)}" for w in data.warnings)
+
+    lines.extend(["", "### Findings"])
+    if data.findings:
+        lines.extend(["| Severity | Rule | Location | Message |", "| --- | --- | --- | --- |"])
+        lines.extend(
+            f"| {esc(f.severity)} | {esc(f.rule_id)} | {esc(f.location)} | {esc(f.message)} |"
+            for f in data.findings
         )
-
-    if result.warnings:
-        console.print("", soft_wrap=True, highlight=False)
-        console.print("### Warnings", soft_wrap=True, highlight=False)
-        for warning in result.warnings:
-            console.print(
-                f"- {_format_md_cell(warning, encoding)}",
-                soft_wrap=True,
-                highlight=False,
-            )
-
-    console.print("", soft_wrap=True, highlight=False)
-    console.print("### Findings", soft_wrap=True, highlight=False)
-    if findings:
-        console.print("| Severity | Rule | Location | Message |", soft_wrap=True, highlight=False)
-        console.print("| --- | --- | --- | --- |", soft_wrap=True, highlight=False)
-        for finding in findings:
-            location = (
-                f"{finding.path}:{finding.line}"
-                if finding.line is not None
-                else finding.path
-            )
-            console.print(
-                f"| {_format_md_cell(finding.severity.upper(), encoding)} "
-                f"| {_format_md_cell(finding.rule_id, encoding)} "
-                f"| {_format_md_cell(location, encoding)} "
-                f"| {_format_md_cell(finding.message, encoding)} |",
-                soft_wrap=True,
-                highlight=False,
-            )
     else:
-        console.print("No findings.", soft_wrap=True, highlight=False)
+        lines.append("No findings.")
 
-    if result.blast_radius is not None:
-        console.print("", soft_wrap=True, highlight=False)
-        console.print("### Blast Radius (Advisory)", soft_wrap=True, highlight=False)
-        console.print(
-            "Approximate counts (dynamic imports and re-exports are not traced; "
-            "\\__init\\__.py packages are undercounted for dotted imports).",
-            soft_wrap=True,
-            highlight=False,
+    if data.blast_radius_present:
+        lines.extend(
+            [
+                "",
+                "### Blast Radius (Advisory)",
+                "Approximate counts (dynamic imports and re-exports are not traced; "
+                "\\__init\\__.py packages are undercounted for dotted imports).",
+            ]
         )
-        if result.blast_radius:
-            console.print(
-                "| File | Change | Direct | Transitive |",
-                soft_wrap=True,
-                highlight=False,
+        if data.blast_radius_rows:
+            lines.extend(["| File | Change | Direct | Transitive |", "| --- | --- | ---: | ---: |"])
+            lines.extend(
+                f"| {esc(item.path)} | {esc(item.change)} "
+                f"| {item.direct_dependents} | {item.transitive_dependents} |"
+                for item in data.blast_radius_rows
             )
-            console.print("| --- | --- | ---: | ---: |", soft_wrap=True, highlight=False)
-            for item in result.blast_radius[:10]:
-                console.print(
-                    f"| {_format_md_cell(item.path, encoding)} "
-                    f"| {_format_md_cell(item.change, encoding)} "
-                    f"| {item.direct_dependents} "
-                    f"| {item.transitive_dependents} |",
-                    soft_wrap=True,
-                    highlight=False,
-                )
-            if len(result.blast_radius) > 10:
-                changed_label = (
-                    "changed Python files"
-                    if result.language == "python"
-                    else "changed source files"
-                )
-                console.print(
-                    f"Showing top 10 of {len(result.blast_radius)} {changed_label}.",
-                    soft_wrap=True,
-                    highlight=False,
+            if data.blast_radius_truncated:
+                lines.append(
+                    f"Showing top {len(data.blast_radius_rows)} of "
+                    f"{data.blast_radius_total} {data.changed_label}."
                 )
         else:
-            empty_label = (
-                "No changed Python files."
-                if result.language == "python"
-                else "No changed source files."
-            )
-            console.print(empty_label, soft_wrap=True, highlight=False)
+            lines.append(f"No {data.changed_label}.")
 
-    if result.unchecked_files or result.unchecked_summary:
-        console.print("", soft_wrap=True, highlight=False)
-        console.print("### Files Not Checked", soft_wrap=True, highlight=False)
-        for skipped in result.unchecked_files[:50]:
-            console.print(
-                f"- {_format_md_cell(skipped.path, encoding)}: "
-                f"{_format_md_cell(skipped.reason, encoding)}",
-                soft_wrap=True,
-                highlight=False,
-            )
-        if len(result.unchecked_files) > 50:
-            console.print(
-                f"- ... and {len(result.unchecked_files) - 50} more listed files",
-                soft_wrap=True,
-                highlight=False,
-            )
-        for grp in result.unchecked_summary:
-            console.print(
-                f"- {grp.count} {_format_md_cell(grp.label, encoding)} files: "
-                f"{_format_md_cell(grp.reason, encoding)}",
-                soft_wrap=True,
-                highlight=False,
-            )
+    if data.unchecked_listed or data.unchecked_summary:
+        lines.extend(["", "### Files Not Checked"])
+        lines.extend(f"- {esc(s.path)}: {esc(s.reason)}" for s in data.unchecked_listed)
+        if data.unchecked_more_count:
+            lines.append(f"- ... and {data.unchecked_more_count} more listed files")
+        lines.extend(
+            f"- {grp.count} {esc(grp.label)} files: {esc(grp.reason)}"
+            for grp in data.unchecked_summary
+        )
 
-    if result.intent_verification is not None:
-        report = result.intent_verification
+    if data.intent is not None:
+        intent = data.intent
         heading = (
             "### Intent vs. Diff (Advisory) - PARTIAL REVIEW"
-            if report.is_partial
+            if intent.is_partial
             else "### Intent vs. Diff (Advisory)"
         )
-        console.print("", soft_wrap=True, highlight=False)
-        console.print(heading, soft_wrap=True, highlight=False)
-        if report.is_partial:
-            console.print(
+        lines.extend(["", heading])
+        if intent.is_partial:
+            lines.append(
                 "**PARTIAL REVIEW**: Some PR content was omitted or truncated "
-                "and was NOT reviewed by the LLM.",
-                soft_wrap=True,
-                highlight=False,
+                "and was NOT reviewed by the LLM."
             )
-        console.print(
-            f"- Model: {_format_md_cell(report.model, encoding)}",
-            soft_wrap=True,
-            highlight=False,
+        lines.extend(
+            [
+                f"- Model: {esc(intent.model)}",
+                f"- Payload chars: {intent.payload_chars}",
+            ]
         )
-        console.print(
-            f"- Payload chars: {report.payload_chars}",
-            soft_wrap=True,
-            highlight=False,
-        )
-        if report.secrets_redacted:
-            console.print(
-                f"- Secrets redacted from payload: {report.secrets_redacted}",
-                soft_wrap=True,
-                highlight=False,
+        if intent.secrets_redacted:
+            lines.append(f"- Secrets redacted from payload: {intent.secrets_redacted}")
+        if intent.truncated:
+            lines.append("- Omitted/truncated:")
+            lines.extend(f"  - {esc(item)}" for item in intent.truncated)
+        if intent.warnings:
+            lines.append("- Warnings:")
+            lines.extend(f"  - {esc(w)}" for w in intent.warnings)
+        if intent.has_result:
+            lines.extend(
+                [
+                    f"- Alignment: {esc(intent.alignment)}",
+                    f"- Semantic risk score: {intent.semantic_risk_score}/100",
+                    f"- Summary: {esc(intent.summary)}",
+                ]
             )
-        if report.truncated:
-            console.print("- Omitted/truncated:", soft_wrap=True, highlight=False)
-            for item in report.truncated:
-                console.print(
-                    f"  - {_format_md_cell(item, encoding)}",
-                    soft_wrap=True,
-                    highlight=False,
-                )
-        non_banner_warnings = [
-            w for w in report.warnings if not w.startswith("PARTIAL REVIEW:")
-        ]
-        if non_banner_warnings:
-            console.print("- Warnings:", soft_wrap=True, highlight=False)
-            for warning in non_banner_warnings:
-                console.print(
-                    f"  - {_format_md_cell(warning, encoding)}",
-                    soft_wrap=True,
-                    highlight=False,
-                )
-        if report.result is not None:
-            llm_res = report.result
-            console.print(
-                f"- Alignment: {_format_md_cell(llm_res.intent_alignment, encoding)}",
-                soft_wrap=True,
-                highlight=False,
-            )
-            console.print(
-                f"- Semantic risk score: {llm_res.semantic_risk_score}/100",
-                soft_wrap=True,
-                highlight=False,
-            )
-            console.print(
-                f"- Summary: {_format_md_cell(llm_res.intent_summary, encoding)}",
-                soft_wrap=True,
-                highlight=False,
-            )
-            if llm_res.scope_creep_files:
-                files_str = ", ".join(
-                    _format_md_cell(p, encoding) for p in llm_res.scope_creep_files
-                )
-                console.print(
-                    f"- Scope creep files: {files_str}",
-                    soft_wrap=True,
-                    highlight=False,
-                )
+            if intent.scope_creep_files:
+                files_str = ", ".join(esc(p) for p in intent.scope_creep_files)
+                lines.append(f"- Scope creep files: {files_str}")
             else:
-                console.print("- Scope creep files: none", soft_wrap=True, highlight=False)
-            if report.dropped_scope_creep_files:
-                console.print(
-                    f"- Out-of-diff scope creep paths dropped: {report.dropped_scope_creep_files}",
-                    soft_wrap=True,
-                    highlight=False,
+                lines.append("- Scope creep files: none")
+            if intent.dropped_scope_creep_files:
+                lines.append(
+                    f"- Out-of-diff scope creep paths dropped: {intent.dropped_scope_creep_files}"
                 )
-            if llm_res.test_cheating_flags:
-                console.print("- Test cheating flags:", soft_wrap=True, highlight=False)
-                for flag in llm_res.test_cheating_flags:
-                    console.print(
-                        f"  - {_format_md_cell(f'{flag.file}: {flag.reason}', encoding)}",
-                        soft_wrap=True,
-                        highlight=False,
-                    )
+            if intent.test_cheating_items:
+                lines.append("- Test cheating flags:")
+                lines.extend(f"  - {esc(item)}" for item in intent.test_cheating_items)
             else:
-                console.print("- Test cheating flags: none", soft_wrap=True, highlight=False)
-            if report.dropped_test_cheating_files:
-                console.print(
-                    f"- Out-of-diff test cheating flags dropped: {report.dropped_test_cheating_files}",
-                    soft_wrap=True,
-                    highlight=False,
+                lines.append("- Test cheating flags: none")
+            if intent.dropped_test_cheating_files:
+                lines.append(
+                    f"- Out-of-diff test cheating flags dropped: {intent.dropped_test_cheating_files}"
                 )
-            if llm_res.undisclosed_behavior_changes:
-                console.print("- Undisclosed behavior changes:", soft_wrap=True, highlight=False)
-                for item in llm_res.undisclosed_behavior_changes:
-                    console.print(
-                        f"  - {_format_md_cell(f'{item.file}: {item.reason}', encoding)}",
-                        soft_wrap=True,
-                        highlight=False,
-                    )
+            if intent.undisclosed_behavior_items:
+                lines.append("- Undisclosed behavior changes:")
+                lines.extend(f"  - {esc(item)}" for item in intent.undisclosed_behavior_items)
             else:
-                console.print(
-                    "- Undisclosed behavior changes: none",
-                    soft_wrap=True,
-                    highlight=False,
+                lines.append("- Undisclosed behavior changes: none")
+            if intent.dropped_undisclosed_behavior_files:
+                lines.append(
+                    "- Out-of-diff undisclosed behavior changes dropped: "
+                    f"{intent.dropped_undisclosed_behavior_files}"
                 )
-            if report.dropped_undisclosed_behavior_files:
-                console.print(
-                    f"- Out-of-diff undisclosed behavior changes dropped: {report.dropped_undisclosed_behavior_files}",
-                    soft_wrap=True,
-                    highlight=False,
-                )
-            if llm_res.dynamic_import_layer_verdicts:
-                console.print("- Dynamic import layer verdicts:", soft_wrap=True, highlight=False)
-                for verdict in llm_res.dynamic_import_layer_verdicts:
-                    status_label = "VIOLATION" if verdict.violates_layer_rule else "OK"
-                    rule_suffix = f" ({verdict.rule_id})" if verdict.rule_id else ""
-                    summary = (
-                        f"[{status_label}] {verdict.file} -> {verdict.target}"
-                        f"{rule_suffix}: {verdict.reason}"
-                    )
-                    console.print(
-                        f"  - {_format_md_cell(summary, encoding)}",
-                        soft_wrap=True,
-                        highlight=False,
-                    )
-            if llm_res.reviewer_focus_points:
-                console.print("- Reviewer focus points:", soft_wrap=True, highlight=False)
-                for point in llm_res.reviewer_focus_points:
-                    console.print(
-                        f"  - {_format_md_cell(point, encoding)}",
-                        soft_wrap=True,
-                        highlight=False,
-                    )
+            if intent.dynamic_import_items:
+                lines.append("- Dynamic import layer verdicts:")
+                lines.extend(f"  - {esc(item)}" for item in intent.dynamic_import_items)
+            if intent.reviewer_focus_points:
+                lines.append("- Reviewer focus points:")
+                lines.extend(f"  - {esc(pt)}" for pt in intent.reviewer_focus_points)
+
+    return "\n".join(lines)
 
 
-def _render_result(result: CheckResult, console: Console) -> None:
-    """Render discovery warnings, two-line findings, and summary."""
-    encoding = console.encoding or sys.stdout.encoding
-    for warning in result.warnings:
-        console.print(
-            f"Warning: {_format_cell(warning, encoding)}",
-            soft_wrap=True,
-            highlight=False,
-        )
+def _emit_text(data: _ReportData, esc: Callable[[str], str]) -> str:
+    lines: list[str] = [f"Warning: {esc(w)}" for w in data.warnings]
+    for f in data.findings:
+        lines.append(f"{esc(f.severity)}  {esc(f.rule_id)}  {esc(f.location)}")
+        lines.append(f"    {esc(f.message)}")
 
-    findings = result.evaluation.findings
-    for finding in findings:
-        location = (
-            f"{finding.path}:{finding.line}"
-            if finding.line is not None
-            else finding.path
-        )
-        header = (
-            f"{_format_cell(finding.severity.upper(), encoding)}  "
-            f"{_format_cell(finding.rule_id, encoding)}  "
-            f"{_format_cell(location, encoding)}"
-        )
-        console.print(header, soft_wrap=True, highlight=False)
-        console.print(
-            f"    {_format_cell(finding.message, encoding)}",
-            soft_wrap=True,
-            highlight=False,
-        )
-
-    blocking_count = sum(1 for f in findings if f.severity == "blocking")
-    warning_count = sum(1 for f in findings if f.severity == "warning")
-    status = "PASSED" if result.evaluation.passed else "FAILED"
     summary = (
-        f"{status}: {result.files_checked} files checked, "
-        f"{blocking_count} blocking, {warning_count} warning."
+        f"{data.status}: {data.files_checked} files checked, "
+        f"{data.blocking_count} blocking, {data.warning_count} warning."
     )
-    if result.preexisting_hidden is not None:
-        summary = f"{summary} ({result.preexisting_hidden} pre-existing findings hidden)"
-    console.print(
-        summary,
-        soft_wrap=True,
-        highlight=False,
-    )
-    console.print(
-        f"Files excluded: {result.files_excluded}",
-        soft_wrap=True,
-        highlight=False,
-    )
-    if result.language != "python" or result.asset_imports > 0:
-        console.print(
-            f"Asset imports: {result.asset_imports}",
-            soft_wrap=True,
-            highlight=False,
-        )
-    if result.unchecked_files or result.unchecked_summary:
-        console.print("Files not checked:", soft_wrap=True, highlight=False)
-        for skipped in result.unchecked_files[:50]:
-            console.print(
-                f"    {_format_cell(skipped.path, encoding)}: "
-                f"{_format_cell(skipped.reason, encoding)}",
-                soft_wrap=True,
-                highlight=False,
-            )
-        if len(result.unchecked_files) > 50:
-            console.print(
-                f"    ... and {len(result.unchecked_files) - 50} more listed files",
-                soft_wrap=True,
-                highlight=False,
-            )
-        for grp in result.unchecked_summary:
-            console.print(
-                f"    {grp.count} {_format_cell(grp.label, encoding)} files: "
-                f"{_format_cell(grp.reason, encoding)}",
-                soft_wrap=True,
-                highlight=False,
-            )
-    if result.blast_radius:
-        console.print(
-            "Blast radius (advisory; approximate due to dynamic imports, re-exports, and dotted package imports):",
-            soft_wrap=True,
-            highlight=False,
-        )
-        for item in result.blast_radius:
-            console.print(
-                f"    {_format_cell(item.path, encoding)} ({item.change}): "
-                f"{item.direct_dependents} direct, {item.transitive_dependents} transitive",
-                soft_wrap=True,
-                highlight=False,
-            )
+    if data.preexisting_hidden is not None:
+        summary = f"{summary} ({data.preexisting_hidden} pre-existing findings hidden)"
+    lines.extend([summary, f"Files excluded: {data.files_excluded}"])
+    if data.show_asset_imports:
+        lines.append(f"Asset imports: {data.asset_imports}")
 
-    if result.intent_verification is not None:
-        report = result.intent_verification
+    if data.unchecked_listed or data.unchecked_summary:
+        lines.append("Files not checked:")
+        lines.extend(f"    {esc(s.path)}: {esc(s.reason)}" for s in data.unchecked_listed)
+        if data.unchecked_more_count:
+            lines.append(f"    ... and {data.unchecked_more_count} more listed files")
+        lines.extend(
+            f"    {grp.count} {esc(grp.label)} files: {esc(grp.reason)}"
+            for grp in data.unchecked_summary
+        )
+
+    if data.blast_radius_rows:
+        lines.append(
+            "Blast radius (advisory; approximate due to dynamic imports, re-exports, "
+            "and dotted package imports):"
+        )
+        lines.extend(
+            f"    {esc(item.path)} ({item.change}): "
+            f"{item.direct_dependents} direct, {item.transitive_dependents} transitive"
+            for item in data.blast_radius_rows
+        )
+
+    if data.intent is not None:
+        intent = data.intent
         header = (
             "Intent vs. Diff (Advisory) - PARTIAL REVIEW"
-            if report.is_partial
+            if intent.is_partial
             else "Intent vs. Diff (Advisory)"
         )
-        console.print(header, soft_wrap=True, highlight=False)
-        if report.is_partial:
-            console.print(
+        lines.append(header)
+        if intent.is_partial:
+            lines.append(
                 "    PARTIAL REVIEW: Some PR content was omitted or truncated "
-                "and was NOT reviewed by the LLM.",
-                soft_wrap=True,
-                highlight=False,
+                "and was NOT reviewed by the LLM."
             )
-        meta = f"    Model: {_format_cell(report.model, encoding)} | Payload: {report.payload_chars} chars"
-        if report.secrets_redacted:
-            meta = f"{meta} | Secrets redacted: {report.secrets_redacted}"
-        console.print(meta, soft_wrap=True, highlight=False)
-        for item in report.truncated:
-            console.print(
-                f"    Omitted/truncated: {_format_cell(item, encoding)}",
-                soft_wrap=True,
-                highlight=False,
+        meta = f"    Model: {esc(intent.model)} | Payload: {intent.payload_chars} chars"
+        if intent.secrets_redacted:
+            meta = f"{meta} | Secrets redacted: {intent.secrets_redacted}"
+        lines.append(meta)
+        lines.extend(f"    Omitted/truncated: {esc(item)}" for item in intent.truncated)
+        lines.extend(f"    Warning: {esc(w)}" for w in intent.warnings)
+        if intent.has_result:
+            lines.extend(
+                [
+                    f"    Alignment: {esc(intent.alignment)} | "
+                    f"Semantic risk score: {intent.semantic_risk_score}/100",
+                    f"    Summary: {esc(intent.summary)}",
+                ]
             )
-        for warning in report.warnings:
-            if warning.startswith("PARTIAL REVIEW:"):
-                continue
-            console.print(
-                f"    Warning: {_format_cell(warning, encoding)}",
-                soft_wrap=True,
-                highlight=False,
-            )
-        if report.result is not None:
-            llm_res = report.result
-            console.print(
-                f"    Alignment: {_format_cell(llm_res.intent_alignment, encoding)} | "
-                f"Semantic risk score: {llm_res.semantic_risk_score}/100",
-                soft_wrap=True,
-                highlight=False,
-            )
-            console.print(
-                f"    Summary: {_format_cell(llm_res.intent_summary, encoding)}",
-                soft_wrap=True,
-                highlight=False,
-            )
-            if llm_res.scope_creep_files:
-                files_str = ", ".join(
-                    _format_cell(p, encoding) for p in llm_res.scope_creep_files
+            if intent.scope_creep_files:
+                files_str = ", ".join(esc(p) for p in intent.scope_creep_files)
+                lines.append(f"    Scope creep files: {files_str}")
+            else:
+                lines.append("    Scope creep files: none")
+            if intent.dropped_scope_creep_files:
+                lines.append(
+                    f"    Out-of-diff scope creep paths dropped: {intent.dropped_scope_creep_files}"
                 )
-                console.print(
-                    f"    Scope creep files: {files_str}",
-                    soft_wrap=True,
-                    highlight=False,
+            if intent.test_cheating_items:
+                lines.extend(
+                    f"    Test cheating flag: {esc(item)}" for item in intent.test_cheating_items
                 )
             else:
-                console.print("    Scope creep files: none", soft_wrap=True, highlight=False)
-            if report.dropped_scope_creep_files:
-                console.print(
-                    f"    Out-of-diff scope creep paths dropped: {report.dropped_scope_creep_files}",
-                    soft_wrap=True,
-                    highlight=False,
+                lines.append("    Test cheating flags: none")
+            if intent.dropped_test_cheating_files:
+                lines.append(
+                    f"    Out-of-diff test cheating flags dropped: {intent.dropped_test_cheating_files}"
                 )
-            if llm_res.test_cheating_flags:
-                for flag in llm_res.test_cheating_flags:
-                    console.print(
-                        f"    Test cheating flag: {_format_cell(f'{flag.file}: {flag.reason}', encoding)}",
-                        soft_wrap=True,
-                        highlight=False,
-                    )
+            if intent.undisclosed_behavior_items:
+                lines.extend(
+                    f"    Undisclosed behavior change: {esc(item)}"
+                    for item in intent.undisclosed_behavior_items
+                )
             else:
-                console.print("    Test cheating flags: none", soft_wrap=True, highlight=False)
-            if report.dropped_test_cheating_files:
-                console.print(
-                    f"    Out-of-diff test cheating flags dropped: {report.dropped_test_cheating_files}",
-                    soft_wrap=True,
-                    highlight=False,
+                lines.append("    Undisclosed behavior changes: none")
+            if intent.dropped_undisclosed_behavior_files:
+                lines.append(
+                    "    Out-of-diff undisclosed behavior changes dropped: "
+                    f"{intent.dropped_undisclosed_behavior_files}"
                 )
-            if llm_res.undisclosed_behavior_changes:
-                for item in llm_res.undisclosed_behavior_changes:
-                    console.print(
-                        f"    Undisclosed behavior change: {_format_cell(f'{item.file}: {item.reason}', encoding)}",
-                        soft_wrap=True,
-                        highlight=False,
-                    )
-            else:
-                console.print(
-                    "    Undisclosed behavior changes: none",
-                    soft_wrap=True,
-                    highlight=False,
-                )
-            if report.dropped_undisclosed_behavior_files:
-                console.print(
-                    f"    Out-of-diff undisclosed behavior changes dropped: {report.dropped_undisclosed_behavior_files}",
-                    soft_wrap=True,
-                    highlight=False,
-                )
-            if llm_res.dynamic_import_layer_verdicts:
-                for verdict in llm_res.dynamic_import_layer_verdicts:
-                    status_label = "VIOLATION" if verdict.violates_layer_rule else "OK"
-                    rule_suffix = f" ({verdict.rule_id})" if verdict.rule_id else ""
-                    summary = (
-                        f"[{status_label}] {verdict.file} -> {verdict.target}"
-                        f"{rule_suffix}: {verdict.reason}"
-                    )
-                    console.print(
-                        f"    Dynamic import verdict: {_format_cell(summary, encoding)}",
-                        soft_wrap=True,
-                        highlight=False,
-                    )
-            if llm_res.reviewer_focus_points:
-                console.print("    Reviewer focus points:", soft_wrap=True, highlight=False)
-                for point in llm_res.reviewer_focus_points:
-                    console.print(
-                        f"      - {_format_cell(point, encoding)}",
-                        soft_wrap=True,
-                        highlight=False,
-                    )
+            lines.extend(
+                f"    Dynamic import verdict: {esc(item)}" for item in intent.dynamic_import_items
+            )
+            if intent.reviewer_focus_points:
+                lines.append("    Reviewer focus points:")
+                lines.extend(f"      - {esc(pt)}" for pt in intent.reviewer_focus_points)
+
+    return "\n".join(lines)
+
+
+def render_report(
+    result: CheckResult,
+    output_format: OutputFormat = OutputFormat.TEXT,
+    *,
+    encoding: str | None = None,
+) -> str:
+    """Format a `CheckResult` as escaped Rich-ready text or GitHub-flavored Markdown."""
+    if output_format == OutputFormat.MARKDOWN:
+        data = _build_report_data(result, blast_radius_limit=_MARKDOWN_BLAST_RADIUS_LIMIT)
+        return _emit_markdown(data, lambda s: _format_md_cell(s, encoding))
+    data = _build_report_data(result, blast_radius_limit=None)
+    return _emit_text(data, lambda s: _format_cell(s, encoding))
 
 
 def _render_error(exc: Exception, console: Console) -> None:
@@ -639,36 +559,18 @@ def check(
     err_console = Console(stderr=True, soft_wrap=True)
 
     try:
-        if llm:
-            if base is None:
-                raise ValueError("--llm requires --base <ref>.")
-            if intent_file is None:
-                raise ValueError("--llm requires --intent-file <path>.")
-            if not llm_model or not llm_model.strip():
-                raise ValueError("--llm-model must be a non-empty string.")
-            if llm_timeout <= 0:
-                raise ValueError("--llm-timeout must be greater than 0.")
-            result = run_check(
-                path,
-                config,
-                base=base,
-                llm=True,
-                intent_file=intent_file,
-                llm_model=llm_model,
-                llm_timeout_s=llm_timeout,
-            )
-        else:
-            if intent_file is not None:
-                raise ValueError("--intent-file requires --llm.")
-            if llm_model != DEFAULT_LLM_MODEL:
-                raise ValueError("--llm-model requires --llm.")
-            if llm_timeout != DEFAULT_LLM_TIMEOUT_S:
-                raise ValueError("--llm-timeout requires --llm.")
-            result = run_check(path, config, base=base)
-        if output_format == OutputFormat.MARKDOWN:
-            _render_markdown(result, out_console)
-        else:
-            _render_result(result, out_console)
+        result = run_check(
+            path,
+            config,
+            base=base,
+            llm=llm,
+            intent_file=intent_file,
+            llm_model=llm_model,
+            llm_timeout_s=llm_timeout,
+        )
+        encoding = out_console.encoding or sys.stdout.encoding
+        rendered = render_report(result, output_format, encoding=encoding)
+        out_console.print(rendered, soft_wrap=True, highlight=False)
     except Exception as exc:
         _render_error(exc, err_console)
         raise typer.Exit(code=2) from exc
