@@ -7,14 +7,18 @@ in-memory mapping of repository-relative POSIX paths to raw bytes.
 from __future__ import annotations
 
 import json
-import re
 from collections.abc import Mapping
 from dataclasses import dataclass
-from functools import lru_cache
 from pathlib import PurePosixPath
 from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field
+
+from gatekeeper.parsers.paths import (
+    compile_anchored_glob,
+    dir_of_posix,
+    normalize_strict_rel_path,
+)
 
 _GLOB_META_CHARS = frozenset("*?")
 _DEFAULT_EXCLUDES = ("node_modules", "bower_components", "jspm_packages")
@@ -59,7 +63,7 @@ class TsConfig(_TsConfigModel):
         3. Entries matching `exclude` (or default `node_modules` when `exclude` is
            omitted) are excluded.
         """
-        norm = _normalize_rel_path(rel_path)
+        norm = normalize_strict_rel_path(rel_path)
         if norm is None:
             return False
 
@@ -143,7 +147,7 @@ class TsConfigSet(_TsConfigModel):
         Follows `references` from enclosing solution-style configs (such as
         Vite's root `tsconfig.json` with `"files": []` and `"references"`).
         """
-        norm = _normalize_rel_path(rel_path)
+        norm = normalize_strict_rel_path(rel_path)
         if norm is None or not self.configs:
             return None
 
@@ -169,7 +173,7 @@ class TsConfigSet(_TsConfigModel):
 
     def config_errors_for_file(self, rel_path: str) -> tuple[str, ...]:
         """Return config errors affecting `rel_path` (including broken enclosing/referenced configs)."""
-        norm = _normalize_rel_path(rel_path)
+        norm = normalize_strict_rel_path(rel_path)
         if norm is None:
             return self.errors
 
@@ -318,7 +322,7 @@ def load_tsconfigs(config_files: Mapping[str, bytes]) -> TsConfigSet:
     """
     normalized_files: dict[str, bytes] = {}
     for raw_path, content in config_files.items():
-        norm = _normalize_rel_path(raw_path)
+        norm = normalize_strict_rel_path(raw_path)
         if norm is not None:
             normalized_files[norm] = content
 
@@ -329,7 +333,7 @@ def load_tsconfigs(config_files: Mapping[str, bytes]) -> TsConfigSet:
     def _resolve_one(cfg_path: str, stack: tuple[str, ...]) -> TsConfig:
         if cfg_path in cache:
             return cache[cfg_path]
-        base_dir = _dir_of(cfg_path)
+        base_dir = dir_of_posix(cfg_path)
 
         if cfg_path in stack:
             msg = f"{cfg_path}: circular tsconfig extends chain: {' -> '.join((*stack, cfg_path))}"
@@ -515,7 +519,7 @@ def _parse_raw_config(
     resolve_extends: Any,
 ) -> _RawMergedConfig:
     """Decode, strip JSONC, parse, and merge `extends` for one tsconfig file."""
-    base_dir = _dir_of(cfg_path)
+    base_dir = dir_of_posix(cfg_path)
     errors: list[str] = []
     warnings: list[str] = []
 
@@ -757,11 +761,6 @@ def _resolve_reference_target(
     return None
 
 
-def _dir_of(rel_path: str) -> str:
-    parent = PurePosixPath(rel_path).parent.as_posix()
-    return parent or "."
-
-
 def _ancestor_dirs(rel_path: str) -> set[str]:
     dirs: set[str] = set()
     curr = PurePosixPath(rel_path).parent
@@ -774,33 +773,14 @@ def _ancestor_dirs(rel_path: str) -> set[str]:
     return dirs
 
 
-def _normalize_rel_path(path: str) -> str | None:
-    """Normalize a relative POSIX path, returning None if absolute or escaping root."""
-    if not path or "\\" in path:
-        return None
-    if path.startswith("/"):
-        return None
-    parts: list[str] = []
-    for seg in path.split("/"):
-        if seg in ("", "."):
-            continue
-        if seg == "..":
-            if not parts:
-                return None
-            parts.pop()
-        else:
-            parts.append(seg)
-    return "/".join(parts) if parts else "."
-
-
 def _join_posix_path(base_dir: str, rel: str) -> str | None:
     """Join a relative path onto `base_dir` without touching the filesystem."""
     rel_clean = rel.replace("\\", "/")
     if rel_clean.startswith("/"):
         return None
     if base_dir in ("", "."):
-        return _normalize_rel_path(rel_clean)
-    return _normalize_rel_path(f"{base_dir}/{rel_clean}")
+        return normalize_strict_rel_path(rel_clean)
+    return normalize_strict_rel_path(f"{base_dir}/{rel_clean}")
 
 
 def _anchor_pattern(base_dir: str, pattern: str) -> str:
@@ -838,38 +818,5 @@ def _anchor_pattern(base_dir: str, pattern: str) -> str:
     return normalized
 
 
-@lru_cache(maxsize=512)
-def _compile_ts_pattern(pattern: str) -> re.Pattern[str]:
-    """Compile an anchored tsconfig glob pattern to regex."""
-    segments = pattern.split("/")
-    regex: list[str] = [r"\A"]
-    last_idx = len(segments) - 1
-    for idx, seg in enumerate(segments):
-        if seg == "**":
-            if idx == 0 and last_idx == 0:
-                regex.append(r"[^/]+(?:/[^/]+)*")
-            elif idx == 0:
-                regex.append(r"(?:[^/]+/)*")
-            elif idx == last_idx:
-                regex.append(r"/[^/]+(?:/[^/]+)*")
-            else:
-                regex.append(r"/(?:[^/]+/)*")
-            continue
-
-        if idx > 0 and segments[idx - 1] != "**":
-            regex.append(r"/")
-
-        for ch in seg:
-            if ch == "*":
-                regex.append(r"[^/]*")
-            elif ch == "?":
-                regex.append(r"[^/]")
-            else:
-                regex.append(re.escape(ch))
-
-    regex.append(r"\Z")
-    return re.compile("".join(regex))
-
-
 def _match_ts_pattern(rel_path: str, pattern: str) -> bool:
-    return _compile_ts_pattern(pattern).match(rel_path) is not None
+    return compile_anchored_glob(pattern).match(rel_path) is not None

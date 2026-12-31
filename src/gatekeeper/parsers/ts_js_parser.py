@@ -23,7 +23,9 @@ from gatekeeper.parsers.models import (
     ParsedFile,
 )
 
-TS_JS_EXTENSIONS: frozenset[str] = frozenset({".ts", ".tsx", ".js", ".jsx"})
+from gatekeeper.parsers.paths import TS_JS_CHECKED_EXTS
+
+TS_JS_EXTENSIONS: frozenset[str] = frozenset(TS_JS_CHECKED_EXTS)
 _INDEX_FILENAMES: frozenset[str] = frozenset({"index.ts", "index.tsx", "index.js", "index.jsx"})
 
 _FUNCTION_NODE_TYPES: frozenset[str] = frozenset(

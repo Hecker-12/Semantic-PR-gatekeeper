@@ -51,6 +51,11 @@ from gatekeeper.core.language_profiles import LanguageProfile, get_language_prof
 from gatekeeper.core.rules import EvaluationResult, Finding, diff_evaluations, evaluate
 from gatekeeper.core.rules.integrity import check_integrity, check_pytest_configs
 from gatekeeper.parsers import ParsedFile, get_parser
+from gatekeeper.parsers.paths import (
+    TS_JS_UNSUPPORTED_EXTS,
+    dir_of_posix,
+    ts_js_suffix,
+)
 from gatekeeper.parsers.integrity_facts import (
     PytestConfigFacts,
     SuiteFileFacts,
@@ -61,7 +66,6 @@ from gatekeeper.parsers.integrity_facts import (
 )
 
 _SKIPPED_DIR_NAMES = frozenset({"__pycache__", "node_modules"})
-_UNSUPPORTED_JS_TS_EXTS = frozenset({".mjs", ".cjs", ".mts", ".cts"})
 
 
 class CheckError(Exception):
@@ -129,11 +133,6 @@ class _GitWorkspaceSnapshot:
     app_roots: frozenset[str]
 
 
-def _dir_of_rel(rel_path: str) -> str:
-    parent = PurePosixPath(rel_path).parent.as_posix()
-    return parent or "."
-
-
 def _has_skipped_ancestor_dir(rel_path: str) -> bool:
     """Return True if any directory component of `rel_path` is hidden, __pycache__, or node_modules."""
     dir_parts = PurePosixPath(rel_path).parts[:-1]
@@ -145,12 +144,11 @@ def _record_non_source(
     skipped_files: list[SkippedFile],
     group_counts: Counter[tuple[str, str]],
 ) -> None:
-    lower = rel_path.lower()
-    if lower.endswith(".d.ts"):
+    suffix = ts_js_suffix(rel_path)
+    if suffix == ".d.ts":
         skipped_files.append(SkippedFile(path=rel_path, reason="declaration file (.d.ts)"))
         return
-    suffix = PurePosixPath(rel_path).suffix.lower()
-    if suffix in _UNSUPPORTED_JS_TS_EXTS:
+    if suffix in TS_JS_UNSUPPORTED_EXTS:
         skipped_files.append(
             SkippedFile(
                 path=rel_path,
@@ -320,7 +318,7 @@ def _discover_local_snapshot(
 
             rel_path = entry.relative_to(root).as_posix()
             if profile.is_app_root_marker(entry.name):
-                app_roots.add(_dir_of_rel(rel_path))
+                app_roots.add(dir_of_posix(rel_path))
             if profile.is_metadata_file(rel_path):
                 try:
                     entry.resolve().relative_to(resolved_root)
@@ -398,7 +396,7 @@ def _discover_git_snapshot(
             continue
 
         if profile.is_app_root_marker(name):
-            app_roots.add(_dir_of_rel(entry.path))
+            app_roots.add(dir_of_posix(entry.path))
         if profile.is_metadata_file(entry.path):
             metadata_entries.append(entry)
 

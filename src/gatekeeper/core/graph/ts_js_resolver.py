@@ -13,11 +13,17 @@ from pathlib import PurePosixPath
 from gatekeeper.core.graph.base import register_resolver
 from gatekeeper.core.graph.models import ImportEdge, ResolutionResult, UnresolvedImport
 from gatekeeper.parsers import ImportStatement, ParsedFile, TsConfig, TsConfigSet
+from gatekeeper.parsers.paths import (
+    TS_JS_CHECKED_EXTS,
+    TS_JS_UNCHECKED_CODE_EXTS,
+    dir_of_posix,
+    join_posix_path,
+    normalize_posix_path,
+    ts_js_suffix,
+)
 
-_CHECKED_EXTS: tuple[str, ...] = (".ts", ".tsx", ".js", ".jsx")
-_CHECKED_EXT_SET: frozenset[str] = frozenset(_CHECKED_EXTS)
-_UNCHECKED_CODE_EXTS: tuple[str, ...] = (".d.ts", ".mjs", ".cjs", ".mts", ".cts")
-_UNCHECKED_CODE_EXT_SET: frozenset[str] = frozenset(_UNCHECKED_CODE_EXTS)
+_CHECKED_EXT_SET: frozenset[str] = frozenset(TS_JS_CHECKED_EXTS)
+_UNCHECKED_CODE_EXT_SET: frozenset[str] = frozenset(TS_JS_UNCHECKED_CODE_EXTS)
 
 ASSET_EXTENSIONS: frozenset[str] = frozenset(
     {
@@ -221,47 +227,6 @@ def _match_workspace_package(spec: str, workspace_packages: frozenset[str]) -> s
     return None
 
 
-def _normalize_posix(path: str) -> tuple[str | None, bool]:
-    """Normalize a POSIX path without filesystem access.
-
-    Returns `(normalized_path, escaped_root)`. `normalized_path` is `None` when
-    the path escapes above the repository root.
-    """
-    parts: list[str] = []
-    for seg in path.split("/"):
-        if seg in ("", "."):
-            continue
-        if seg == "..":
-            if not parts:
-                return None, True
-            parts.pop()
-        else:
-            parts.append(seg)
-    return ("/".join(parts) if parts else "."), False
-
-
-def _join_rel(base_dir: str, rel: str) -> tuple[str | None, bool]:
-    """Join `rel` onto repo-relative POSIX `base_dir` case-sensitively."""
-    if rel.startswith("/"):
-        return _normalize_posix(rel.lstrip("/"))
-    if base_dir in ("", "."):
-        return _normalize_posix(rel)
-    return _normalize_posix(f"{base_dir}/{rel}")
-
-
-def _dir_of(rel_path: str) -> str:
-    parent = PurePosixPath(rel_path).parent.as_posix()
-    return parent or "."
-
-
-def _suffix_of(path: str) -> str:
-    """Return lowercased suffix, recognizing `.d.ts` before `.ts`."""
-    lower = path.lower()
-    if lower.endswith(".d.ts"):
-        return ".d.ts"
-    return PurePosixPath(path).suffix.lower()
-
-
 def _is_asset_path(path: str) -> bool:
     return PurePosixPath(path).suffix.lower() in ASSET_EXTENSIONS
 
@@ -322,13 +287,13 @@ def _lookup_candidate(
                 return "unchecked", fb
 
         # 3. Extensionless file resolution (checked/excluded in TS extension order).
-        suffix = _suffix_of(base_candidate)
+        suffix = ts_js_suffix(base_candidate)
         if suffix not in _CHECKED_EXT_SET and suffix not in _UNCHECKED_CODE_EXT_SET and not _is_asset_path(base_candidate):
-            for ext in _CHECKED_EXTS:
+            for ext in TS_JS_CHECKED_EXTS:
                 cand = f"{base_candidate}{ext}"
                 if cand in all_target_paths:
                     return ("checked" if cand in checked_paths else "excluded"), cand
-            for ext in _UNCHECKED_CODE_EXTS:
+            for ext in TS_JS_UNCHECKED_CODE_EXTS:
                 cand = f"{base_candidate}{ext}"
                 if cand in excluded_paths:
                     return "excluded", cand
@@ -337,11 +302,11 @@ def _lookup_candidate(
 
     # 4. Directory `index.*` resolution.
     prefix = "" if base_candidate == "." else f"{base_candidate}/"
-    for ext in _CHECKED_EXTS:
+    for ext in TS_JS_CHECKED_EXTS:
         idx_cand = f"{prefix}index{ext}"
         if idx_cand in all_target_paths:
             return ("checked" if idx_cand in checked_paths else "excluded"), idx_cand
-    for ext in _UNCHECKED_CODE_EXTS:
+    for ext in TS_JS_UNCHECKED_CODE_EXTS:
         idx_cand = f"{prefix}index{ext}"
         if idx_cand in excluded_paths:
             return "excluded", idx_cand
@@ -412,7 +377,7 @@ def resolve_ts_js_imports(
             )
 
         has_broken_config = bool(file_cfg_errors)
-        src_dir = _dir_of(pf.path)
+        src_dir = dir_of_posix(pf.path)
         declared_deps = _declared_deps_for_dir(src_dir, pkg_deps_map)
 
         for stmt in pf.imports:
@@ -565,7 +530,7 @@ def _resolve_statement(
 
     # 1. Relative imports (`./...`, `../...`, `.`, `..`).
     if _is_relative_specifier(clean_spec):
-        cand, escaped = _join_rel(source_dir, spec_no_slash)
+        cand, escaped = join_posix_path(source_dir, spec_no_slash)
         if escaped or cand is None:
             unresolved.add(
                 UnresolvedImport(
@@ -598,7 +563,7 @@ def _resolve_statement(
     # 2. Leading `/` root-absolute imports (always local, never silently external).
     # Asset extensions fall back to `<nearest_app_root>/public/<path>`.
     if clean_spec.startswith("/"):
-        cand, escaped = _normalize_posix(spec_no_slash.lstrip("/"))
+        cand, escaped = normalize_posix_path(spec_no_slash.lstrip("/"))
         if not escaped and cand is not None:
             hit = _lookup_candidate(
                 cand,
@@ -654,7 +619,7 @@ def _resolve_statement(
                 mapped = target_pat.replace("*", wildcard)
                 mapped_force_dir = mapped in (".", "..") or mapped.endswith("/")
                 mapped_no_slash = mapped.rstrip("/") if mapped not in (".", "..") else mapped
-                cand, escaped = _join_rel(alias.base_dir, mapped_no_slash)
+                cand, escaped = join_posix_path(alias.base_dir, mapped_no_slash)
                 if escaped or cand is None:
                     continue
                 hit = _lookup_candidate(
@@ -702,7 +667,7 @@ def _resolve_statement(
 
     # 8. tsconfig/jsconfig `compilerOptions.baseUrl` lookup (after declared deps).
     if file_cfg is not None and file_cfg.base_url is not None:
-        cand, escaped = _join_rel(file_cfg.base_url, spec_no_slash)
+        cand, escaped = join_posix_path(file_cfg.base_url, spec_no_slash)
         if not escaped and cand is not None:
             hit = _lookup_candidate(
                 cand,

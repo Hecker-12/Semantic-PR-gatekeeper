@@ -12,6 +12,7 @@ import yaml
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator, model_validator
 
 from gatekeeper.parsers import get_parser
+from gatekeeper.parsers.paths import compile_anchored_glob, is_ts_js_checked_path
 
 
 class ConfigError(Exception):
@@ -105,50 +106,6 @@ def _validate_safe_rel_path(value: str, *, allow_dot: bool, is_glob: bool) -> st
     return normalized
 
 
-def _compile_glob_segment(segment: str) -> str:
-    """Translate a single non-'**' glob segment into regex matching within one segment."""
-    parts: list[str] = []
-    for ch in segment:
-        if ch == "*":
-            parts.append(r"[^/]*")
-        elif ch == "?":
-            parts.append(r"[^/]")
-        else:
-            parts.append(re.escape(ch))
-    return "".join(parts)
-
-
-def _compile_glob(pattern: str) -> re.Pattern[str]:
-    """Compile a validated repo-relative anchored glob into a regex."""
-    raw_segments = pattern.split("/")
-    collapsed: list[str] = []
-    for seg in raw_segments:
-        if seg == "**" and collapsed and collapsed[-1] == "**":
-            continue
-        collapsed.append(seg)
-
-    if collapsed == ["**"]:
-        return re.compile(r"\A[^/]+(?:/[^/]+)*\Z")
-
-    regex_parts: list[str] = [r"\A"]
-    last_idx = len(collapsed) - 1
-    for idx, seg in enumerate(collapsed):
-        if seg == "**":
-            if idx == 0:
-                regex_parts.append(r"(?:[^/]+/)*")
-            elif idx == last_idx:
-                regex_parts.append(r"/[^/]+(?:/[^/]+)*")
-            else:
-                regex_parts.append(r"/(?:[^/]+/)*")
-        else:
-            if idx > 0 and collapsed[idx - 1] != "**":
-                regex_parts.append(r"/")
-            regex_parts.append(_compile_glob_segment(seg))
-
-    regex_parts.append(r"\Z")
-    return re.compile("".join(regex_parts))
-
-
 class LayerConfig(_ConfigModel):
     """Named architecture layer matched by one or more anchored POSIX globs."""
 
@@ -163,7 +120,7 @@ class LayerConfig(_ConfigModel):
 @lru_cache(maxsize=256)
 def _compile_layer_patterns(paths: tuple[str, ...]) -> tuple[re.Pattern[str], ...]:
     """Compile and cache regex patterns for a layer's glob tuple."""
-    return tuple(_compile_glob(p) for p in paths)
+    return tuple(compile_anchored_glob(p) for p in paths)
 
 
 class ForbiddenImportRule(_ConfigModel):
@@ -321,10 +278,9 @@ def _language_extensions(language: str) -> tuple[str, ...]:
 def _matches_language_extension(path: str, exts: tuple[str, ...], language: str) -> bool:
     if language == "python":
         return path.endswith(".py")
-    lower = path.lower()
-    if lower.endswith(".d.ts"):
-        return False
-    return lower.endswith(exts)
+    if language in ("typescript", "javascript"):
+        return is_ts_js_checked_path(path)
+    return path.lower().endswith(exts)
 
 
 def validate_source_roots(config: ArchitectureConfig, paths: Iterable[str]) -> None:
