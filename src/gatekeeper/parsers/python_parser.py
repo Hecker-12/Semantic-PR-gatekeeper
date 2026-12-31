@@ -30,6 +30,7 @@ from gatekeeper.parsers.models import (
     ImportStatement,
     ParsedFile,
 )
+from gatekeeper.parsers.suppressions import extract_suppressions
 
 LANGUAGE = Language(tsp.language())
 parser = Parser(LANGUAGE)
@@ -43,6 +44,7 @@ _PARSE_QUERY = Query(
     (call) @call_expr
     (class_definition) @class_def
     (function_definition) @func_def
+    (comment) @comment
     (ERROR) @syntax_error
     (MISSING) @missing_node
     """,
@@ -113,6 +115,11 @@ def parse_source(source: bytes, rel_path: PurePath) -> ParsedFile:
         ],
         key=lambda node: node.start_byte,
     )
+    comment_nodes = sorted(
+        captures.get("comment", []),
+        key=lambda node: node.start_byte,
+    )
+    suppressions = extract_suppressions(comment_nodes, normalized)
 
     typing_aliases, type_checking_aliases = _collect_type_checking_aliases(
         import_nodes, normalized
@@ -185,6 +192,7 @@ def parse_source(source: bytes, rel_path: PurePath) -> ParsedFile:
         has_syntax_errors=has_syntax_errors,
         error_lines=error_lines,
         function_fingerprints=function_fingerprints,
+        suppressions=suppressions,
     )
 
 

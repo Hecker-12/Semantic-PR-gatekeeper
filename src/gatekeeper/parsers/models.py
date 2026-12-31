@@ -101,6 +101,35 @@ class FunctionFingerprint(_ParserModel):
     body_node_count: int = Field(ge=0)
 
 
+class SuppressionDirective(_ParserModel):
+    """A `gatekeeper-ignore` inline suppression comment extracted from source code."""
+
+    line: int = Field(ge=1)
+    rule_id: str | None = None
+    reason: str | None = None
+    raw: str
+    error: str | None = None
+
+    @property
+    def is_valid(self) -> bool:
+        """Return True when the directive parsed cleanly with rule_id and reason."""
+        return self.error is None
+
+    @model_validator(mode="after")
+    def _validate_directive_invariants(self) -> SuppressionDirective:
+        if self.error is not None:
+            if not self.error.strip():
+                raise ValueError("error must be non-empty when provided")
+            if self.rule_id is not None or self.reason is not None:
+                raise ValueError("rule_id and reason must be None when error is set")
+            return self
+        if not self.rule_id or not self.rule_id.strip():
+            raise ValueError("rule_id must be non-empty when error is None")
+        if not self.reason or not self.reason.strip():
+            raise ValueError("reason must be non-empty when error is None")
+        return self
+
+
 class ParsedFile(_ParserModel):
     """Complete deterministic parse output for a single source file."""
 
@@ -114,4 +143,5 @@ class ParsedFile(_ParserModel):
     has_syntax_errors: bool
     error_lines: tuple[int, ...]
     function_fingerprints: tuple[FunctionFingerprint, ...] = ()
+    suppressions: tuple[SuppressionDirective, ...] = ()
     language: str = "python"

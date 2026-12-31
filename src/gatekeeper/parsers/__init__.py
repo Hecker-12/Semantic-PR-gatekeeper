@@ -13,6 +13,7 @@ from gatekeeper.parsers.models import (
     ImportedName,
     ImportStatement,
     ParsedFile,
+    SuppressionDirective,
 )
 from gatekeeper.parsers.python_parser import (
     PythonParser,
@@ -52,6 +53,7 @@ __all__ = [
     "ParsedFile",
     "PythonParser",
     "SourceParser",
+    "SuppressionDirective",
     "TS_JS_EXTENSIONS",
     "TsConfig",
     "TsConfigSet",
